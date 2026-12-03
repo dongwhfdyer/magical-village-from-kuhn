@@ -6120,9 +6120,94 @@ swimButton.onclick=()=>{
 };
 const perch=new THREE.Vector3(10,99,-14);
 let broomClaim=0, remoteBroom='', personalBalloon=false;
-let networkChanged=()=>{},sendEmote=()=>{},networkReady=location.protocol==='file:';
+let networkChanged=()=>{},sendEmote=()=>{},saveFlower=async()=>({saved:false}),networkReady=location.protocol==='file:';
 const broomButton=document.createElement('button'),topButton=document.createElement('button');
-topButton.textContent='Oak crown';nav.append(topButton);ride.after(broomButton);
+const plantButton=document.createElement('button');plantButton.textContent='Plant flower';
+topButton.textContent='Oak crown';nav.append(topButton);ride.after(broomButton,plantButton);
+const flowerKey='magical-treehouse.my-flower';
+const flowerPalette=[
+  {label:'Lotus',petal:0xf48fb1,center:0xffd54f},
+  {label:'Sunflower',petal:0xffc107,center:0x5d3a1a},
+  {label:'Bluebell',petal:0x64b5f6,center:0xfff3c4},
+  {label:'Rose',petal:0xe53955,center:0xffb3c1},
+  {label:'Marigold',petal:0xff8f26,center:0xffe082},
+  {label:'Moonlily',petal:0xe8ddff,center:0xfff0a6}
+];
+const flowerGroup=new THREE.Group();flowerGroup.name='Planted village flowers';scene.add(flowerGroup);
+const plantedFlowers=new Map();
+const flowerStemGeo=new THREE.CylinderGeometry(.024,.034,.44,6);flowerStemGeo.translate(0,.22,0);
+const flowerLeafGeo=new THREE.SphereGeometry(.12,6,5);flowerLeafGeo.scale(1.35,.26,.65);
+const flowerCenterGeo=new THREE.SphereGeometry(.095,8,6);
+const flowerPetalGeo=new THREE.SphereGeometry(.11,6,5);flowerPetalGeo.scale(1.15,.36,.72);
+const flowerStemMat=new THREE.MeshStandardMaterial({color:0x4b7d3b,flatShading:true,roughness:.85});
+const flowerLeafMat=new THREE.MeshStandardMaterial({color:0x5d9444,flatShading:true,roughness:.8});
+const flowerPetalMats=flowerPalette.map(p=>new THREE.MeshStandardMaterial({color:p.petal,emissive:p.petal,emissiveIntensity:0,flatShading:true,roughness:.65}));
+const flowerCenterMats=flowerPalette.map(p=>new THREE.MeshStandardMaterial({color:p.center,emissive:p.center,emissiveIntensity:0,flatShading:true,roughness:.6}));
+let myFlowerKind=parseInt(appearance.slice(8,12),16)%flowerPalette.length;
+function validFlower(f){
+  return f && typeof f.visitor_id==='string' && /^[a-f0-9-]{36}$/i.test(f.visitor_id) &&
+    [f.x,f.y,f.z].every(Number.isFinite) && Math.abs(f.x)<=150 && Math.abs(f.z)<=150 && f.y>=-47 && f.y<=155;
+}
+function upsertFlowerMesh(record,animatePop=false){
+  if(!validFlower(record))return;
+  const kind=((Number(record.kind)||0)%flowerPalette.length+flowerPalette.length)%flowerPalette.length;
+  const existing=plantedFlowers.get(record.visitor_id);
+  if(existing){flowerGroup.remove(existing.mesh);plantedFlowers.delete(record.visitor_id)}
+  const flower=new THREE.Group();
+  flower.name='Flower · '+(record.name||'Traveler');
+  const stem=new THREE.Mesh(flowerStemGeo,flowerStemMat);stem.castShadow=true;flower.add(stem);
+  for(const side of [-1,1]){
+    const leaf=new THREE.Mesh(flowerLeafGeo,flowerLeafMat);
+    leaf.position.set(side*.09,.17+side*.03,0);leaf.rotation.set(0,side*.4,side*.45);
+    flower.add(leaf);
+  }
+  const head=new THREE.Group();head.position.set(0,.46,0);flower.add(head);
+  head.add(new THREE.Mesh(flowerCenterGeo,flowerCenterMats[kind]));
+  const petals=kind===1?8:6;
+  for(let i=0;i<petals;i++){
+    const a=i*Math.PI*2/petals,petal=new THREE.Mesh(flowerPetalGeo,flowerPetalMats[kind]);
+    petal.position.set(Math.cos(a)*.14,.02,Math.sin(a)*.14);
+    petal.rotation.set(0,-a,.28);head.add(petal);
+  }
+  flower.position.set(record.x,record.y,record.z);
+  const seed=(parseInt(record.visitor_id.slice(0,6),16)%1000)/1000;
+  flower.rotation.y=seed*Math.PI*2;
+  const entry={mesh:flower,head,seed,pop:animatePop?.08:1,record:{...record,kind}};
+  flower.scale.setScalar(entry.pop);
+  flowerGroup.add(flower);plantedFlowers.set(record.visitor_id,entry);
+  if(record.visitor_id===appearance){
+    myFlowerKind=kind;
+    try{localStorage.setItem(flowerKey,JSON.stringify(entry.record))}catch{}
+  }
+  hud();draw();
+}
+try{
+  const savedFlower=JSON.parse(localStorage.getItem(flowerKey)||'null');
+  if(validFlower(savedFlower)&&savedFlower.visitor_id===appearance)upsertFlowerMesh(savedFlower,false);
+}catch{}
+function plantSpot(){
+  const tx=position.x-Math.sin(facing)*.85,tz=position.z-Math.cos(facing)*.85;
+  const f1=builtFloor(tx,tz,position.y-.75,position.y+.65);
+  if(f1!==null)return {x:+tx.toFixed(2),y:+f1.toFixed(2),z:+tz.toFixed(2)};
+  const f0=builtFloor(position.x,position.z,position.y-.5,position.y+.5);
+  if(f0!==null)return {x:+position.x.toFixed(2),y:+f0.toFixed(2),z:+position.z.toFixed(2)};
+  return null;
+}
+plantButton.onclick=async()=>{
+  if(!walking||piloting||airborne||swimming)return;
+  const spot=plantSpot();
+  if(!spot){courseNotice.textContent='Step onto solid ground to plant your flower.';return}
+  const kind=plantedFlowers.has(appearance)?(myFlowerKind+1)%flowerPalette.length:myFlowerKind;
+  const record={visitor_id:appearance,x:spot.x,y:spot.y,z:spot.z,kind};
+  upsertFlowerMesh(record,true);
+  const label=flowerPalette[kind].label;
+  courseNotice.textContent='Planted a '+label+'…';
+  const res=await saveFlower(record);
+  courseNotice.textContent=res?.saved
+    ? 'Planted your '+label+' and saved it to the village!'
+    : (location.protocol==='file:'?'Planted your '+label+' locally (offline copy).':'Planted your '+label+' (live in room).');
+  plantButton.blur();
+};
 function atPerch(){return position.distanceTo(perch)<3.35}
 function broomHome(){villageBroom.position.copy(perch);villageBroom.position.y+=.8;villageBroom.rotation.set(0,-.65,0)}
 function broomState(owner,at,angle){
@@ -6192,6 +6277,9 @@ function hud(){
   ride.disabled=piloting?!landingSpot():inside||airborne;
   ride.title=inside&&!piloting?'Step outside to launch your balloon':'';
   ride.textContent=piloting?'Step out':personalBalloon&&nearBasket()?'Pilot balloon':'Spawn balloon';
+  plantButton.hidden=!walking||piloting;
+  plantButton.disabled=airborne||swimming;
+  plantButton.textContent=plantedFlowers.has(appearance)?'Move my flower':'Plant flower';
   pad.hidden=!walking;
   for(const control of pad.querySelectorAll('[data-flight]'))control.hidden=!piloting;
   hint.textContent=phoneLayout.matches ? (!walking?'Drag to orbit · Pinch to zoom':
@@ -6365,11 +6453,13 @@ function placeAvatarNames(){
 let multiplayer;
 if(location.protocol==='http:' || location.protocol==='https:'){
   const status=document.createElement('small');hint.after(status);
-  import('./multiplayer.js?v=solid-world1').then(module=>module.startMultiplayer({
+  import('./multiplayer.js?v=flowers1').then(module=>module.startMultiplayer({
     scene,position,visitorId,appearance,createVisitor,meetVisitor,player,setAvatarName,heading:()=>facing,riding:()=>piloting,shuttle,draw,status,broomState,visitorBalloons,visitorBodies,
+    onFlower:(record,live)=>upsertFlowerMesh(record,live),
     extras:()=>({jump:airborne?+verticalSpeed.toFixed(1):null,style:style(),claim:broomClaim,balloon:personalBalloon?basket.toArray().map(n=>+n.toFixed(2)):null}),
-    networkHooks:(track,emote,online)=>{
+    networkHooks:(track,emote,online,plant)=>{
       networkChanged=track;sendEmote=emote;networkReady=online;
+      if(plant)saveFlower=plant;
       if(!online&&broomClaim){broomClaim=0;piloting=false;position.copy(perch);onCanopy=true;broomHome()}
       hud();draw();
     }
@@ -6545,7 +6635,17 @@ function frame(now){
   if(multiplayer)multiplayer(now,dt);
   if(!document.hidden && now-lastAmbient>=1000/30){
     const elapsed=(now/1000)%32768;atmos.time.value=elapsed;
-    lightVillage(Date.now());animateFalls(elapsed);animateVillage();updateAudio(now);lastAmbient=now;needsRender=true;
+    lightVillage(Date.now());animateFalls(elapsed);animateVillage();updateAudio(now);
+    const nightGlow=atmos.night.value;
+    for(let i=0;i<flowerPetalMats.length;i++){
+      flowerPetalMats[i].emissiveIntensity=nightGlow*(i===5?.55:.28);
+      flowerCenterMats[i].emissiveIntensity=nightGlow*.45;
+    }
+    for(const entry of plantedFlowers.values()){
+      if(entry.pop<1){entry.pop=Math.min(1,entry.pop+.11);entry.mesh.scale.setScalar(entry.pop)}
+      entry.mesh.rotation.z=.055*Math.sin(elapsed*1.8+entry.seed*12.0);
+    }
+    lastAmbient=now;needsRender=true;
   }
   if(needsRender){skyDome.position.copy(cam.position);r.render(scene,cam);placeAvatarNames();needsRender=false}
   requestAnimationFrame(frame);

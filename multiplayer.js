@@ -1,6 +1,6 @@
 import {villageName,nameTag,peoplePanel} from './village-people.js?v=crown1';
 // One public, ephemeral village. Each tab owns its avatar and its balloon trip.
-export function joinVillage(client, { scene, position, heading, riding, visitorId, appearance=visitorId, createVisitor, meetVisitor, player, setAvatarName, shuttle, draw, status, extras=()=>({}), broomState=()=>{}, networkHooks=()=>{}, visitorBalloons, visitorBodies }) {
+export function joinVillage(client, { scene, position, heading, riding, visitorId, appearance=visitorId, createVisitor, meetVisitor, player, setAvatarName, shuttle, draw, status, extras=()=>({}), broomState=()=>{}, networkHooks=()=>{}, onFlower=()=>{}, visitorBalloons, visitorBodies }) {
   const id = visitorId || crypto.randomUUID();
   const peers = new Map();
   const clothes = [0x498184, 0xa76442, 0x68794b, 0x815976, 0xb18139];
@@ -12,6 +12,39 @@ export function joinVillage(client, { scene, position, heading, riding, visitorI
   }
   function gesture(kind){
     if(ready)channel.send({type:'broadcast',event:'gesture',payload:{id,kind}});
+  }
+  function validFlower(f){
+    return f && typeof f.visitor_id==='string' && /^[a-f0-9-]{36}$/i.test(f.visitor_id) &&
+      [f.x,f.y,f.z].every(Number.isFinite) && Math.abs(f.x)<=150 && Math.abs(f.z)<=150 && f.y>=-47 && f.y<=155;
+  }
+  async function loadFlowers(){
+    try{
+      const {data,error}=await client.from('village_flowers')
+        .select('visitor_id,name,x,y,z,kind')
+        .order('updated_at',{ascending:false})
+        .limit(300);
+      if(!error && Array.isArray(data)){
+        for(const row of data)if(validFlower(row))onFlower(row,false);
+      }
+    }catch{}
+  }
+  async function plantFlower(record){
+    const payload={
+      visitor_id:appearance,
+      name:people.name,
+      x:Math.round(record.x*100)/100,
+      y:Math.round(record.y*100)/100,
+      z:Math.round(record.z*100)/100,
+      kind:Math.max(0,Math.min(5,Number(record.kind)||0)),
+      updated_at:new Date().toISOString()
+    };
+    if(ready)channel.send({type:'broadcast',event:'flower',payload});
+    try{
+      const {error}=await client.from('village_flowers').upsert(payload,{onConflict:'visitor_id'});
+      return {saved:!error,error:error?.message||''};
+    }catch(e){
+      return {saved:false,error:e?.message||''};
+    }
   }
   function selectBroom(){
     const candidates=[...peers].map(([key,peer])=>[key,peer.claim]);
@@ -151,11 +184,18 @@ export function joinVillage(client, { scene, position, heading, riding, visitorI
       peer.body.userData.emote?.('wave');peer.waveUntil=performance.now()+2600;label(peer,'👋 '+peer.name);
       people.notice(peer.name+' waved hello');draw();
     });
+    room.on('broadcast',{event:'flower'},({payload})=>{
+      if(channel!==room||!validFlower(payload))return;
+      onFlower(payload,true);
+      if(payload.visitor_id!==appearance){
+        people.notice(villageName(payload.name,payload.visitor_id)+' planted a flower');
+      }
+    });
     function reconnect(){
       if(channel!==room||disposed)return;
       channel=null;ready=false;previous='';
       for(const key of peers.keys())remove(key);
-      broomOwner='';networkHooks(markChanged,gesture,false);broomState('');people.refresh(peers,false);
+      broomOwner='';networkHooks(markChanged,gesture,false,plantFlower);broomState('');people.refresh(peers,false);
       status.textContent='Reconnecting to village…';draw();
       client.removeChannel(room).finally(()=>{if(!disposed)timer=setTimeout(connect,2500)});
     }
@@ -163,10 +203,11 @@ export function joinVillage(client, { scene, position, heading, riding, visitorI
       if(channel!==room)return;
       if(state==='SUBSCRIBED'){
         if(await room.track({...pose(),name:people.name,appearance})!=='ok'){reconnect();return}
-        if(channel===room){ready=true;previous='';networkHooks(markChanged,gesture,true);people.refresh(peers,true)}
+        if(channel===room){ready=true;previous='';networkHooks(markChanged,gesture,true,plantFlower);people.refresh(peers,true)}
       }else if(['CLOSED','TIMED_OUT','CHANNEL_ERROR'].includes(state))reconnect();
     });
   }
+  loadFlowers();
   connect();
   addEventListener('pagehide',()=>{
     disposed=true;ready=false;clearTimeout(timer);
