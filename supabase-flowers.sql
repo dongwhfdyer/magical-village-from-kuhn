@@ -8,6 +8,10 @@ create table if not exists public.village_flowers (
   y double precision not null check (y between -47 and 155),
   z double precision not null check (z between -150 and 150),
   kind smallint not null default 0 check (kind between 0 and 5),
+  is_golden boolean not null default false,
+  note text not null default '' check (char_length(note) <= 140),
+  note_author text not null default '' check (char_length(note_author) <= 48),
+  note_updated_at timestamptz,
   updated_at timestamptz not null default now()
 );
 

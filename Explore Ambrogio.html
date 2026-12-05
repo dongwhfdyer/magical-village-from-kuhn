@@ -199,19 +199,53 @@ for(let j=0;j<3;j++){
 function makeWaterfall(){
   const clock={value:0};
   const route=new THREE.CatmullRomCurve3([
-    [16,.17,-29],[20,.17,-22],[17,.17,-11],[20,.17,1],[18,.17,11],[22.8,.17,19],
-    [23,.17,26.5],[23,.14,28.6],[23,-.32,29.9],[23.2,-2.1,30.9],
+    [17.2,.07,-23.5],[19.6,.07,-17],[17.6,.07,-9],[19.8,.07,1],[18.4,.07,11],[22.6,.07,19],
+    [23,.07,26.5],[23,.05,28.6],[23,-.38,29.9],[23.2,-2.1,30.9],
     [23.65,-10,32],[24.25,-21,33.1],[25,-34,34.4],[25.8,-47.25,35.7]
   ].map(p=>new THREE.Vector3(...p)));
   const points=[],uv=[],indices=[],rows=150,cols=36;
   const totalLength=route.getLength();
+  const streamSamples=[];
+  const bedPos=[],bedCol=[],bedIdx=[],bedCols=14;
+  let bedRows=0;
   for(let j=0;j<=rows;j++){
     const t=j/rows,c=route.getPointAt(t),dir=route.getTangentAt(t);
     const lateral=new THREE.Vector3(dir.z,0,-dir.x).normalize();
     // Keep the falling curtain broadside to the cliff.
     lateral.lerp(new THREE.Vector3(1,0,0),THREE.MathUtils.smoothstep(c.z,25,30)).normalize();
     c.z+=2.35*THREE.MathUtils.smoothstep(c.z,21,29)*(1-THREE.MathUtils.smoothstep(-c.y,4,30));
-    const width=5.85+.35*Math.sin(t*19)+.7*THREE.MathUtils.smoothstep(-c.y,7,32);
+    const width=5.65+.35*Math.sin(t*19)+.75*THREE.MathUtils.smoothstep(-c.y,7,32);
+    const onPlateau=c.y>-.05 && c.z<28.4;
+    if(onPlateau){
+      streamSamples.push({x:c.x,z:c.z,hw:width*.48,dx:dir.x,dz:dir.z});
+      const bankW=width+2.2;
+      const headPinch=THREE.MathUtils.smoothstep(c.z,-23.5,-19.5);
+      for(let i=0;i<=bedCols;i++){
+        const u=i/bedCols,s=(u-.5)*2;
+        const absS=Math.abs(s);
+        let yBed;
+        if(absS<.72){
+          const bowl=Math.cos((absS/.72)*Math.PI*.5);
+          yBed=-.08-.64*bowl*headPinch;
+        }else if(absS<.88){
+          const rim=(absS-.72)/.16;
+          yBed=-.08+.30*Math.sin(rim*Math.PI*.5)*headPinch;
+        }else{
+          const outer=(absS-.88)/.12;
+          yBed=(.22*(1-outer)-.08*outer)*headPinch;
+        }
+        const bp=c.clone().addScaledVector(lateral,s*bankW*.5);
+        bedPos.push(bp.x,yBed,bp.z);
+        if(absS<.58)bedCol.push(.11,.19,.18);
+        else if(absS<.76)bedCol.push(.24,.30,.24);
+        else bedCol.push(.32,.41,.25);
+      }
+      if(bedRows>0){
+        const base=(bedRows-1)*(bedCols+1),cur=bedRows*(bedCols+1);
+        for(let i=0;i<bedCols;i++)bedIdx.push(base+i,cur+i,base+i+1,base+i+1,cur+i,cur+i+1);
+      }
+      bedRows++;
+    }
     for(let i=0;i<=cols;i++){
       const across=i/cols,p=c.clone().addScaledVector(lateral,(across-.5)*width);
       points.push(p.x,p.y,p.z);uv.push(across,t*totalLength);
@@ -220,6 +254,29 @@ function makeWaterfall(){
       }
     }
   }
+  const bedGeo=new THREE.BufferGeometry();
+  bedGeo.setAttribute('position',new THREE.Float32BufferAttribute(bedPos,3));
+  bedGeo.setAttribute('color',new THREE.Float32BufferAttribute(bedCol,3));
+  bedGeo.setIndex(bedIdx);bedGeo.computeVertexNormals();
+  const streamBed=new THREE.Mesh(bedGeo,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.92,side:THREE.DoubleSide}));
+  streamBed.name='Stream channel and banks';streamBed.receiveShadow=true;scene.add(streamBed);
+  // Mossy river stones along the banks, spring head, and recessed riverbed.
+  const pebbleGeo=new THREE.DodecahedronGeometry(1,0);
+  const bankRocks=new THREE.InstancedMesh(pebbleGeo,new THREE.MeshStandardMaterial({color:0x606e62,flatShading:true,roughness:.82}),56);
+  bankRocks.castShadow=bankRocks.receiveShadow=true;
+  const rDummy=new THREE.Object3D();
+  for(let i=0;i<56;i++){
+    const idx=Math.min(streamSamples.length-1,Math.floor((i/56)*streamSamples.length));
+    const sp=streamSamples[idx],side=i%2?1:-1;
+    const nx=sp.dz,nz=-sp.dx,nlen=Math.hypot(nx,nz)||1;
+    const isSpring=i<6,inBed=!isSpring&&i%4===0;
+    const offset=isSpring?(i-2.5)*.75:inBed?side*(sp.hw*.35*((i*7%10)/10)):side*(sp.hw+.45+((i*13%10)/10)*.55);
+    rDummy.position.set(sp.x+(nx/nlen)*offset,isSpring?.18:inBed?-.56:.12,sp.z+(nz/nlen)*offset);
+    const sc=isSpring?.65+(i%3)*.22:inBed?.28+(i%3)*.12:.34+(i%4)*.14;
+    rDummy.scale.set(sc*1.35,sc*.62,sc);rDummy.rotation.set(.15*i,i*1.9,.12*i);
+    rDummy.updateMatrix();bankRocks.setMatrixAt(i,rDummy.matrix);
+  }
+  bankRocks.name='Stream boulders';scene.add(bankRocks);
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.setIndex(indices);
@@ -252,16 +309,16 @@ function makeWaterfall(){
         col+=specCol*spec*.72+vec3(1.0,.58,.20)*lanternRefl*.22;
         float fogFactor=1.0-exp(-uFogDensity*uFogDensity*vDepth*vDepth);
         col=mix(col,uFogColor,clamp(fogFactor,0.0,1.0));
-        gl_FragColor=vec4(col,mix(.84,.92,fres));
+        gl_FragColor=vec4(col,mix(.74,.90,fres));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`});
   }
-  const water=new THREE.ShaderMaterial({side:THREE.DoubleSide,
+  const water=new THREE.ShaderMaterial({side:THREE.DoubleSide,transparent:true,depthWrite:true,
     uniforms:{t:clock,uNight:atmos.night,uTwilight:atmos.twilight,uFogColor:atmos.fogColor,uFogDensity:atmos.fogDensity},
     vertexShader:`uniform float t;varying vec2 flow;varying float drop,vDepth;
     void main(){ flow=uv;vec3 p=position;drop=smoothstep(27.5,31.,p.z);
-      p.y+=(1.-drop)*.024*sin(uv.y*2.-t*3.+uv.x*9.);
+      p.y+=(1.-drop)*.018*sin(uv.y*2.-t*3.+uv.x*9.);
       p.z+=drop*(.09*sin(uv.x*31.+uv.y*.18-t*2.4)+.04*sin(uv.x*69.-t*3.));
       vec4 mv=modelViewMatrix*vec4(p,1.);vDepth=-mv.z;gl_Position=projectionMatrix*mv;}`,
     fragmentShader:`uniform float t,uNight,uTwilight,uFogDensity;uniform vec3 uFogColor;varying vec2 flow;varying float drop,vDepth;
@@ -272,26 +329,67 @@ function makeWaterfall(){
       float u=flow.x,v=flow.y-t*2.1;
       float bend=.038*sin(flow.y*.34-t*.9)+.016*sin(flow.y*.84-t*1.6);
       float streak=noise(vec2((u+bend)*34.,flow.y*.48-t*3.8))*.65+noise(vec2(u*87.,flow.y*.82-t*6.1))*.35;
+      float edgeDist=min(u,1.-u);
       float shallow=smoothstep(.29,.51,abs(u-.5)+.06*streak);
       float glint=smoothstep(.67,.85,noise(vec2(u*11.+.4*sin(v*1.3),v*2.7)));
-      vec3 river=mix(vec3(.055,.24,.22),vec3(.24,.49,.40),shallow+streak*.27)+glint*.23;
+      vec3 river=mix(vec3(.045,.20,.20),vec3(.20,.44,.38),shallow+streak*.27)+glint*.25;
       vec3 falls=mix(vec3(.20,.48,.48),vec3(.87,.94,.85),smoothstep(.24,.77,streak));
-      float fringe=min(u,1.-u);
-      if(drop>.45 && fringe<.042*noise(vec2(flow.y*.35-t*1.8,u*19.)))discard;
+      if(drop>.45 && edgeDist<.042*noise(vec2(flow.y*.35-t*1.8,u*19.)))discard;
       float fine=noise(vec2(u*165.+sin(v*.22),flow.y*.97-t*7.));
       falls+=.19*smoothstep(.68,.87,fine);
-      float lip=exp(-pow((flow.y-58.)/2.,2.))*.22;
+      float lip=exp(-pow((flow.y-52.)/2.,2.))*.22;
       vec3 col=mix(river,falls,drop)+lip;
       vec3 duskTint=vec3(1.06,.84,.72);
       vec3 nightTint=vec3(.36,.48,.70);
       col*=mix(mix(vec3(1.0),duskTint,uTwilight*.62),nightTint,uNight);
       float fogFactor=1.0-exp(-uFogDensity*uFogDensity*vDepth*vDepth);
       col=mix(col,uFogColor,clamp(fogFactor,0.0,1.0));
-      gl_FragColor=vec4(col,1.);
+      float alpha=mix(smoothstep(0.0,.14,edgeDist)*(.72+.18*(1.-shallow)),1.0,drop);
+      gl_FragColor=vec4(col,alpha);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`});
   const stream=new THREE.Mesh(geometry,water);stream.name='Flowing stream and falls';scene.add(stream);
+  // Secret underwater passage & Golden Flower shrine at the bottom of the reservoir.
+  const grotto=new THREE.Group();grotto.name='Secret underwater passage';scene.add(grotto);
+  const archMat=new THREE.MeshStandardMaterial({color:0x3f5452,flatShading:true,roughness:.88});
+  const crystalMat=new THREE.MeshStandardMaterial({color:0x4ff5e6,emissive:0x22d9cc,emissiveIntensity:1.1,flatShading:true,roughness:.25});
+  for(let i=0;i<5;i++){
+    const z=37-i*4.2;
+    const arch=new THREE.Mesh(new THREE.TorusGeometry(2.55,.48,6,12,Math.PI),archMat);
+    arch.position.set(18,-53.0,z);grotto.add(arch);
+    for(const side of [-1,1]){
+      const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(.26,0),crystalMat);
+      crystal.scale.set(.7,1.8,.7);crystal.position.set(18+side*2.15,-52.65,z);
+      crystal.rotation.set(.15*side,i,.2*side);grotto.add(crystal);
+    }
+  }
+  const shrinePos=new THREE.Vector3(18,-51.75,18.2);
+  const pedestal=new THREE.Mesh(new THREE.CylinderGeometry(.82,1.15,.9,8),archMat);
+  pedestal.position.set(18,-52.55,18.2);grotto.add(pedestal);
+  const shrineFlower=new THREE.Group();shrineFlower.position.copy(shrinePos);
+  const goldMat=new THREE.MeshStandardMaterial({color:0xffd84d,emissive:0xffaa1d,emissiveIntensity:1.25,metalness:.65,roughness:.22,flatShading:true});
+  shrineFlower.add(new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),goldMat));
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4,pet=new THREE.Mesh(new THREE.ConeGeometry(.14,.38,5),goldMat);
+    pet.position.set(Math.cos(a)*.24,.06,Math.sin(a)*.24);
+    pet.rotation.set(Math.sin(a)*.9,0,-Math.cos(a)*.9);shrineFlower.add(pet);
+  }
+  const shrineLight=new THREE.PointLight(0xffcb52,3.2,16);shrineLight.position.set(18,-51.2,18.2);grotto.add(shrineLight);
+  grotto.add(shrineFlower);
+  function streamAt(x,z){
+    if(x<12||x>29||z<-26||z>30)return null;
+    let best=null,bestD=Infinity;
+    for(const s of streamSamples){
+      const d=Math.hypot(x-s.x,z-s.z);
+      if(d<bestD){bestD=d;best=s}
+    }
+    if(!best||bestD>best.hw)return null;
+    const edge=1-bestD/best.hw;
+    const depth=.12+.56*Math.sqrt(edge);
+    const len=Math.hypot(best.dx,best.dz)||1;
+    return {depth,flowX:best.dx/len,flowZ:best.dz/len,surfaceY:.07};
+  }
   const foamGeo=new THREE.PlaneGeometry(17,14);foamGeo.rotateX(-Math.PI/2);
   const foam=new THREE.Mesh(foamGeo,new THREE.ShaderMaterial({
     uniforms:{t:clock,uNight:atmos.night,uTwilight:atmos.twilight,uFogColor:atmos.fogColor,uFogDensity:atmos.fogDensity},transparent:true,depthWrite:false,side:THREE.DoubleSide,
@@ -333,16 +431,23 @@ function makeWaterfall(){
       #include <colorspace_fragment>
     }`}));
   spray.name='Waterfall spray';spray.frustumCulled=false;scene.add(spray);
-  return time=>{
-    clock.value=time;
-    seeds.forEach(([a,b,c],i)=>{
-      const f=(time*(.47+c*.35)+a)%1,angle=b*6.283;
-      pos.setXYZ(i,25.8+(a-.5)*6.5+Math.cos(angle)*f*(1.3+c*2),-47+f*(1-f)*(13+7*b),35.7+Math.sin(angle)*f*2+f*1.2);
-    });pos.needsUpdate=true;
+  return {
+    streamAt,
+    shrinePos,
+    animate:time=>{
+      clock.value=time;
+      shrineFlower.rotation.y=time*1.35;
+      shrineFlower.position.y=shrinePos.y+.14*Math.sin(time*2.2);
+      crystalMat.emissiveIntensity=.9+.35*Math.sin(time*2.4);
+      seeds.forEach(([a,b,c],i)=>{
+        const f=(time*(.47+c*.35)+a)%1,angle=b*6.283;
+        pos.setXYZ(i,25.8+(a-.5)*6.5+Math.cos(angle)*f*(1.3+c*2),-47+f*(1-f)*(13+7*b),35.7+Math.sin(angle)*f*2+f*1.2);
+      });pos.needsUpdate=true;
+    }
   };
 }
 
-const animateFalls=makeWaterfall();
+const {animate:animateFalls,streamAt,shrinePos}=makeWaterfall();
 // UTC time keeps sunset and lantern flights in sync for everyone in the room.
 const skyClock=document.createElement('small');skyClock.className='sky-clock';document.querySelector('header').append(skyClock);
 const ambient=scene.children.find(light=>light.isHemisphereLight);
@@ -5897,10 +6002,14 @@ const rewardKey='magical-treehouse.lantern-twirl';
 let twirlUnlocked=false;
 try{twirlUnlocked=localStorage.getItem(rewardKey)==='earned'}catch{}
 let airborne=false,verticalSpeed=0,jumpHeld=false,liftTime=0,launchPad=-1,courseStep=-1;
-const lakeY=-47.0,swimY=-48.12;
-let swimming=false,swimMoveSpeed=0;
+const lakeY=-47.0,swimY=-48.12,lakeBedY=-52.55;
+let swimming=false,swimMoveSpeed=0,swimVy=0,wadingStream=null;
 function inReservoir(x,z){return ((x/71.2)**2+((z-32)/97.2)**2)<=1}
-let playSplash=()=>{};
+const goldenKey='magical-treehouse.golden-flower';
+let goldenUnlocked=false;
+try{goldenUnlocked=localStorage.getItem(goldenKey)==='earned'}catch{}
+const goldenId=(()=>{const last=parseInt(appearance.slice(-1),16);return appearance.slice(0,-1)+((Number.isFinite(last)?last^15:0).toString(16))})();
+let playSplash=()=>{},playChime=()=>{};
 const swimRingMat=new THREE.ShaderMaterial({
   transparent:true,depthWrite:false,side:THREE.DoubleSide,
   uniforms:{t:atmos.time,uSpeed:{value:0},uNight:atmos.night},
@@ -5954,8 +6063,11 @@ function leaveGround(jump){
 function pressJump(){
   if(!walking||piloting||airborne)return;
   if(swimming){
-    swimming=false;airborne=true;jumpHeld=true;verticalSpeed=7.2;liftTime=0;launchPad=-1;
-    playSplash(.48);hud();return;
+    if(position.y>=swimY-.4){
+      swimming=false;swimVy=0;airborne=true;jumpHeld=true;verticalSpeed=7.2;liftTime=0;launchPad=-1;
+      playSplash(.48);hud();return;
+    }
+    swimVy=3.6;return;
   }
   leaveGround(true);
 }
@@ -6057,23 +6169,27 @@ function move(dx,dz){
     for(let i=0;i<steps&&swimming;i++){
       const x=position.x+dx/steps,z=position.z+dz/steps;
       if(!inReservoir(x,z))return;
-      const climb=worldCollision.floor(x,z,swimY+.25,lakeY+.65,.23);
-      if(climb!==null && !worldCollision.blocked(position,x,climb,z)){
-        swimming=false;position.set(x,climb,z);onCanopy=true;hud();return;
+      if(position.y>=swimY-.45){
+        const climb=worldCollision.floor(x,z,swimY+.25,lakeY+.65,.23);
+        if(climb!==null && !worldCollision.blocked(position,x,climb,z)){
+          swimming=false;swimVy=0;position.set(x,climb,z);onCanopy=true;hud();return;
+        }
       }
-      if(worldCollision.blocked(position,x,lakeY-.35,z))return;
-      position.set(x,swimY,z);
+      if(worldCollision.blocked(position,x,position.y+.75,z))return;
+      position.set(x,position.y,z);
     }
     return;
   }
   for(let i=0;i<steps&&!airborne;i++){
     const x=position.x+dx/steps,z=position.z+dz/steps;
-    const support=worldCollision.floor(x,z,position.y-.80,position.y+.34,.23);
-    const y=support??position.y;
-    if(worldCollision.blocked(position,x,Math.max(position.y,y),z))return;
+    const support=worldCollision.floor(x,z,position.y-.90,position.y+.65,.23);
+    let y=support??position.y;
+    const st=y>-.8&&y<.5?streamAt(x,z):null;
+    if(st)y=Math.min(y,st.surfaceY-st.depth*.85);
+    if(worldCollision.blocked(position,x,Math.max(position.y,y)+.12,z))return;
     if(support===null){leaveGround(false);position.x=x;position.z=z;return}
     position.set(x,y,z);
-    const base=ground(x,z);onCanopy=base===null||Math.abs(y-base)>.40;
+    const base=ground(x,z);onCanopy=base===null||Math.abs(y-base)>.65;
     if(padAt(x,z)===0&&Math.abs(y-course[0][1])<.12&&courseStep!==0)courseProgress(0);
   }
 }
@@ -6121,11 +6237,12 @@ swimButton.onclick=()=>{
 };
 const perch=new THREE.Vector3(10,99,-14);
 let broomClaim=0, remoteBroom='', personalBalloon=false;
-let networkChanged=()=>{},sendEmote=()=>{},saveFlower=async()=>({saved:false}),networkReady=location.protocol==='file:';
+let networkChanged=()=>{},sendEmote=()=>{},saveFlower=async()=>({saved:false}),saveFlowerNote=async()=>({saved:false}),getMyName=()=>'Traveler',networkReady=location.protocol==='file:';
 const broomButton=document.createElement('button'),topButton=document.createElement('button');
 const plantButton=document.createElement('button');plantButton.textContent='Plant flower';
-topButton.textContent='Oak crown';nav.append(topButton);ride.after(broomButton,plantButton);
-const flowerKey='magical-treehouse.my-flower';
+const goldenButton=document.createElement('button');goldenButton.textContent='Plant Golden Flower';goldenButton.hidden=true;
+topButton.textContent='Oak crown';nav.append(topButton);ride.after(broomButton,plantButton,goldenButton);
+const flowerKey='magical-treehouse.my-flower',goldenFlowerKey='magical-treehouse.my-golden-flower';
 const flowerPalette=[
   {label:'Lotus',petal:0xf48fb1,center:0xffd54f},
   {label:'Sunflower',petal:0xffc107,center:0x5d3a1a},
@@ -6140,51 +6257,143 @@ const flowerStemGeo=new THREE.CylinderGeometry(.024,.034,.44,6);flowerStemGeo.tr
 const flowerLeafGeo=new THREE.SphereGeometry(.12,6,5);flowerLeafGeo.scale(1.35,.26,.65);
 const flowerCenterGeo=new THREE.SphereGeometry(.095,8,6);
 const flowerPetalGeo=new THREE.SphereGeometry(.11,6,5);flowerPetalGeo.scale(1.15,.36,.72);
+const flowerHitGeo=new THREE.SphereGeometry(.42,8,6);
+const flowerHitMat=new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false});
 const flowerStemMat=new THREE.MeshStandardMaterial({color:0x4b7d3b,flatShading:true,roughness:.85});
 const flowerLeafMat=new THREE.MeshStandardMaterial({color:0x5d9444,flatShading:true,roughness:.8});
 const flowerPetalMats=flowerPalette.map(p=>new THREE.MeshStandardMaterial({color:p.petal,emissive:p.petal,emissiveIntensity:0,flatShading:true,roughness:.65}));
 const flowerCenterMats=flowerPalette.map(p=>new THREE.MeshStandardMaterial({color:p.center,emissive:p.center,emissiveIntensity:0,flatShading:true,roughness:.6}));
+const goldPetalMat=new THREE.MeshStandardMaterial({color:0xffdf5e,emissive:0xffaa1d,emissiveIntensity:.45,metalness:.65,roughness:.22,flatShading:true});
+const goldCenterMat=new THREE.MeshStandardMaterial({color:0xfff4b8,emissive:0xffc83b,emissiveIntensity:.75,metalness:.5,roughness:.2,flatShading:true});
+const goldStemMat=new THREE.MeshStandardMaterial({color:0xc99c38,metalness:.45,roughness:.4,flatShading:true});
 let myFlowerKind=parseInt(appearance.slice(8,12),16)%flowerPalette.length;
 function validFlower(f){
   return f && typeof f.visitor_id==='string' && /^[a-f0-9-]{36}$/i.test(f.visitor_id) &&
     [f.x,f.y,f.z].every(Number.isFinite) && Math.abs(f.x)<=150 && Math.abs(f.z)<=150 && f.y>=-47 && f.y<=155;
 }
+function cleanWords(text){
+  const clean=typeof text==='string'?text.trim().replace(/\s+/g,' '):'';
+  return clean?clean.split(' '):[];
+}
+let activeFlowerId=null;
+const flowerCard=document.createElement('div');
+flowerCard.className='flower-card';
+flowerCard.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10;width:min(330px,90vw);background:#fff7e8fa;border:1px solid #b9ab8c;border-radius:14px;padding:14px 16px;box-shadow:0 12px 32px rgba(32,26,18,.28);color:#2f2a20;font:14px/1.45 system-ui;display:none';
+flowerCard.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+  <strong data-title style="font-size:15px"></strong>
+  <button type="button" data-close aria-label="Close" style="border:none;background:none;font-size:20px;line-height:1;cursor:pointer;color:#5a5240;padding:0 4px">×</button>
+</div>
+<div data-planter style="font-size:12px;color:#5a5240;margin-bottom:8px"></div>
+<div data-note-box style="background:#f5ecd8;border-radius:9px;padding:8px 10px;margin-bottom:10px;min-height:38px"></div>
+<form data-note-form style="display:flex;flex-direction:column;gap:6px">
+  <label style="font-size:12px;color:#4a4334">Leave a short note (up to 10 words)
+    <input type="text" maxlength="120" placeholder="Write a 10-word message…" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:7px 9px;border:1px solid #b9ab8c;border-radius:8px;font:inherit;background:#fffdf7">
+  </label>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+    <small data-count style="color:#5a5240">0 / 10 words</small>
+    <button type="submit" style="border:1px solid #7f8a62;background:#4e5c36;color:#fff7e8;border-radius:8px;padding:5px 12px;font:600 13px system-ui;cursor:pointer">Save note</button>
+  </div>
+  <small data-status style="color:#4e5c36;min-height:16px"></small>
+</form>`;
+document.body.append(flowerCard);
+const fcTitle=flowerCard.querySelector('[data-title]'),fcPlanter=flowerCard.querySelector('[data-planter]');
+const fcNoteBox=flowerCard.querySelector('[data-note-box]'),fcForm=flowerCard.querySelector('[data-note-form]');
+const fcInput=fcForm.querySelector('input'),fcCount=flowerCard.querySelector('[data-count]'),fcStatus=flowerCard.querySelector('[data-status]');
+flowerCard.querySelector('[data-close]').onclick=()=>{flowerCard.style.display='none';activeFlowerId=null};
+fcInput.oninput=()=>{
+  const n=cleanWords(fcInput.value).length;
+  fcCount.textContent=n+' / 10 words';
+  fcCount.style.color=n>10?'#b5372b':'#5a5240';
+};
+function renderFlowerCard(id){
+  const entry=plantedFlowers.get(id);if(!entry){flowerCard.style.display='none';activeFlowerId=null;return}
+  activeFlowerId=id;const rec=entry.record;
+  const label=rec.is_golden?'✨ Golden Flower':'🌸 '+flowerPalette[rec.kind].label;
+  fcTitle.textContent=label;
+  fcPlanter.textContent='Planted by '+(rec.name||'Traveler');
+  fcNoteBox.textContent='';
+  if(rec.note){
+    const q=document.createElement('div');q.style.fontWeight='500';q.textContent='“'+rec.note+'”';
+    const by=document.createElement('div');by.style.cssText='font-size:12px;color:#5a5240;margin-top:3px';
+    by.textContent='— written by '+(rec.note_author||'Traveler');
+    fcNoteBox.append(q,by);
+  }else{
+    const empty=document.createElement('span');empty.style.color='#6e6450';empty.textContent='No note yet — leave a little 10-word message!';
+    fcNoteBox.append(empty);
+  }
+  fcInput.value=rec.note||'';fcInput.oninput();
+  fcStatus.textContent='Writing as '+getMyName();
+  flowerCard.style.display='block';
+}
+fcForm.onsubmit=async e=>{
+  e.preventDefault();if(!activeFlowerId)return;
+  const words=cleanWords(fcInput.value);
+  if(!words.length){fcStatus.textContent='Type a short note first.';return}
+  if(words.length>10){fcStatus.textContent='Please keep your note to 10 words or fewer.';return}
+  const note=words.join(' '),author=getMyName();
+  const entry=plantedFlowers.get(activeFlowerId);if(!entry)return;
+  entry.record.note=note;entry.record.note_author=author;
+  if(activeFlowerId===appearance){try{localStorage.setItem(flowerKey,JSON.stringify(entry.record))}catch{}}
+  if(activeFlowerId===goldenId){try{localStorage.setItem(goldenFlowerKey,JSON.stringify(entry.record))}catch{}}
+  renderFlowerCard(activeFlowerId);
+  fcStatus.textContent='Saving note…';
+  const res=await saveFlowerNote(activeFlowerId,note);
+  fcStatus.textContent=res?.saved?'Note saved to village!':'Note updated in room.';
+  fcInput.blur();
+};
+function updateFlowerNoteLocal(id,note,author){
+  const entry=plantedFlowers.get(id);if(!entry)return;
+  entry.record.note=note||'';entry.record.note_author=author||'';
+  if(activeFlowerId===id)renderFlowerCard(id);
+}
 function upsertFlowerMesh(record,animatePop=false){
   if(!validFlower(record))return;
+  const isGolden=Boolean(record.is_golden)||record.visitor_id===goldenId;
   const kind=((Number(record.kind)||0)%flowerPalette.length+flowerPalette.length)%flowerPalette.length;
   const existing=plantedFlowers.get(record.visitor_id);
+  const keepNote=record.note!==undefined?record.note:(existing?.record.note||'');
+  const keepAuthor=record.note_author!==undefined?record.note_author:(existing?.record.note_author||'');
   if(existing){flowerGroup.remove(existing.mesh);plantedFlowers.delete(record.visitor_id)}
   const flower=new THREE.Group();
-  flower.name='Flower · '+(record.name||'Traveler');
-  const stem=new THREE.Mesh(flowerStemGeo,flowerStemMat);stem.castShadow=true;flower.add(stem);
+  flower.name=(isGolden?'Golden Flower · ':'Flower · ')+(record.name||'Traveler');
+  const stem=new THREE.Mesh(flowerStemGeo,isGolden?goldStemMat:flowerStemMat);stem.castShadow=true;flower.add(stem);
   for(const side of [-1,1]){
-    const leaf=new THREE.Mesh(flowerLeafGeo,flowerLeafMat);
+    const leaf=new THREE.Mesh(flowerLeafGeo,isGolden?goldStemMat:flowerLeafMat);
     leaf.position.set(side*.09,.17+side*.03,0);leaf.rotation.set(0,side*.4,side*.45);
     flower.add(leaf);
   }
   const head=new THREE.Group();head.position.set(0,.46,0);flower.add(head);
-  head.add(new THREE.Mesh(flowerCenterGeo,flowerCenterMats[kind]));
-  const petals=kind===1?8:6;
+  head.add(new THREE.Mesh(flowerCenterGeo,isGolden?goldCenterMat:flowerCenterMats[kind]));
+  const petals=isGolden||kind===1?8:6;
   for(let i=0;i<petals;i++){
-    const a=i*Math.PI*2/petals,petal=new THREE.Mesh(flowerPetalGeo,flowerPetalMats[kind]);
-    petal.position.set(Math.cos(a)*.14,.02,Math.sin(a)*.14);
+    const a=i*Math.PI*2/petals,petal=new THREE.Mesh(flowerPetalGeo,isGolden?goldPetalMat:flowerPetalMats[kind]);
+    petal.position.set(Math.cos(a)*(isGolden?.16:.14),.02,Math.sin(a)*(isGolden?.16:.14));
     petal.rotation.set(0,-a,.28);head.add(petal);
   }
+  const hit=new THREE.Mesh(flowerHitGeo,flowerHitMat);hit.position.y=.35;hit.userData.flowerId=record.visitor_id;flower.add(hit);
   flower.position.set(record.x,record.y,record.z);
   const seed=(parseInt(record.visitor_id.slice(0,6),16)%1000)/1000;
   flower.rotation.y=seed*Math.PI*2;
-  const entry={mesh:flower,head,seed,pop:animatePop?.08:1,record:{...record,kind}};
-  flower.scale.setScalar(entry.pop);
+  const fullRecord={...record,kind,is_golden:isGolden,name:record.name||existing?.record.name||'Traveler',note:keepNote,note_author:keepAuthor};
+  const entry={mesh:flower,head,seed,isGolden,pop:animatePop?.08:1,record:fullRecord};
+  flower.scale.setScalar(entry.pop*(isGolden?1.18:1));
   flowerGroup.add(flower);plantedFlowers.set(record.visitor_id,entry);
   if(record.visitor_id===appearance){
     myFlowerKind=kind;
     try{localStorage.setItem(flowerKey,JSON.stringify(entry.record))}catch{}
   }
+  if(record.visitor_id===goldenId){
+    goldenUnlocked=true;
+    try{localStorage.setItem(goldenKey,'earned');localStorage.setItem(goldenFlowerKey,JSON.stringify(entry.record))}catch{}
+  }
+  if(activeFlowerId===record.visitor_id)renderFlowerCard(record.visitor_id);
   hud();draw();
 }
 try{
   const savedFlower=JSON.parse(localStorage.getItem(flowerKey)||'null');
   if(validFlower(savedFlower)&&savedFlower.visitor_id===appearance)upsertFlowerMesh(savedFlower,false);
+  const savedGold=JSON.parse(localStorage.getItem(goldenFlowerKey)||'null');
+  if(validFlower(savedGold)&&savedGold.visitor_id===goldenId)upsertFlowerMesh(savedGold,false);
 }catch{}
 function plantSpot(){
   const tx=position.x-Math.sin(facing)*.85,tz=position.z-Math.cos(facing)*.85;
@@ -6194,21 +6403,50 @@ function plantSpot(){
   if(f0!==null)return {x:+position.x.toFixed(2),y:+f0.toFixed(2),z:+position.z.toFixed(2)};
   return null;
 }
-plantButton.onclick=async()=>{
+function tooCloseToFlower(spot,ignoreId){
+  for(const [fid,entry] of plantedFlowers){
+    if(fid===ignoreId)continue;
+    const r=entry.record;
+    if(Math.hypot(spot.x-r.x,spot.z-r.z)<1.35 && Math.abs(spot.y-r.y)<1.5)return true;
+  }
+  return false;
+}
+async function doPlant(isGolden){
   if(!walking||piloting||airborne||swimming)return;
   const spot=plantSpot();
   if(!spot){courseNotice.textContent='Step onto solid ground to plant your flower.';return}
-  const kind=plantedFlowers.has(appearance)?(myFlowerKind+1)%flowerPalette.length:myFlowerKind;
-  const record={visitor_id:appearance,x:spot.x,y:spot.y,z:spot.z,kind};
+  if(streamAt(spot.x,spot.z)){courseNotice.textContent='Step onto dry ground beside the stream to plant your flower.';return}
+  const slotId=isGolden?goldenId:appearance;
+  if(tooCloseToFlower(spot,slotId)){
+    courseNotice.textContent='Too close to another flower! Take a couple steps away so it has room to bloom.';return;
+  }
+  const kind=isGolden?0:(plantedFlowers.has(appearance)?(myFlowerKind+1)%flowerPalette.length:myFlowerKind);
+  const existing=plantedFlowers.get(slotId)?.record;
+  const record={visitor_id:slotId,name:getMyName(),x:spot.x,y:spot.y,z:spot.z,kind,is_golden:isGolden,note:existing?.note||'',note_author:existing?.note_author||''};
   upsertFlowerMesh(record,true);
-  const label=flowerPalette[kind].label;
-  courseNotice.textContent='Planted a '+label+'…';
+  playChime(isGolden?880:659.25);
+  const label=isGolden?'Golden Flower':flowerPalette[kind].label;
+  courseNotice.textContent='Planted your '+label+'…';
   const res=await saveFlower(record);
   courseNotice.textContent=res?.saved
-    ? 'Planted your '+label+' and saved it to the village!'
+    ? 'Planted your '+label+' and saved it to the village! Click any flower to leave a note.'
     : (location.protocol==='file:'?'Planted your '+label+' locally (offline copy).':'Planted your '+label+' (live in room).');
-  plantButton.blur();
-};
+}
+plantButton.onclick=()=>{doPlant(false);plantButton.blur()};
+goldenButton.onclick=()=>{doPlant(true);goldenButton.blur()};
+const flowerRay=new THREE.Raycaster(),flowerPointer=new THREE.Vector2();
+let clickStart=null;
+canvas.addEventListener('pointerdown',e=>{if(e.isPrimary)clickStart={x:e.clientX,y:e.clientY}});
+canvas.addEventListener('pointerup',e=>{
+  if(!e.isPrimary||!clickStart)return;
+  const moved=Math.hypot(e.clientX-clickStart.x,e.clientY-clickStart.y);clickStart=null;
+  if(moved>7||!flowerGroup.children.length)return;
+  const rect=canvas.getBoundingClientRect();
+  flowerPointer.set(((e.clientX-rect.left)/rect.width)*2-1,-((e.clientY-rect.top)/rect.height)*2+1);
+  flowerRay.setFromCamera(flowerPointer,cam);
+  const hit=flowerRay.intersectObjects(flowerGroup.children,true).find(h=>h.object.userData?.flowerId);
+  if(hit)renderFlowerCard(hit.object.userData.flowerId);
+});
 function atPerch(){return position.distanceTo(perch)<3.35}
 function broomHome(){villageBroom.position.copy(perch);villageBroom.position.y+=.8;villageBroom.rotation.set(0,-.65,0)}
 function broomState(owner,at,angle){
@@ -6281,16 +6519,19 @@ function hud(){
   plantButton.hidden=!walking||piloting;
   plantButton.disabled=airborne||swimming;
   plantButton.textContent=plantedFlowers.has(appearance)?'Move my flower':'Plant flower';
+  goldenButton.hidden=!walking||piloting||!goldenUnlocked;
+  goldenButton.disabled=airborne||swimming;
+  goldenButton.textContent=plantedFlowers.has(goldenId)?'Move Golden Flower':'Plant Golden Flower';
   pad.hidden=!walking;
-  for(const control of pad.querySelectorAll('[data-flight]'))control.hidden=!piloting;
+  for(const control of pad.querySelectorAll('[data-flight]'))control.hidden=!(piloting||swimming);
   hint.textContent=phoneLayout.matches ? (!walking?'Drag to orbit · Pinch to zoom':
     piloting?'Hold the arrows to steer · Rise or Down changes altitude · '+Math.round(position.y)+' m':
-    swimming?'Hold the arrows to swim · Hold Run to swim faster · Tap Jump to leap':
+    swimming?'Hold arrows to swim · Down to dive underwater · Rise to surface · Explore below for a secret!':
     'Hold the arrows to walk · Drag to look · Hold Jump to go farther') : !walking?'Drag to orbit · Scroll or pinch to zoom':
     piloting?(followCamera?'W/S to fly · A/D to turn · ↑/↓ to look':'WASD to steer')+' · R to rise · F to descend · '+Math.round(position.y)+' m relative to square':
-    swimming?'WASD or arrows to swim · Shift to swim faster · Space to leap · Spawn balloon to fly back':
+    swimming?'WASD to swim · F/C to dive underwater · R/Space to rise · Explore below for a secret passage!':
     followCamera?'W/S to move · A/D to turn · ↑/↓ to look · Shift to run · Space to jump':
-    'WASD or arrows to walk · Shift to run · Hold Space to jump farther · Drag to look';
+    'WASD or arrows to walk · Shift to run · Hold Space to jump farther · Click any flower to leave a note';
 }
 function board(){
   if(!walking||airborne)return;
@@ -6454,13 +6695,16 @@ function placeAvatarNames(){
 let multiplayer;
 if(location.protocol==='http:' || location.protocol==='https:'){
   const status=document.createElement('small');hint.after(status);
-  import('./multiplayer.js?v=flowers1').then(module=>module.startMultiplayer({
+  import('./multiplayer.js?v=flowers2').then(module=>module.startMultiplayer({
     scene,position,visitorId,appearance,createVisitor,meetVisitor,player,setAvatarName,heading:()=>facing,riding:()=>piloting,shuttle,draw,status,broomState,visitorBalloons,visitorBodies,
     onFlower:(record,live)=>upsertFlowerMesh(record,live),
+    onFlowerNote:(id,note,author)=>updateFlowerNoteLocal(id,note,author),
     extras:()=>({jump:airborne?+verticalSpeed.toFixed(1):null,style:style(),claim:broomClaim,balloon:personalBalloon?basket.toArray().map(n=>+n.toFixed(2)):null}),
-    networkHooks:(track,emote,online,plant)=>{
+    networkHooks:(track,emote,online,plant,plantNote,nameFn)=>{
       networkChanged=track;sendEmote=emote;networkReady=online;
       if(plant)saveFlower=plant;
+      if(plantNote)saveFlowerNote=plantNote;
+      if(nameFn)getMyName=nameFn;
       if(!online&&broomClaim){broomClaim=0;piloting=false;position.copy(perch);onCanopy=true;broomHome()}
       hud();draw();
     }
@@ -6589,6 +6833,16 @@ function updateAudio(now){
     nextChime=now+2600+Math.random()*3800;
   }
 }
+playChime=(freq=659.25)=>{
+  if(!audioOn||!audioCtx)return;
+  const t=audioCtx.currentTime;
+  for(const [i,mul] of [[0,1],[.11,1.25],[.22,1.5]]){
+    const osc=audioCtx.createOscillator(),g=audioCtx.createGain();
+    osc.type='sine';osc.frequency.setValueAtTime(freq*mul,t+i);
+    g.gain.setValueAtTime(.0005,t+i);g.gain.linearRampToValueAtTime(.05,t+i+.03);g.gain.exponentialRampToValueAtTime(.0004,t+i+1.2);
+    osc.connect(g);g.connect(masterGain);osc.start(t+i);osc.stop(t+i+1.25);
+  }
+};
 soundButton.onclick=async()=>{
   initAudio();if(!audioCtx)return;
   if(audioCtx.state==='suspended')await audioCtx.resume();
@@ -6612,7 +6866,7 @@ function frame(now){
       yaw-=lateral*dt*2.25;facing=yaw;
       tiltLook((Number(keys.has('arrowup'))-Number(keys.has('arrowdown')))*dt*1.6);draw();
     }
-    const pace=airborne?4.9:swimming?3.2:onCanopy?2.25:3.6;
+    const pace=airborne?4.9:swimming?3.4:wadingStream?2.5:onCanopy?2.25:3.6;
     const speed=piloting?10:pace*(keys.has('shift')?1.65:1);
     const step=dt*speed/Math.max(1,Math.hypot(forward,side));
     const dx=step*(side*Math.cos(yaw)-forward*Math.sin(yaw)),dz=step*(-side*Math.sin(yaw)-forward*Math.cos(yaw));
@@ -6621,29 +6875,57 @@ function frame(now){
     }else if(airborne){advanceJump(dt,dx,dz)}else{move(dx,0);if(!airborne)move(0,dz)}
     hud();
   }
+  if(walking && swimming){
+    const dive=Number(keys.has('r')||keys.has(' '))-Number(keys.has('f')||keys.has('c'));
+    const targetVy=dive?dive*3.6:(position.y<swimY-.18?.22:0);
+    swimVy=THREE.MathUtils.damp(swimVy,targetVy,5.5,dt);
+    const nextY=THREE.MathUtils.clamp(position.y+swimVy*dt,lakeBedY,swimY);
+    if(Math.abs(nextY-position.y)>.0005){position.y=nextY;draw()}
+    if(!goldenUnlocked && position.distanceTo(shrinePos)<3.4){
+      goldenUnlocked=true;
+      try{localStorage.setItem(goldenKey,'earned')}catch{}
+      playChime(880);
+      courseNotice.textContent='✨ Secret discovered! You found the Golden Flower — plant it anywhere in the village!';
+      hud();
+    }
+  }
+  wadingStream=walking&&!swimming&&!piloting&&!airborne&&position.y>-1.2&&position.y<.6?streamAt(position.x,position.z):null;
+  if(wadingStream){
+    move(wadingStream.flowX*dt*1.1,0);
+    if(!airborne)move(0,wadingStream.flowZ*dt*1.1);
+    draw();
+  }
   const dx=position.x-beforeX,dz=position.z-beforeZ;
   const distance=piloting?0:Math.hypot(dx,dz);
-  swimMoveSpeed=swimming&&dt>0?distance/dt:0;
+  swimMoveSpeed=(swimming||wadingStream)&&dt>0?distance/dt:0;
   if(distance>.0001&&!followCamera){
     const turn=Math.atan2(-dx,-dz)-facing;
     facing+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-15*dt));
   }
   const stepping=player.userData.stride(airborne||swimming?0:distance,dt);
   if(player.userData.animateAction(now,Boolean(broomClaim),airborne?verticalSpeed:null,swimming?swimMoveSpeed:null)||stepping)draw();
-  swimRing.visible=swimming&&walking;
-  if(swimRing.visible){swimRing.position.set(position.x,lakeY+.04,position.z);swimRingMat.uniforms.uSpeed.value=swimMoveSpeed}
+  swimRing.visible=walking&&((swimming&&position.y>swimY-1.1)||Boolean(wadingStream));
+  if(swimRing.visible){
+    swimRing.position.set(position.x,wadingStream?wadingStream.surfaceY+.015:lakeY+.04,position.z);
+    swimRingMat.uniforms.uSpeed.value=swimMoveSpeed+(wadingStream?1.2:0);
+  }
   if(now>=nextSave && !document.hidden){persistVisit();nextSave=now+2000}
   if(multiplayer)multiplayer(now,dt);
   if(!document.hidden && now-lastAmbient>=1000/30){
     const elapsed=(now/1000)%32768;atmos.time.value=elapsed;
     lightVillage(Date.now());animateFalls(elapsed);animateVillage();updateAudio(now);
+    const underwater=cam.position.y<lakeY-.05;
+    if(underwater){scene.fog.color.setHex(0x0c3d4a);scene.fog.density=.034;atmos.fogColor.value.setHex(0x0c3d4a);atmos.fogDensity.value=.034}
+    else{scene.fog.density=.0029;atmos.fogDensity.value=.0029}
     const nightGlow=atmos.night.value;
     for(let i=0;i<flowerPetalMats.length;i++){
       flowerPetalMats[i].emissiveIntensity=nightGlow*(i===5?.55:.28);
       flowerCenterMats[i].emissiveIntensity=nightGlow*.45;
     }
+    goldPetalMat.emissiveIntensity=.42+.35*nightGlow+.12*Math.sin(elapsed*2.5);
     for(const entry of plantedFlowers.values()){
-      if(entry.pop<1){entry.pop=Math.min(1,entry.pop+.11);entry.mesh.scale.setScalar(entry.pop)}
+      const targetScale=entry.isGolden?1.18:1;
+      if(entry.pop<1){entry.pop=Math.min(1,entry.pop+.11);entry.mesh.scale.setScalar(entry.pop*targetScale)}
       entry.mesh.rotation.z=.055*Math.sin(elapsed*1.8+entry.seed*12.0);
     }
     lastAmbient=now;needsRender=true;

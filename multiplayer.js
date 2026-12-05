@@ -1,6 +1,6 @@
 import {villageName,nameTag,peoplePanel} from './village-people.js?v=crown1';
 // One public, ephemeral village. Each tab owns its avatar and its balloon trip.
-export function joinVillage(client, { scene, position, heading, riding, visitorId, appearance=visitorId, createVisitor, meetVisitor, player, setAvatarName, shuttle, draw, status, extras=()=>({}), broomState=()=>{}, networkHooks=()=>{}, onFlower=()=>{}, visitorBalloons, visitorBodies }) {
+export function joinVillage(client, { scene, position, heading, riding, visitorId, appearance=visitorId, createVisitor, meetVisitor, player, setAvatarName, shuttle, draw, status, extras=()=>({}), broomState=()=>{}, networkHooks=()=>{}, onFlower=()=>{}, onFlowerNote=()=>{}, visitorBalloons, visitorBodies }) {
   const id = visitorId || crypto.randomUUID();
   const peers = new Map();
   const clothes = [0x498184, 0xa76442, 0x68794b, 0x815976, 0xb18139];
@@ -20,7 +20,7 @@ export function joinVillage(client, { scene, position, heading, riding, visitorI
   async function loadFlowers(){
     try{
       const {data,error}=await client.from('village_flowers')
-        .select('visitor_id,name,x,y,z,kind')
+        .select('visitor_id,name,x,y,z,kind,is_golden,note,note_author')
         .order('updated_at',{ascending:false})
         .limit(300);
       if(!error && Array.isArray(data)){
@@ -29,18 +29,37 @@ export function joinVillage(client, { scene, position, heading, riding, visitorI
     }catch{}
   }
   async function plantFlower(record){
+    const slotId=typeof record.visitor_id==='string'&&/^[a-f0-9-]{36}$/i.test(record.visitor_id)?record.visitor_id:appearance;
     const payload={
-      visitor_id:appearance,
+      visitor_id:slotId,
       name:people.name,
       x:Math.round(record.x*100)/100,
       y:Math.round(record.y*100)/100,
       z:Math.round(record.z*100)/100,
       kind:Math.max(0,Math.min(5,Number(record.kind)||0)),
+      is_golden:Boolean(record.is_golden),
+      note:typeof record.note==='string'?record.note.slice(0,140):'',
+      note_author:typeof record.note_author==='string'?record.note_author.slice(0,48):'',
       updated_at:new Date().toISOString()
     };
     if(ready)channel.send({type:'broadcast',event:'flower',payload});
     try{
       const {error}=await client.from('village_flowers').upsert(payload,{onConflict:'visitor_id'});
+      return {saved:!error,error:error?.message||''};
+    }catch(e){
+      return {saved:false,error:e?.message||''};
+    }
+  }
+  async function saveFlowerNote(flowerId,rawNote){
+    if(typeof flowerId!=='string'||!/^[a-f0-9-]{36}$/i.test(flowerId))return {saved:false};
+    const words=(typeof rawNote==='string'?rawNote.trim().replace(/\s+/g,' '):'').split(' ').filter(Boolean).slice(0,10);
+    const note=words.join(' ').slice(0,140);
+    const note_author=people.name;
+    if(ready)channel.send({type:'broadcast',event:'flower_note',payload:{visitor_id:flowerId,note,note_author}});
+    try{
+      const {error}=await client.from('village_flowers')
+        .update({note,note_author,note_updated_at:new Date().toISOString()})
+        .eq('visitor_id',flowerId);
       return {saved:!error,error:error?.message||''};
     }catch(e){
       return {saved:false,error:e?.message||''};
@@ -188,14 +207,18 @@ export function joinVillage(client, { scene, position, heading, riding, visitorI
       if(channel!==room||!validFlower(payload))return;
       onFlower(payload,true);
       if(payload.visitor_id!==appearance){
-        people.notice(villageName(payload.name,payload.visitor_id)+' planted a flower');
+        people.notice(villageName(payload.name,payload.visitor_id)+(payload.is_golden?' planted a Golden Flower!':' planted a flower'));
       }
+    });
+    room.on('broadcast',{event:'flower_note'},({payload})=>{
+      if(channel!==room||!payload||typeof payload.visitor_id!=='string')return;
+      onFlowerNote(payload.visitor_id,payload.note,payload.note_author);
     });
     function reconnect(){
       if(channel!==room||disposed)return;
       channel=null;ready=false;previous='';
       for(const key of peers.keys())remove(key);
-      broomOwner='';networkHooks(markChanged,gesture,false,plantFlower);broomState('');people.refresh(peers,false);
+      broomOwner='';networkHooks(markChanged,gesture,false,plantFlower,saveFlowerNote,()=>people.name);broomState('');people.refresh(peers,false);
       status.textContent='Reconnecting to village…';draw();
       client.removeChannel(room).finally(()=>{if(!disposed)timer=setTimeout(connect,2500)});
     }
@@ -203,7 +226,7 @@ export function joinVillage(client, { scene, position, heading, riding, visitorI
       if(channel!==room)return;
       if(state==='SUBSCRIBED'){
         if(await room.track({...pose(),name:people.name,appearance})!=='ok'){reconnect();return}
-        if(channel===room){ready=true;previous='';networkHooks(markChanged,gesture,true,plantFlower);people.refresh(peers,true)}
+        if(channel===room){ready=true;previous='';networkHooks(markChanged,gesture,true,plantFlower,saveFlowerNote,()=>people.name);people.refresh(peers,true)}
       }else if(['CLOSED','TIMED_OUT','CHANNEL_ERROR'].includes(state))reconnect();
     });
   }
