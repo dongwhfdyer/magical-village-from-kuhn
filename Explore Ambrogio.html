@@ -178,6 +178,7 @@ for(const mesh of g.meshes){if(['Priest','Teacher','Pupil','Blacksmith'].include
      if(mesh.name!=='Passenger balloon 1')passengerSpots.push(bounds);
    }
  }
+ if(mesh.name==='Reservoir bed')continue;
  const part=new THREE.Mesh(geo,materials[primitive.material]);scene.add(part);if(mesh.name==='Reservoir water')part.name=mesh.name;
  if(mesh.name==='Bridge of lotus lanterns')part.material=lanternBridgeMaterial(part.material);
  if(mesh.name==='Gilded mountain ridges'){
@@ -350,33 +351,113 @@ function makeWaterfall(){
       #include <colorspace_fragment>
     }`});
   const stream=new THREE.Mesh(geometry,water);stream.name='Flowing stream and falls';scene.add(stream);
-  // Secret underwater passage & Golden Flower shrine at the bottom of the reservoir.
-  const grotto=new THREE.Group();grotto.name='Secret underwater passage';scene.add(grotto);
-  const archMat=new THREE.MeshStandardMaterial({color:0x3f5452,flatShading:true,roughness:.88});
-  const crystalMat=new THREE.MeshStandardMaterial({color:0x4ff5e6,emissive:0x22d9cc,emissiveIntensity:1.1,flatShading:true,roughness:.25});
+  // Vast Sunken World beneath the reservoir lake (y = -47 down to -74).
+  const grotto=new THREE.Group();grotto.name='Sunken underwater world';scene.add(grotto);
+  // 1. Sculpted deep seabed (27 meters below the lake surface).
+  const seaGeo=new THREE.PlaneGeometry(176,220,34,40);seaGeo.rotateX(-Math.PI/2);
+  const sp=seaGeo.attributes.position,sc=[];
+  for(let i=0;i<sp.count;i++){
+    const sx=sp.getX(i),sz=sp.getZ(i)+32;
+    const dCenter=Math.hypot((sx-4)/72,(sz-32)/96);
+    const dune=1.4*Math.sin(sx*.09)*Math.cos(sz*.08)+.65*Math.sin(sx*.21+sz*.17);
+    const bowl=Math.max(0,dCenter-.68)*26;
+    const sy=-74.2+dune+bowl;
+    sp.setXYZ(i,sx,sy,sz);
+    const k=THREE.MathUtils.clamp((sy+76)/10,0,1);
+    sc.push(.07+.08*k,.19+.12*k,.23+.10*k);
+  }
+  seaGeo.setAttribute('color',new THREE.Float32BufferAttribute(sc,3));seaGeo.computeVertexNormals();
+  const seabed=new THREE.Mesh(seaGeo,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.92}));
+  grotto.add(seabed);
+  // 2. Sunken ancient temple colonnade & broken ruins.
+  const archMat=new THREE.MeshStandardMaterial({color:0x3c595c,flatShading:true,roughness:.88});
+  const crystalMat=new THREE.MeshStandardMaterial({color:0x4ff5e6,emissive:0x22d9cc,emissiveIntensity:1.25,flatShading:true,roughness:.22});
+  for(let i=0;i<14;i++){
+    const a=i*Math.PI*2/14,rad=27+(i%3)*4;
+    const cx=4+Math.cos(a)*rad,cz=34+Math.sin(a)*rad;
+    const h=8+(i*7%10);
+    const col=new THREE.Mesh(new THREE.CylinderGeometry(.85,1.05,h,7),archMat);
+    col.position.set(cx,-74+h*.5,cz);
+    if(i%4===1)col.rotation.z=.18*(i%2?1:-1);
+    grotto.add(col);
+    const cap=new THREE.Mesh(new THREE.BoxGeometry(2.3,.65,2.3),archMat);
+    cap.position.set(cx,-74+h+.3,cz);grotto.add(cap);
+  }
+  // Grand central sunken arch & glowing abyssal monoliths.
+  const grandArch=new THREE.Mesh(new THREE.TorusGeometry(9.5,1.1,7,18,Math.PI),archMat);
+  grandArch.position.set(4,-74,36);grandArch.rotation.y=.35;grotto.add(grandArch);
+  // 3. Towering swaying kelp forest & glowing bioluminescent coral reefs.
+  const kelpGeo=new THREE.BoxGeometry(.35,1,.08);kelpGeo.translate(0,.5,0);
+  const kelpMat=new THREE.MeshStandardMaterial({color:0x1b7a68,emissive:0x0a3b38,emissiveIntensity:.45,flatShading:true,roughness:.7});
+  const kelpMesh=new THREE.InstancedMesh(kelpGeo,kelpMat,65);
+  const kelpData=[];
+  for(let i=0;i<65;i++){
+    const a=i*2.39996,rad=11+((i*23)%46);
+    const kx=4+Math.cos(a)*rad,kz=34+Math.sin(a)*rad,kh=7+((i*13)%12);
+    kelpData.push({x:kx,z:kz,h:kh,p:i*.7});
+  }
+  grotto.add(kelpMesh);
+  const coralColors=[0xff6f91,0x4ff5e6,0xc77dff,0xffbe55];
+  const coralMats=coralColors.map(c=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.75,flatShading:true,roughness:.4}));
+  for(let i=0;i<44;i++){
+    const a=i*2.39996+.5,rad=6+((i*19)%44);
+    const cx=4+Math.cos(a)*rad,cz=34+Math.sin(a)*rad;
+    const coral=new THREE.Mesh(new THREE.DodecahedronGeometry(.55+((i*7)%10)*.11,0),coralMats[i%4]);
+    coral.scale.set(1.2,.85+(i%3)*.4,1.1);coral.position.set(cx,-73.3,cz);grotto.add(coral);
+  }
+  // 4. Translucent sunlit underwater god-ray shafts.
+  const rayMat=new THREE.MeshBasicMaterial({color:0x66e8e8,transparent:true,opacity:.09,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+  for(let i=0;i<6;i++){
+    const ray=new THREE.Mesh(new THREE.ConeGeometry(5.5+i*.8,28,10,1,true),rayMat);
+    ray.position.set(-14+i*10,-60,22+(i%3)*16);ray.rotation.z=-.14;grotto.add(ray);
+  }
+  // 5. Schools of glowing fish & drifting bioluminescent jellyfish.
+  const fishGeo=new THREE.ConeGeometry(.18,.68,5);fishGeo.rotateX(Math.PI/2);
+  const fishMat=new THREE.MeshStandardMaterial({color:0x88f7ff,emissive:0x3be8ff,emissiveIntensity:.95,flatShading:true});
+  const fishMesh=new THREE.InstancedMesh(fishGeo,fishMat,40);
+  const fishDummy=new THREE.Object3D();
+  grotto.add(fishMesh);
+  const jellies=[];
+  const jellyBellGeo=new THREE.SphereGeometry(.65,10,8,0,Math.PI*2,0,Math.PI*.55);
+  const jellyMat=new THREE.MeshStandardMaterial({color:0xd0a8ff,emissive:0x9b5de5,emissiveIntensity:1.1,transparent:true,opacity:.72,side:THREE.DoubleSide,flatShading:true});
+  for(let i=0;i<14;i++){
+    const jg=new THREE.Group();
+    jg.add(new THREE.Mesh(jellyBellGeo,jellyMat));
+    for(let k=0;k<4;k++){
+      const tent=new THREE.Mesh(new THREE.CylinderGeometry(.025,.01,1.3,4),jellyMat);
+      tent.position.set(Math.cos(k*1.57)*.25,-.65,Math.sin(k*1.57)*.25);jg.add(tent);
+    }
+    const a=i*2.39996,rad=10+((i*17)%36);
+    const base={x:4+Math.cos(a)*rad,y:-53-((i*9)%15),z:34+Math.sin(a)*rad,p:i*1.1};
+    jg.position.set(base.x,base.y,base.z);grotto.add(jg);jellies.push({g:jg,base});
+  }
+  // 6. Secret Underwater Passage & Deep Golden Flower Sanctuary (y = -71.5).
   for(let i=0;i<5;i++){
     const z=37-i*4.2;
-    const arch=new THREE.Mesh(new THREE.TorusGeometry(2.55,.48,6,12,Math.PI),archMat);
-    arch.position.set(18,-53.0,z);grotto.add(arch);
+    const arch=new THREE.Mesh(new THREE.TorusGeometry(2.75,.52,6,12,Math.PI),archMat);
+    arch.position.set(18,-74.0,z);grotto.add(arch);
     for(const side of [-1,1]){
-      const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(.26,0),crystalMat);
-      crystal.scale.set(.7,1.8,.7);crystal.position.set(18+side*2.15,-52.65,z);
+      const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(.32,0),crystalMat);
+      crystal.scale.set(.75,2.0,.75);crystal.position.set(18+side*2.3,-73.3,z);
       crystal.rotation.set(.15*side,i,.2*side);grotto.add(crystal);
     }
   }
-  const shrinePos=new THREE.Vector3(18,-51.75,18.2);
-  const pedestal=new THREE.Mesh(new THREE.CylinderGeometry(.82,1.15,.9,8),archMat);
-  pedestal.position.set(18,-52.55,18.2);grotto.add(pedestal);
+  const shrinePos=new THREE.Vector3(18,-71.6,18.2);
+  const pedestal=new THREE.Mesh(new THREE.CylinderGeometry(.95,1.3,1.6,8),archMat);
+  pedestal.position.set(18,-73.2,18.2);grotto.add(pedestal);
+  const beacon=new THREE.Mesh(new THREE.CylinderGeometry(.35,1.2,24,10,1,true),new THREE.MeshBasicMaterial({color:0xffd866,transparent:true,opacity:.14,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  beacon.position.set(18,-60,18.2);grotto.add(beacon);
   const shrineFlower=new THREE.Group();shrineFlower.position.copy(shrinePos);
-  const goldMat=new THREE.MeshStandardMaterial({color:0xffd84d,emissive:0xffaa1d,emissiveIntensity:1.25,metalness:.65,roughness:.22,flatShading:true});
-  shrineFlower.add(new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),goldMat));
+  const goldMat=new THREE.MeshStandardMaterial({color:0xffd84d,emissive:0xffaa1d,emissiveIntensity:1.4,metalness:.65,roughness:.22,flatShading:true});
+  shrineFlower.add(new THREE.Mesh(new THREE.SphereGeometry(.20,8,6),goldMat));
   for(let i=0;i<8;i++){
-    const a=i*Math.PI/4,pet=new THREE.Mesh(new THREE.ConeGeometry(.14,.38,5),goldMat);
-    pet.position.set(Math.cos(a)*.24,.06,Math.sin(a)*.24);
+    const a=i*Math.PI/4,pet=new THREE.Mesh(new THREE.ConeGeometry(.17,.45,5),goldMat);
+    pet.position.set(Math.cos(a)*.28,.07,Math.sin(a)*.28);
     pet.rotation.set(Math.sin(a)*.9,0,-Math.cos(a)*.9);shrineFlower.add(pet);
   }
-  const shrineLight=new THREE.PointLight(0xffcb52,3.2,16);shrineLight.position.set(18,-51.2,18.2);grotto.add(shrineLight);
+  const shrineLight=new THREE.PointLight(0xffcb52,5.5,24);shrineLight.position.set(18,-70.8,18.2);grotto.add(shrineLight);
   grotto.add(shrineFlower);
+  const sunkenLight=new THREE.PointLight(0x3ce6e6,6.0,65);sunkenLight.position.set(4,-61,34);grotto.add(sunkenLight);
   function streamAt(x,z){
     if(x<12||x>29||z<-26||z>30)return null;
     let best=null,bestD=Infinity;
@@ -438,8 +519,32 @@ function makeWaterfall(){
     animate:time=>{
       clock.value=time;
       shrineFlower.rotation.y=time*1.35;
-      shrineFlower.position.y=shrinePos.y+.14*Math.sin(time*2.2);
-      crystalMat.emissiveIntensity=.9+.35*Math.sin(time*2.4);
+      shrineFlower.position.y=shrinePos.y+.18*Math.sin(time*2.2);
+      crystalMat.emissiveIntensity=.95+.35*Math.sin(time*2.4);
+      for(let i=0;i<kelpData.length;i++){
+        const k=kelpData[i];
+        fishDummy.position.set(k.x,-74,k.z);
+        fishDummy.rotation.set(.12*Math.sin(time*1.1+k.p),k.p,.14*Math.cos(time*.9+k.p));
+        fishDummy.scale.set(1,k.h,1);
+        fishDummy.updateMatrix();kelpMesh.setMatrixAt(i,fishDummy.matrix);
+      }
+      kelpMesh.instanceMatrix.needsUpdate=true;
+      for(let i=0;i<40;i++){
+        const school=i%3,a=time*(.38+school*.09)+i*.52;
+        const rad=14+school*11+2.5*Math.sin(a*2+i);
+        const fx=4+Math.cos(a)*rad,fz=34+Math.sin(a)*rad*.85;
+        const fy=-53-school*5.5+1.4*Math.sin(time*1.5+i);
+        fishDummy.position.set(fx,fy,fz);
+        fishDummy.rotation.set(0,-a,0);
+        fishDummy.scale.setScalar(.85+(i%4)*.15);
+        fishDummy.updateMatrix();fishMesh.setMatrixAt(i,fishDummy.matrix);
+      }
+      fishMesh.instanceMatrix.needsUpdate=true;
+      for(const j of jellies){
+        const pulse=Math.sin(time*1.7+j.base.p);
+        j.g.position.set(j.base.x+1.1*Math.sin(time*.35+j.base.p),j.base.y+1.6*pulse,j.base.z+1.1*Math.cos(time*.3+j.base.p));
+        j.g.scale.set(1+.12*pulse,1-.10*pulse,1+.12*pulse);
+      }
       seeds.forEach(([a,b,c],i)=>{
         const f=(time*(.47+c*.35)+a)%1,angle=b*6.283;
         pos.setXYZ(i,25.8+(a-.5)*6.5+Math.cos(angle)*f*(1.3+c*2),-47+f*(1-f)*(13+7*b),35.7+Math.sin(angle)*f*2+f*1.2);
@@ -5459,21 +5564,20 @@ function createVisitor(id){
     if(wasSeated){wasSeated=false;resetPose()}
     if(swimSpeed!==null){
       if(!wasSwimming){resetPose();action='';wasSwimming=true;wasJumping=false}
-      const t=now/1000,pace=THREE.MathUtils.smoothstep(swimSpeed,.1,3.0),rate=3.0+4.6*pace;
+      const t=now/1000,pace=THREE.MathUtils.smoothstep(swimSpeed,.08,2.8),rate=2.8+4.2*pace;
       mixer.setTime(t%idleClip.duration);
-      // Negative X pitch tilts the character belly-down, head-first toward -Z (forward).
-      model.rotation.set(-(.14+1.04*pace),Math.PI,.10*Math.sin(t*rate)*pace);
-      model.position.set(0,.05*Math.sin(t*2.5)+.72*pace,.42*pace);
-      const stroke=Math.sin(t*rate),kick=Math.sin(t*(rate*1.6));
-      const head=model.getObjectByName('head');
-      if(head)head.rotateX(-.65*pace);
-      upper.rotateZ(-.45-.35*pace+.30*stroke*pace);upper.rotateX(1.35*pace+.75*Math.cos(t*rate)*pace);
+      // Pivot cleanly around the character's center: face forward (-Z), then pitch belly-down.
+      model.rotation.set(0,Math.PI,0);
+      model.rotateX((.12+.96*pace)+THREE.MathUtils.clamp(-swimVy*.14,-.45,.45));
+      model.position.set(0,.05*Math.sin(t*2.4)+.52*pace,0);
+      const stroke=Math.sin(t*rate),kick=Math.sin(t*(rate*1.5));
+      upper.rotateZ(-.38-.28*pace+.26*stroke*pace);upper.rotateX(1.15*pace+.62*Math.cos(t*rate)*pace);
       const ual=model.getObjectByName('upperarml');
-      ual.rotateZ(.45+.35*pace+.30*stroke*pace);ual.rotateX(1.35*pace-.75*Math.cos(t*rate)*pace);
-      model.getObjectByName('upperlegl').rotateX(.15+.36*kick*(.35+.65*pace));
-      model.getObjectByName('upperlegr').rotateX(.15-.36*kick*(.35+.65*pace));
-      model.getObjectByName('lowerlegl').rotateX(-.22-.18*pace);
-      model.getObjectByName('lowerlegr').rotateX(-.22-.18*pace);
+      ual.rotateZ(.38+.28*pace+.26*stroke*pace);ual.rotateX(1.15*pace-.62*Math.cos(t*rate)*pace);
+      model.getObjectByName('upperlegl').rotateX(.12+.34*kick*(.35+.65*pace));
+      model.getObjectByName('upperlegr').rotateX(.12-.34*kick*(.35+.65*pace));
+      model.getObjectByName('lowerlegl').rotateX(-.20-.16*pace);
+      model.getObjectByName('lowerlegr').rotateX(-.20-.16*pace);
       return true;
     }
     if(wasSwimming){wasSwimming=false;resetPose()}
@@ -6006,7 +6110,7 @@ const rewardKey='magical-treehouse.lantern-twirl';
 let twirlUnlocked=false;
 try{twirlUnlocked=localStorage.getItem(rewardKey)==='earned'}catch{}
 let airborne=false,verticalSpeed=0,jumpHeld=false,liftTime=0,launchPad=-1,courseStep=-1;
-const lakeY=-47.0,swimY=-47.95,lakeBedY=-52.55;
+const lakeY=-47.0,swimY=-47.95,lakeBedY=-73.2;
 let swimming=false,swimMoveSpeed=0,swimVy=0,wadingStream=null;
 function inReservoir(x,z){return ((x/71.2)**2+((z-32)/97.2)**2)<=1}
 const goldenKey='magical-treehouse.golden-flower';
@@ -7293,15 +7397,16 @@ function frame(now){
   }
   if(walking && swimming){
     const dive=Number(keys.has('r')||keys.has(' '))-Number(keys.has('f')||keys.has('c'));
-    const targetVy=dive?dive*3.6:(position.y<swimY-.18?.22:0);
-    swimVy=THREE.MathUtils.damp(swimVy,targetVy,5.5,dt);
+    const lookDive=(keys.has('w')||keys.has('arrowup'))&&elevation>.58?-(elevation-.58)*4.5:0;
+    const targetVy=dive?dive*5.4:(lookDive||(position.y<swimY-.25?.16:0));
+    swimVy=THREE.MathUtils.damp(swimVy,targetVy,6.0,dt);
     const nextY=THREE.MathUtils.clamp(position.y+swimVy*dt,lakeBedY,swimY);
     if(Math.abs(nextY-position.y)>.0005){position.y=nextY;draw()}
-    if(!goldenUnlocked && position.distanceTo(shrinePos)<3.4){
+    if(!goldenUnlocked && position.distanceTo(shrinePos)<4.2){
       goldenUnlocked=true;
       try{localStorage.setItem(goldenKey,'earned')}catch{}
       playChime(880);
-      courseNotice.textContent='✨ Secret discovered! You found the Golden Flower — plant it anywhere in the village!';
+      courseNotice.textContent='✨ Secret discovered! You found the sunken Golden Flower — plant it anywhere in the village!';
       hud();
     }
   }
@@ -7331,7 +7436,7 @@ function frame(now){
     const elapsed=(now/1000)%32768;atmos.time.value=elapsed;
     lightVillage(Date.now());animateFalls(elapsed);animateVillage();updateAudio(now);
     const underwater=cam.position.y<lakeY-.05;
-    if(underwater){scene.fog.color.setHex(0x0c3d4a);scene.fog.density=.034;atmos.fogColor.value.setHex(0x0c3d4a);atmos.fogDensity.value=.034}
+    if(underwater){scene.fog.color.setHex(0x073446);scene.fog.density=.017;atmos.fogColor.value.setHex(0x073446);atmos.fogDensity.value=.017}
     else{scene.fog.density=.0029;atmos.fogDensity.value=.0029}
     const nightGlow=atmos.night.value;
     for(let i=0;i<flowerPetalMats.length;i++){
