@@ -178,7 +178,7 @@ for(const mesh of g.meshes){if(['Priest','Teacher','Pupil','Blacksmith'].include
      if(mesh.name!=='Passenger balloon 1')passengerSpots.push(bounds);
    }
  }
- if(mesh.name==='Reservoir bed')continue;
+ if(mesh.name==='Reservoir bed'||mesh.name==='Chapel')continue;
  const part=new THREE.Mesh(geo,materials[primitive.material]);scene.add(part);if(mesh.name==='Reservoir water')part.name=mesh.name;
  if(mesh.name==='Bridge of lotus lanterns')part.material=lanternBridgeMaterial(part.material);
  if(mesh.name==='Gilded mountain ridges'){
@@ -5684,7 +5684,7 @@ function barkHeight(x,z,low,high){
   }
   return best;
 }
-const rooms=g.meshes.filter(m=>m.extras?.room).map(m=>({...m.extras.room,name:m.name}));
+const rooms=g.meshes.filter(m=>m.extras?.room&&m.name!=='Chapel').map(m=>({...m.extras.room,name:m.name}));
 // All room dimensions are exported with the meshes. Floor height null denotes a wall or furniture.
 function roomAt(x,z,level,canopyOnly){
   for(const room of rooms){
@@ -6055,6 +6055,117 @@ function buildWorldCollision(meshes){
   }
   return {floor,blocked,cast};
 }
+// Grand Mahavira Hall (大雄宝殿) replacing the Western Chapel at (-13.0, 0, -4.4).
+const mahavira=new THREE.Group();mahavira.name='Mahavira Hall · 大雄宝殿';
+mahavira.position.set(-13.0,0,-4.4);scene.add(mahavira);
+const tileCanvas=document.createElement('canvas');tileCanvas.width=256;tileCanvas.height=256;
+const tlCtx=tileCanvas.getContext('2d');
+tlCtx.fillStyle='#c98b1e';tlCtx.fillRect(0,0,256,256);
+for(let x=0;x<256;x+=16){
+  tlCtx.fillStyle='#e8b43c';tlCtx.fillRect(x+2,0,10,256);
+  tlCtx.fillStyle='#8c570c';tlCtx.fillRect(x+14,0,2,256);
+}
+for(let y=0;y<256;y+=24){tlCtx.fillStyle='#78480a55';tlCtx.fillRect(0,y+21,256,3)}
+const glazeTileTex=new THREE.CanvasTexture(tileCanvas);glazeTileTex.colorSpace=THREE.SRGBColorSpace;
+glazeTileTex.wrapS=glazeTileTex.wrapT=THREE.RepeatWrapping;glazeTileTex.repeat.set(5,3);
+
+const marbleMat=new THREE.MeshStandardMaterial({color:0xeee7d8,roughness:.85,flatShading:true});
+const vermilionMat=new THREE.MeshStandardMaterial({color:0x9b1c1a,roughness:.62,flatShading:true});
+const templeGoldMat=new THREE.MeshStandardMaterial({color:0xffcf48,emissive:0xc98310,emissiveIntensity:.32,metalness:.68,roughness:.26,flatShading:true});
+const roofTileMat=new THREE.MeshStandardMaterial({map:glazeTileTex,color:0xf5c84c,roughness:.42,metalness:.25,flatShading:true,side:THREE.DoubleSide});
+const eaveUnderMat=new THREE.MeshStandardMaterial({color:0x1b4d3e,roughness:.75,flatShading:true});
+const palaceLanternMat=new THREE.MeshStandardMaterial({color:0xe82c24,emissive:0xff5a22,emissiveIntensity:1.1,roughness:.35});
+const mSolid=[];
+const addM=(geo,mat,x,y,z,solid=false,rx=0,ry=0,rz=0)=>{
+  const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);
+  m.castShadow=m.receiveShadow=true;mahavira.add(m);if(solid)mSolid.push(m);return m;
+};
+// 1. Two-tier carved white-marble Sumpa platform (须弥座台基) + 4-step central staircase.
+addM(new THREE.BoxGeometry(10.4,.34,11.6),marbleMat,0,.17,0,true);
+addM(new THREE.BoxGeometry(9.6,.34,10.8),marbleMat,0,.51,0,true);
+for(let s=0;s<4;s++)addM(new THREE.BoxGeometry(3.8,.17,.36),marbleMat,0,.085+s*.17,6.35-s*.34,true);
+// Marble front balustrades flanking the stairs.
+for(const sx of [-1,1]){
+  addM(new THREE.BoxGeometry(2.8,.62,.16),marbleMat,sx*3.3,1.0,5.28,true);
+  for(const pz of [5.28,2.2,-1.2,-4.6])addM(new THREE.BoxGeometry(.22,.82,.22),marbleMat,sx*4.68,1.08,pz,true);
+  addM(new THREE.BoxGeometry(.16,.62,10.4),marbleMat,sx*4.68,1.0,0,true);
+}
+// 2. 12 towering vermilion lacquer pillars + stone plinths + dougong eaves brackets.
+for(const px of [-3.9,-1.5,1.5,3.9])for(const pz of [3.8,-3.8]){
+  addM(new THREE.CylinderGeometry(.32,.36,.16,8),marbleMat,px,.76,pz,false);
+  addM(new THREE.CylinderGeometry(.22,.25,4.4,10),vermilionMat,px,2.98,pz,true);
+}
+for(const px of [-3.9,3.9])for(const pz of [1.25,-1.25]){
+  addM(new THREE.CylinderGeometry(.32,.36,.16,8),marbleMat,px,.76,pz,false);
+  addM(new THREE.CylinderGeometry(.22,.25,4.4,10),vermilionMat,px,2.98,pz,true);
+}
+// Vermilion hall walls (East, West, North) with golden lattice windows + open grand triple-bay entrance.
+addM(new THREE.BoxGeometry(.28,4.3,7.6),vermilionMat,-3.9,2.85,0,true);
+addM(new THREE.BoxGeometry(.28,4.3,7.6),vermilionMat,3.9,2.85,0,true);
+addM(new THREE.BoxGeometry(8.0,4.3,.32),vermilionMat,0,2.85,-3.85,true);
+const latWinMat=new THREE.MeshStandardMaterial({color:0xffe49e,emissive:0xffaa38,emissiveIntensity:.35,roughness:.4});
+for(const sx of [-1,1])for(const wz of [-1.8,1.8])addM(new THREE.BoxGeometry(.34,1.65,1.45),latWinMat,sx*3.9,2.65,wz,false);
+// Ornate emerald-and-gold dougong frieze beam around the eaves.
+addM(new THREE.BoxGeometry(8.6,.48,8.4),eaveUnderMat,0,5.08,0,false);
+addM(new THREE.BoxGeometry(8.8,.16,8.6),templeGoldMat,0,4.82,0,false);
+// 3. Magnificent Double-Eaved Sweeping Golden Roof (重檐歇山鎏金琉璃瓦顶).
+// Lower sweeping eaves skirt.
+const lowRoof=addM(new THREE.ConeGeometry(7.9,1.85,4),roofTileMat,0,5.95,0,false,0,Math.PI/4,0);
+lowRoof.scale.set(1.18,1,1.16);
+// Clerestory upper hall tier.
+addM(new THREE.BoxGeometry(6.8,1.55,6.6),vermilionMat,0,6.65,0,false);
+addM(new THREE.BoxGeometry(7.2,.36,7.0),eaveUnderMat,0,7.48,0,false);
+// Grand upper roof + golden ridge beam + chiwen finials + central treasure pearl.
+const upRoof=addM(new THREE.ConeGeometry(6.4,2.55,4),roofTileMat,0,8.85,0,false,0,Math.PI/4,0);
+upRoof.scale.set(1.22,1,1.14);
+addM(new THREE.BoxGeometry(4.6,.34,.34),templeGoldMat,0,10.05,0,false);
+for(const sx of [-1,1])addM(new THREE.ConeGeometry(.26,.78,5),templeGoldMat,sx*2.35,10.42,0,false,0,0,-sx*.28);
+addM(new THREE.SphereGeometry(.32,10,8),templeGoldMat,0,10.48,0,false);
+// Imperial Calligraphy Plaque: 大 雄 宝 殿
+const pqCanvas=document.createElement('canvas');pqCanvas.width=512;pqCanvas.height=192;
+const pqCtx=pqCanvas.getContext('2d');
+pqCtx.fillStyle='#191310';pqCtx.fillRect(0,0,512,192);
+pqCtx.strokeStyle='#e8b83d';pqCtx.lineWidth=14;pqCtx.strokeRect(10,10,492,172);
+pqCtx.strokeStyle='#ffd972';pqCtx.lineWidth=3;pqCtx.strokeRect(24,24,464,144);
+pqCtx.fillStyle='#ffd65a';pqCtx.font='900 84px "Songti SC", "STSong", "Noto Serif SC", Georgia, serif';
+pqCtx.textAlign='center';pqCtx.textBaseline='middle';
+pqCtx.fillText('大 雄 宝 殿',256,102);
+const pqTex=new THREE.CanvasTexture(pqCanvas);pqTex.colorSpace=THREE.SRGBColorSpace;
+const plaque=new THREE.Mesh(new THREE.BoxGeometry(3.2,1.15,.16),new THREE.MeshStandardMaterial({map:pqTex,emissive:0xffd86b,emissiveMap:pqTex,emissiveIntensity:.35,roughness:.4}));
+plaque.position.set(0,5.65,4.92);plaque.rotation.x=.16;mahavira.add(plaque);
+// Twin glowing red palace lanterns flanking the grand entrance.
+for(const sx of [-1,1]){
+  const lg=new THREE.Group();lg.position.set(sx*1.95,4.15,4.05);
+  lg.add(new THREE.Mesh(new THREE.SphereGeometry(.34,10,8),palaceLanternMat));
+  const capT=new THREE.Mesh(new THREE.CylinderGeometry(.18,.22,.10,8),templeGoldMat);capT.position.y=.32;lg.add(capT);
+  const capB=new THREE.Mesh(new THREE.CylinderGeometry(.20,.16,.10,8),templeGoldMat);capB.position.y=-.32;lg.add(capB);
+  const tassel=new THREE.Mesh(new THREE.CylinderGeometry(.04,.07,.35,6),templeGoldMat);tassel.position.y=-.54;lg.add(tassel);
+  mahavira.add(lg);
+}
+// 4. Sacred Interior: Towering Golden Shakyamuni Buddha (金身大佛) + Lotus Throne + Halo + Cushions.
+const altar=new THREE.Group();altar.position.set(0,.68,-2.55);mahavira.add(altar);
+const throne=new THREE.Mesh(new THREE.CylinderGeometry(1.45,1.72,.82,12),templeGoldMat);throne.position.y=.41;altar.add(throne);
+const lotusBase=new THREE.Mesh(new THREE.CylinderGeometry(1.35,.95,.36,12),new THREE.MeshStandardMaterial({color:0xf4a0b5,emissive:0xd46a82,emissiveIntensity:.2,flatShading:true}));
+lotusBase.position.y=.98;altar.add(lotusBase);
+// Seated Golden Buddha figure.
+const bLegs=new THREE.Mesh(new THREE.SphereGeometry(.95,10,7),templeGoldMat);bLegs.scale.set(1.18,.45,.82);bLegs.position.y=1.35;altar.add(bLegs);
+const bTorso=new THREE.Mesh(new THREE.CylinderGeometry(.52,.72,1.25,10),templeGoldMat);bTorso.position.y=2.05;altar.add(bTorso);
+const bHead=new THREE.Mesh(new THREE.SphereGeometry(.44,10,8),templeGoldMat);bHead.position.y=2.98;altar.add(bHead);
+const bCrown=new THREE.Mesh(new THREE.SphereGeometry(.18,8,6),templeGoldMat);bCrown.position.y=3.44;altar.add(bCrown);
+// Radiant golden mandorla halo (背光).
+const haloRing=new THREE.Mesh(new THREE.TorusGeometry(1.42,.12,8,24),templeGoldMat);haloRing.position.set(0,2.55,-.38);altar.add(haloRing);
+const haloDisc=new THREE.Mesh(new THREE.CircleGeometry(1.36,24),new THREE.MeshBasicMaterial({color:0xffe488,transparent:true,opacity:.32,side:THREE.DoubleSide}));
+haloDisc.position.set(0,2.55,-.42);altar.add(haloDisc);
+const buddhaLight=new THREE.PointLight(0xffcf66,4.8,14);buddhaLight.position.set(0,2.8,1.5);altar.add(buddhaLight);
+// Offering table + 3 crimson meditation cushions (蒲团).
+const offerTbl=addM(new THREE.BoxGeometry(3.2,.88,.85),vermilionMat,0,1.12,-.55,true);
+for(const lx of [-1.2,1.2])addM(new THREE.SphereGeometry(.16,8,6),new THREE.MeshBasicMaterial({color:0xffe49c}),lx,1.72,-.55,false);
+for(const cx of [-1.25,0,1.25]){
+  const cush=new THREE.Mesh(new THREE.CylinderGeometry(.42,.46,.14,10),new THREE.MeshStandardMaterial({color:0x9e1e22,roughness:.9}));
+  cush.position.set(cx,.75,1.25);mahavira.add(cush);
+}
+mahavira.updateMatrixWorld(true);
+for(const m of mSolid)solidMeshes.push(m);
 const scenery=buildWorldCollision(solidMeshes),balloonHull=buildWorldCollision(shuttle);
 const visitorBalloons=new Set(),visitorBodies=new Set(residents.values());
 const hullFrom=new THREE.Vector3(),hullCamera=new THREE.Vector3();
@@ -7585,8 +7696,9 @@ const foil=new THREE.Mesh(new THREE.BoxGeometry(.13,.026,.15),jossFoilMat);
 foil.position.set(0,.056,0);handPaper.add(foil);
 handPaper.position.set(0,1.02,-.44);handPaper.rotation.x=.12;player.add(handPaper);
 
-// Build bronze incense burners (香炉) & joss paper braziers (烧纸炉) at both temples.
+// Build bronze incense burners (香炉) & joss paper braziers (烧纸炉) at all 3 temples.
 const templeShrines=[
+  {name:'大雄宝殿 (Mahavira Hall)',center:new THREE.Vector3(-13.0,.68,-3.5),radius:8.2,censerPos:new THREE.Vector3(-13.0,.68,-2.0),brazierPos:new THREE.Vector3(-10.1,.68,.15)},
   {name:'Lotus Temple',center:new THREE.Vector3(-3,13.45,-12.2),radius:6.8,censerPos:new THREE.Vector3(-3,13.45,-13.15),brazierPos:new THREE.Vector3(-1.35,13.45,-10.75)},
   {name:'Golden Island Sanctuary',center:new THREE.Vector3(-3,2.55,87.2),radius:9.2,censerPos:new THREE.Vector3(-3,2.55,89.1),brazierPos:new THREE.Vector3(-.4,2.55,85.2)}
 ];
