@@ -6241,13 +6241,14 @@ swimButton.onclick=()=>{
 };
 const perch=new THREE.Vector3(10,99,-14);
 let broomClaim=0, remoteBroom='', personalBalloon=false;
-let networkChanged=()=>{},sendEmote=()=>{},saveFlower=async()=>({saved:false}),saveFlowerNote=async()=>({saved:false}),saveBottle=async()=>({saved:false}),getMyName=()=>'Traveler',networkReady=location.protocol==='file:';
+let networkChanged=()=>{},sendEmote=()=>{},saveFlower=async()=>({saved:false}),saveFlowerNote=async()=>({saved:false}),saveBottle=async()=>({saved:false}),saveNotice=async()=>({saved:false}),getMyName=()=>'Traveler',networkReady=location.protocol==='file:';
 const broomButton=document.createElement('button'),topButton=document.createElement('button');
 const plantButton=document.createElement('button');plantButton.textContent='Plant flower';
 const goldenButton=document.createElement('button');goldenButton.textContent='Plant Golden Flower';goldenButton.hidden=true;
 const bottleButton=document.createElement('button');bottleButton.textContent='Release bottle';
 const pickupBottleButton=document.createElement('button');pickupBottleButton.textContent='Pick up bottle';pickupBottleButton.hidden=true;
-topButton.textContent='Oak crown';nav.append(topButton);ride.after(broomButton,plantButton,goldenButton,bottleButton,pickupBottleButton);
+const noticeButton=document.createElement('button');noticeButton.textContent='Noticeboard';noticeButton.hidden=true;
+topButton.textContent='Oak crown';nav.append(topButton);ride.after(broomButton,plantButton,goldenButton,bottleButton,pickupBottleButton,noticeButton);
 const flowerKey='magical-treehouse.my-flower',goldenFlowerKey='magical-treehouse.my-golden-flower';
 const flowerPalette=[
   {label:'Lotus',petal:0xf48fb1,center:0xffd54f},
@@ -6577,16 +6578,143 @@ function updateBottles(elapsed){
   }
   if(closestId!==nearbyBottleId){nearbyBottleId=closestId;hud()}
 }
+const noticePos=new THREE.Vector3(-7.4,.08,11.2);
+const noticeBoardGroup=new THREE.Group();noticeBoardGroup.name='Daily Prophet Noticeboard';
+noticeBoardGroup.position.copy(noticePos);noticeBoardGroup.rotation.y=.52;scene.add(noticeBoardGroup);
+const boardWoodMat=new THREE.MeshStandardMaterial({color:0x63442a,flatShading:true,roughness:.88});
+const boardRoofMat=new THREE.MeshStandardMaterial({color:0x8a4d2c,flatShading:true,roughness:.82});
+const boardLanternMat=new THREE.MeshStandardMaterial({color:0xffe49e,emissive:0xffaa33,emissiveIntensity:.35,flatShading:true,roughness:.35});
+for(const sx of [-1,1]){
+  const post=new THREE.Mesh(new THREE.BoxGeometry(.14,2.05,.14),boardWoodMat);
+  post.position.set(sx*.92,1.02,0);post.castShadow=post.receiveShadow=true;noticeBoardGroup.add(post);
+}
+const boardFrame=new THREE.Mesh(new THREE.BoxGeometry(1.96,1.34,.12),boardWoodMat);
+boardFrame.position.set(0,1.42,0);boardFrame.castShadow=boardFrame.receiveShadow=true;noticeBoardGroup.add(boardFrame);
+const roofL=new THREE.Mesh(new THREE.BoxGeometry(2.32,.10,.62),boardRoofMat);
+roofL.position.set(0,2.20,.20);roofL.rotation.x=.42;roofL.castShadow=true;noticeBoardGroup.add(roofL);
+const roofR=new THREE.Mesh(new THREE.BoxGeometry(2.32,.10,.62),boardRoofMat);
+roofR.position.set(0,2.20,-.20);roofR.rotation.x=-.42;roofR.castShadow=true;noticeBoardGroup.add(roofR);
+const boardLantern=new THREE.Mesh(new THREE.OctahedronGeometry(.11,0),boardLanternMat);
+boardLantern.position.set(.96,1.94,.26);noticeBoardGroup.add(boardLantern);
+const boardCanvas=document.createElement('canvas');boardCanvas.width=512;boardCanvas.height=352;
+const boardCtx=boardCanvas.getContext('2d');
+const boardTex=new THREE.CanvasTexture(boardCanvas);boardTex.colorSpace=THREE.SRGBColorSpace;
+const boardFace=new THREE.Mesh(new THREE.PlaneGeometry(1.76,1.16),new THREE.MeshStandardMaterial({map:boardTex,roughness:.9,emissive:0xfff1cc,emissiveMap:boardTex,emissiveIntensity:0}));
+boardFace.position.set(0,1.42,.068);noticeBoardGroup.add(boardFace);
+const boardHit=new THREE.Mesh(new THREE.BoxGeometry(2.15,2.25,.65),flowerHitMat);
+boardHit.position.set(0,1.35,0);boardHit.userData.noticeboard=true;noticeBoardGroup.add(boardHit);
+const villageNotices=[];
+let nearNoticeboard=false;
+function paintNoticeboard(){
+  const c=boardCtx;
+  c.fillStyle='#efe1be';c.fillRect(0,0,512,352);
+  c.strokeStyle='#6d4c2f';c.lineWidth=8;c.strokeRect(10,10,492,332);
+  c.fillStyle='#3b2716';c.font='700 28px Georgia, serif';c.textAlign='center';
+  c.fillText('THE VILLAGE PROPHET',256,50);
+  c.fillStyle='#7a5837';c.fillRect(42,62,428,3);
+  c.textAlign='left';
+  if(!villageNotices.length){
+    c.fillStyle='#5c452b';c.font='italic 22px Georgia, serif';c.textAlign='center';
+    c.fillText('Click to pin the first village rumor!',256,190);
+  }else{
+    const top=villageNotices.slice(0,3);
+    top.forEach((n,idx)=>{
+      const y=98+idx*82;
+      c.fillStyle='#f8efd8';c.fillRect(32,y-22,448,70);
+      c.strokeStyle='#c5ae80';c.lineWidth=2;c.strokeRect(32,y-22,448,70);
+      c.fillStyle='#9b2c24';c.beginPath();c.arc(46,y-8,5,0,Math.PI*2);c.fill();
+      c.fillStyle='#2b1c10';c.font='700 20px Georgia, serif';
+      const head=n.headline.length>34?n.headline.slice(0,33)+'…':n.headline;
+      c.fillText(head,60,y);
+      c.fillStyle='#634d34';c.font='15px system-ui';
+      const sub=(n.body?n.body.slice(0,44)+(n.body.length>44?'…':''):'')+' — '+(n.author_name||'Traveler');
+      c.fillText(sub.trim(),60,y+26);
+    });
+  }
+  boardTex.needsUpdate=true;
+}
+paintNoticeboard();
+const noticeModal=document.createElement('div');
+noticeModal.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:12;width:min(400px,92vw);max-height:82vh;overflow:auto;background:#faf0d7fb;border:2px solid #8a6a43;border-radius:14px;padding:16px 18px;box-shadow:0 16px 40px rgba(28,20,12,.38);color:#2b1e12;font:14px/1.45 Georgia,serif;display:none';
+noticeModal.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #8a6a43;padding-bottom:6px;margin-bottom:10px">
+  <strong style="font-size:18px;letter-spacing:.4px">📰 The Village Prophet</strong>
+  <button type="button" data-nclose aria-label="Close" style="border:none;background:none;font-size:22px;line-height:1;cursor:pointer;color:#5a432b;padding:0 4px">×</button>
+</div>
+<form data-nform style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;background:#f2e4c2;padding:10px;border-radius:10px;font-family:system-ui">
+  <input type="text" data-nhead maxlength="60" required placeholder="Headline or village rumor (max 60 chars)…" style="padding:7px 9px;border:1px solid #b59c72;border-radius:8px;font:600 13px system-ui;background:#fffdf7">
+  <textarea rows="2" data-nbody maxlength="160" placeholder="Optional short details…" style="padding:7px 9px;border:1px solid #b59c72;border-radius:8px;font:13px system-ui;background:#fffdf7;resize:none"></textarea>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+    <small data-nstatus style="color:#5c4a32"></small>
+    <button type="submit" style="border:1px solid #6b4b2a;background:#593d20;color:#fff7e8;border-radius:8px;padding:5px 12px;font:600 13px system-ui;cursor:pointer">Pin to board</button>
+  </div>
+</form>
+<div data-nlist style="display:flex;flex-direction:column;gap:8px"></div>`;
+document.body.append(noticeModal);
+const nmForm=noticeModal.querySelector('[data-nform]'),nmHead=noticeModal.querySelector('[data-nhead]');
+const nmBody=noticeModal.querySelector('[data-nbody]'),nmStatus=noticeModal.querySelector('[data-nstatus]'),nmList=noticeModal.querySelector('[data-nlist]');
+noticeModal.querySelector('[data-nclose]').onclick=()=>{noticeModal.style.display='none'};
+function renderNoticeList(){
+  nmList.textContent='';
+  if(!villageNotices.length){
+    const p=document.createElement('p');p.style.cssText='text-align:center;color:#6c573c;margin:8px 0';
+    p.textContent='No rumors pinned yet — break the first story in Magical Treehouse Village!';
+    nmList.append(p);return;
+  }
+  for(const n of villageNotices){
+    const item=document.createElement('article');
+    item.style.cssText='background:#fff9eb;border:1px solid #d4bf96;border-radius:9px;padding:9px 11px';
+    const h=document.createElement('div');h.style.cssText='font-weight:700;font-size:15px;color:#2b1c10';h.textContent=n.headline;
+    item.append(h);
+    if(n.body){
+      const b=document.createElement('div');b.style.cssText='font:13px/1.45 system-ui;color:#463726;margin-top:3px';b.textContent=n.body;
+      item.append(b);
+    }
+    const meta=document.createElement('div');meta.style.cssText='font:11.5px system-ui;color:#735e43;margin-top:4px';
+    meta.textContent='— '+(n.author_name||'Traveler')+' · '+formatBottleTime(n.created_at);
+    item.append(meta);nmList.append(item);
+  }
+}
+function addNoticeLocal(record,prepend=false){
+  if(!record||!record.id||!record.headline)return;
+  if(villageNotices.some(n=>n.id===record.id))return;
+  if(prepend)villageNotices.unshift(record);else villageNotices.push(record);
+  villageNotices.sort((a,b)=>(Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0));
+  if(villageNotices.length>25)villageNotices.length=25;
+  paintNoticeboard();
+  if(noticeModal.style.display==='block')renderNoticeList();
+  draw();
+}
+function openNoticeboard(){
+  nmStatus.textContent='Posting as '+getMyName();
+  renderNoticeList();
+  noticeModal.style.display='block';
+  playChime(587.33);
+}
+noticeButton.onclick=()=>{openNoticeboard();noticeButton.blur()};
+nmForm.onsubmit=async e=>{
+  e.preventDefault();
+  const headline=nmHead.value.trim().replace(/\s+/g,' ').slice(0,60);
+  const body=nmBody.value.trim().replace(/\s+/g,' ').slice(0,160);
+  if(!headline){nmStatus.textContent='Write a headline first!';return}
+  const record={id:crypto.randomUUID(),author_id:appearance,author_name:getMyName(),headline,body,created_at:new Date().toISOString()};
+  addNoticeLocal(record,true);
+  nmHead.value='';nmBody.value='';nmStatus.textContent='Pinning to Village Prophet…';
+  const res=await saveNotice(record);
+  nmStatus.textContent=res?.saved?'Pinned & saved for all visitors!':'Pinned live in room.';
+  playChime(783.99);
+};
 const flowerRay=new THREE.Raycaster(),flowerPointer=new THREE.Vector2();
 let clickStart=null;
 canvas.addEventListener('pointerdown',e=>{if(e.isPrimary)clickStart={x:e.clientX,y:e.clientY}});
 canvas.addEventListener('pointerup',e=>{
   if(!e.isPrimary||!clickStart)return;
   const moved=Math.hypot(e.clientX-clickStart.x,e.clientY-clickStart.y);clickStart=null;
-  if(moved>7||(!flowerGroup.children.length&&!bottleGroup.children.length))return;
+  if(moved>7)return;
   const rect=canvas.getBoundingClientRect();
   flowerPointer.set(((e.clientX-rect.left)/rect.width)*2-1,-((e.clientY-rect.top)/rect.height)*2+1);
   flowerRay.setFromCamera(flowerPointer,cam);
+  const nHit=flowerRay.intersectObjects([boardHit],false);
+  if(nHit.length){openNoticeboard();return}
   const bHit=bottleGroup.children.length?flowerRay.intersectObjects(bottleGroup.children,true).find(h=>h.object.userData?.bottleId):null;
   if(bHit){openBottleRead(bHit.object.userData.bottleId);return}
   const hit=flowerGroup.children.length?flowerRay.intersectObjects(flowerGroup.children,true).find(h=>h.object.userData?.flowerId):null;
@@ -6670,6 +6798,7 @@ function hud(){
   bottleButton.hidden=!walking||piloting||swimming;
   bottleButton.disabled=airborne;
   pickupBottleButton.hidden=!walking||!swimming||!nearbyBottleId;
+  noticeButton.hidden=!walking||piloting||swimming||!nearNoticeboard;
   pad.hidden=!walking;
   for(const control of pad.querySelectorAll('[data-flight]'))control.hidden=!(piloting||swimming);
   hint.textContent=phoneLayout.matches ? (!walking?'Drag to orbit · Pinch to zoom':
@@ -6843,18 +6972,20 @@ function placeAvatarNames(){
 let multiplayer;
 if(location.protocol==='http:' || location.protocol==='https:'){
   const status=document.createElement('small');hint.after(status);
-  import('./multiplayer.js?v=bottles1').then(module=>module.startMultiplayer({
+  import('./multiplayer.js?v=prophet1').then(module=>module.startMultiplayer({
     scene,position,visitorId,appearance,createVisitor,meetVisitor,player,setAvatarName,heading:()=>facing,riding:()=>piloting,shuttle,draw,status,broomState,visitorBalloons,visitorBodies,
     onFlower:(record,live)=>upsertFlowerMesh(record,live),
     onFlowerNote:(id,note,author)=>updateFlowerNoteLocal(id,note,author),
     onBottle:(record,live)=>addBottleMesh(record,live),
+    onNotice:(record,live)=>addNoticeLocal(record,live),
     extras:()=>({jump:airborne?+verticalSpeed.toFixed(1):null,style:style(),claim:broomClaim,balloon:personalBalloon?basket.toArray().map(n=>+n.toFixed(2)):null}),
-    networkHooks:(track,emote,online,plant,plantNote,nameFn,bottleFn)=>{
+    networkHooks:(track,emote,online,plant,plantNote,nameFn,bottleFn,noticeFn)=>{
       networkChanged=track;sendEmote=emote;networkReady=online;
       if(plant)saveFlower=plant;
       if(plantNote)saveFlowerNote=plantNote;
       if(nameFn)getMyName=nameFn;
       if(bottleFn)saveBottle=bottleFn;
+      if(noticeFn)saveNotice=noticeFn;
       if(!online&&broomClaim){broomClaim=0;piloting=false;position.copy(perch);onCanopy=true;broomHome()}
       hud();draw();
     }
@@ -7074,6 +7205,10 @@ function frame(now){
     }
     goldPetalMat.emissiveIntensity=.42+.35*nightGlow+.12*Math.sin(elapsed*2.5);
     for(const m of bottleGlassMats)m.emissiveIntensity=.48+.65*nightGlow+.15*Math.sin(elapsed*2.4);
+    boardLanternMat.emissiveIntensity=.25+1.15*nightGlow;
+    boardFace.material.emissiveIntensity=.22*nightGlow;
+    const closeToBoard=walking&&!swimming&&!piloting&&position.distanceTo(noticePos)<4.6;
+    if(closeToBoard!==nearNoticeboard){nearNoticeboard=closeToBoard;hud()}
     updateBottles(elapsed);
     for(const entry of plantedFlowers.values()){
       const targetScale=entry.isGolden?1.18:1;

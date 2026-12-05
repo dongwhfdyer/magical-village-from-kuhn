@@ -1,6 +1,6 @@
 import {villageName,nameTag,peoplePanel} from './village-people.js?v=crown1';
 // One public, ephemeral village. Each tab owns its avatar and its balloon trip.
-export function joinVillage(client, { scene, position, heading, riding, visitorId, appearance=visitorId, createVisitor, meetVisitor, player, setAvatarName, shuttle, draw, status, extras=()=>({}), broomState=()=>{}, networkHooks=()=>{}, onFlower=()=>{}, onFlowerNote=()=>{}, onBottle=()=>{}, visitorBalloons, visitorBodies }) {
+export function joinVillage(client, { scene, position, heading, riding, visitorId, appearance=visitorId, createVisitor, meetVisitor, player, setAvatarName, shuttle, draw, status, extras=()=>({}), broomState=()=>{}, networkHooks=()=>{}, onFlower=()=>{}, onFlowerNote=()=>{}, onBottle=()=>{}, onNotice=()=>{}, visitorBalloons, visitorBodies }) {
   const id = visitorId || crypto.randomUUID();
   const peers = new Map();
   const clothes = [0x498184, 0xa76442, 0x68794b, 0x815976, 0xb18139];
@@ -76,6 +76,35 @@ export function joinVillage(client, { scene, position, heading, riding, visitorI
     if(ready)channel.send({type:'broadcast',event:'bottle',payload});
     try{
       const {error}=await client.from('village_bottles').insert(payload);
+      return {saved:!error,error:error?.message||''};
+    }catch(e){
+      return {saved:false,error:e?.message||''};
+    }
+  }
+  async function loadNotices(){
+    try{
+      const {data,error}=await client.from('village_notices')
+        .select('id,author_id,author_name,headline,body,created_at')
+        .order('created_at',{ascending:false})
+        .limit(25);
+      if(!error && Array.isArray(data)){
+        for(const row of data)onNotice(row,false);
+      }
+    }catch{}
+  }
+  async function postNotice(record){
+    const payload={
+      id:record.id,
+      author_id:appearance,
+      author_name:people.name,
+      headline:String(record.headline||'').trim().slice(0,60),
+      body:String(record.body||'').trim().slice(0,180),
+      created_at:record.created_at||new Date().toISOString()
+    };
+    if(!payload.headline)return {saved:false};
+    if(ready)channel.send({type:'broadcast',event:'notice',payload});
+    try{
+      const {error}=await client.from('village_notices').insert(payload);
       return {saved:!error,error:error?.message||''};
     }catch(e){
       return {saved:false,error:e?.message||''};
@@ -252,11 +281,18 @@ export function joinVillage(client, { scene, position, heading, riding, visitorI
         people.notice(villageName(payload.sender_name,payload.sender_id)+' released a glowing bottle into the stream!');
       }
     });
+    room.on('broadcast',{event:'notice'},({payload})=>{
+      if(channel!==room||!payload||!payload.id||!payload.headline)return;
+      onNotice(payload,true);
+      if(payload.author_id!==appearance){
+        people.notice('📰 '+villageName(payload.author_name,payload.author_id)+' pinned news to the Village Prophet');
+      }
+    });
     function reconnect(){
       if(channel!==room||disposed)return;
       channel=null;ready=false;previous='';
       for(const key of peers.keys())remove(key);
-      broomOwner='';networkHooks(markChanged,gesture,false,plantFlower,saveFlowerNote,()=>people.name,releaseBottle);broomState('');people.refresh(peers,false);
+      broomOwner='';networkHooks(markChanged,gesture,false,plantFlower,saveFlowerNote,()=>people.name,releaseBottle,postNotice);broomState('');people.refresh(peers,false);
       status.textContent='Reconnecting to village…';draw();
       client.removeChannel(room).finally(()=>{if(!disposed)timer=setTimeout(connect,2500)});
     }
@@ -264,12 +300,13 @@ export function joinVillage(client, { scene, position, heading, riding, visitorI
       if(channel!==room)return;
       if(state==='SUBSCRIBED'){
         if(await room.track({...pose(),name:people.name,appearance})!=='ok'){reconnect();return}
-        if(channel===room){ready=true;previous='';networkHooks(markChanged,gesture,true,plantFlower,saveFlowerNote,()=>people.name,releaseBottle);people.refresh(peers,true)}
+        if(channel===room){ready=true;previous='';networkHooks(markChanged,gesture,true,plantFlower,saveFlowerNote,()=>people.name,releaseBottle,postNotice);people.refresh(peers,true)}
       }else if(['CLOSED','TIMED_OUT','CHANNEL_ERROR'].includes(state))reconnect();
     });
   }
   loadFlowers();
   loadBottles();
+  loadNotices();
   connect();
   addEventListener('pagehide',()=>{
     disposed=true;ready=false;clearTimeout(timer);
