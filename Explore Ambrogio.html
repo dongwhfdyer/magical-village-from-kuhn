@@ -6362,7 +6362,8 @@ const noticeButton=document.createElement('button');noticeButton.textContent='No
 const lumosButton=document.createElement('button');lumosButton.textContent='Lumos';
 const patronusButton=document.createElement('button');patronusButton.textContent='Patronus';
 const tentButton=document.createElement('button');tentButton.textContent='Enter tent';tentButton.hidden=true;
-topButton.textContent='Oak crown';nav.append(topButton);ride.after(broomButton,plantButton,goldenButton,bottleButton,pickupBottleButton,noticeButton,lumosButton,patronusButton,tentButton);
+const teacherButton=document.createElement('button');teacherButton.textContent='Meet my teacher';teacherButton.hidden=true;
+topButton.textContent='Oak crown';nav.append(topButton);ride.after(broomButton,plantButton,goldenButton,bottleButton,pickupBottleButton,noticeButton,lumosButton,patronusButton,tentButton,teacherButton);
 const flowerKey='magical-treehouse.my-flower',goldenFlowerKey='magical-treehouse.my-golden-flower';
 const flowerPalette=[
   {label:'Lotus',petal:0xf48fb1,center:0xffd54f},
@@ -7163,6 +7164,103 @@ function leaveWizardTent(){
   courseNotice.textContent='Stepped back out onto the village meadow.';
 }
 tentButton.onclick=()=>{if(inTent)leaveWizardTent();else enterWizardTent();tentButton.blur()};
+// Teacher Tribute Billboard for Christoffel D T. right beside the village square & market landing.
+const teacherReferralUrl='https://preply.com/en/?pref=MzQ1MDYzOTQ=&id=1796308536.579181&ep=w1';
+const teacherTutorUrl='https://preply.com/en/tutor/8730375?adj_t=20yroq7d&adj_campaign=stu_plg_st_all_0_mul_xx_multiplesub_share-your-tutor-4&ts=17939525';
+const teacherBoardPos=new THREE.Vector3(5.6,.08,14.6);
+let nearTeacherBoard=false;
+const teacherBoardGroup=new THREE.Group();teacherBoardGroup.name='Teacher Billboard · Christoffel D T.';
+teacherBoardGroup.position.copy(teacherBoardPos);teacherBoardGroup.rotation.y=-.58;scene.add(teacherBoardGroup);
+for(const sx of [-1,1]){
+  const post=new THREE.Mesh(new THREE.BoxGeometry(.20,3.5,.20),boardWoodMat);
+  post.position.set(sx*2.05,1.75,0);post.castShadow=post.receiveShadow=true;teacherBoardGroup.add(post);
+}
+const tbFrame=new THREE.Mesh(new THREE.BoxGeometry(4.45,2.72,.16),boardWoodMat);
+tbFrame.position.set(0,2.22,0);tbFrame.castShadow=tbFrame.receiveShadow=true;teacherBoardGroup.add(tbFrame);
+const tbRoof=new THREE.Mesh(new THREE.BoxGeometry(4.85,.14,.72),boardRoofMat);
+tbRoof.position.set(0,3.64,.08);tbRoof.rotation.x=.22;tbRoof.castShadow=true;teacherBoardGroup.add(tbRoof);
+const tbLanterns=[];
+for(const sx of [-1,1]){
+  const l=new THREE.Mesh(new THREE.OctahedronGeometry(.14,0),boardLanternMat);
+  l.position.set(sx*2.05,3.46,.32);teacherBoardGroup.add(l);tbLanterns.push(l);
+}
+const tbCanvas=document.createElement('canvas');tbCanvas.width=1024;tbCanvas.height=620;
+const tbCtx=tbCanvas.getContext('2d');
+const tbTex=new THREE.CanvasTexture(tbCanvas);tbTex.colorSpace=THREE.SRGBColorSpace;
+const tbFace=new THREE.Mesh(new THREE.PlaneGeometry(4.18,2.48),new THREE.MeshStandardMaterial({map:tbTex,roughness:.85,emissive:0xfff3d4,emissiveMap:tbTex,emissiveIntensity:0}));
+tbFace.position.set(0,2.22,.09);teacherBoardGroup.add(tbFace);
+const teacherBoardHit=new THREE.Mesh(new THREE.BoxGeometry(4.6,3.4,.85),flowerHitMat);
+teacherBoardHit.position.set(0,2.1,0);teacherBoardHit.userData.teacherBoard=true;teacherBoardGroup.add(teacherBoardHit);
+function paintTeacherBillboard(portraitImg=null){
+  const c=tbCtx;
+  c.fillStyle='#fbf2db';c.fillRect(0,0,1024,620);
+  c.strokeStyle='#8c6230';c.lineWidth=14;c.strokeRect(12,12,1000,596);
+  c.strokeStyle='#d4a64a';c.lineWidth=4;c.strokeRect(26,26,972,568);
+  // Left portrait frame
+  c.fillStyle='#e5d2a7';c.fillRect(52,58,256,256);
+  if(portraitImg){
+    c.drawImage(portraitImg,52,58,256,256);
+  }else{
+    c.fillStyle='#5c4529';c.font='700 32px Georgia, serif';c.textAlign='center';c.fillText('Christoffel D T.',180,196);
+  }
+  c.strokeStyle='#8c6230';c.lineWidth=6;c.strokeRect(52,58,256,256);
+  c.fillStyle='#3b2716';c.font='700 22px system-ui';c.textAlign='center';
+  c.fillText('Super Tutor · South Africa',180,346);
+  c.fillStyle='#6b5134';c.font='600 18px system-ui';
+  c.fillText('English · IELTS · Coding · Web',180,376);
+  // Right bio & HUGE referral banner
+  c.textAlign='left';
+  c.fillStyle='#24180d';c.font='700 50px Georgia, serif';
+  c.fillText('Christoffel D T.',342,106);
+  c.fillStyle='#4a3622';c.font='600 24px system-ui';
+  c.fillText('My brilliant English teacher & an innovative builder.',342,150);
+  c.fillText('We built this whole magic village together!',342,184);
+  // Prominent BIGGER referral box
+  c.fillStyle='#b83227';c.fillRect(342,216,630,218);
+  c.strokeStyle='#ffd666';c.lineWidth=6;c.strokeRect(342,216,630,218);
+  c.fillStyle='#ffe89c';c.font='800 34px system-ui';
+  c.fillText('★ FIRST: CLICK MY REFERRAL LINK!',366,272);
+  c.fillStyle='#ffffff';c.font='800 29px system-ui';
+  c.fillText('PLEASE USE MY REFERRAL LINK FIRST',366,322);
+  c.fillText('BEFORE BOOKING WITH CHRISTOFFEL!',366,360);
+  c.fillStyle='#ffefc2';c.font='600 22px system-ui';
+  c.fillText('Click this billboard to open both links →',366,408);
+  // Bottom tutor strip
+  c.fillStyle='#2d5a4c';c.fillRect(52,462,920,104);
+  c.fillStyle='#fff7e4';c.font='700 26px system-ui';
+  c.fillText('Step 1: Open My Preply Referral Link   |   Step 2: Visit Christoffel D T. on Preply',78,508);
+  c.fillStyle='#cceee0';c.font='600 20px system-ui';
+  c.fillText('Click anywhere on this billboard to view details & open links in a new tab',78,544);
+  tbTex.needsUpdate=true;
+}
+paintTeacherBillboard(null);
+const tbImg=new Image();tbImg.crossOrigin='anonymous';
+tbImg.onload=()=>{paintTeacherBillboard(tbImg);draw()};
+tbImg.src='./teacher-christoffel.jpg';
+
+const teacherModal=document.createElement('div');
+teacherModal.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:13;width:min(440px,92vw);max-height:88vh;overflow:auto;background:#fff8e8fc;border:2px solid #8c6230;border-radius:16px;padding:18px 20px;box-shadow:0 18px 46px rgba(24,18,10,.42);color:#2a1d11;font:14px/1.5 system-ui;display:none';
+teacherModal.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+  <strong style="font:700 20px Georgia,serif">🌟 Christoffel D T.</strong>
+  <button type="button" data-tclose aria-label="Close" style="border:none;background:none;font-size:22px;line-height:1;cursor:pointer;color:#5a432b;padding:0 4px">×</button>
+</div>
+<div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">
+  <img src="./teacher-christoffel.jpg" alt="Christoffel D T." style="width:86px;height:86px;object-fit:cover;border-radius:12px;border:2px solid #8c6230;flex-shrink:0" onerror="this.style.display='none'">
+  <div>
+    <div style="font-weight:700;font-size:15px">My brilliant English teacher & an innovative builder!</div>
+    <div style="color:#5c4730;font-size:13px;margin-top:3px">We built this whole magic village together. Professional Super Tutor from South Africa teaching English, IELTS/OET, coding, websites & apps.</div>
+  </div>
+</div>
+<div style="background:#b83227;border:3px solid #ffd666;border-radius:12px;padding:14px;margin-bottom:12px;text-align:center;color:#fff">
+  <div style="font-size:19px;font-weight:800;letter-spacing:.2px;color:#ffe89c;margin-bottom:4px">★ STEP 1: CLICK MY REFERRAL LINK FIRST! ★</div>
+  <div style="font-size:14px;font-weight:600;margin-bottom:10px;color:#fff7e6">Please click into my Preply referral link first so you get the referral bonus before booking with Christoffel!</div>
+  <a href="${teacherReferralUrl}" target="_blank" rel="noopener noreferrer" style="display:block;background:#ffd666;color:#2b1608;text-decoration:none;font-weight:800;font-size:17px;padding:11px 14px;border-radius:10px;box-shadow:0 4px 12px rgba(0,0,0,.22)">🎁 Click My Preply Referral Link First →</a>
+</div>
+<a href="${teacherTutorUrl}" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;background:#2d5a4c;color:#fff7e8;text-decoration:none;font-weight:700;font-size:15px;padding:10px 14px;border-radius:10px">👨‍🏫 Step 2: Visit Christoffel D T.’s Preply Profile →</a>`;
+document.body.append(teacherModal);
+teacherModal.querySelector('[data-tclose]').onclick=()=>{teacherModal.style.display='none'};
+function openTeacherModal(){teacherModal.style.display='block';playChime(659.25)}
+teacherButton.onclick=()=>{openTeacherModal();teacherButton.blur()};
 const flowerRay=new THREE.Raycaster(),flowerPointer=new THREE.Vector2();
 let clickStart=null;
 canvas.addEventListener('pointerdown',e=>{if(e.isPrimary)clickStart={x:e.clientX,y:e.clientY}});
@@ -7173,9 +7271,10 @@ canvas.addEventListener('pointerup',e=>{
   const rect=canvas.getBoundingClientRect();
   flowerPointer.set(((e.clientX-rect.left)/rect.width)*2-1,-((e.clientY-rect.top)/rect.height)*2+1);
   flowerRay.setFromCamera(flowerPointer,cam);
-  const nHit=flowerRay.intersectObjects([boardHit,tentHit],false);
+  const nHit=flowerRay.intersectObjects([boardHit,tentHit,teacherBoardHit],false);
   if(nHit.length){
-    if(nHit[0].object.userData?.enterTent)enterWizardTent();
+    if(nHit[0].object.userData?.teacherBoard)openTeacherModal();
+    else if(nHit[0].object.userData?.enterTent)enterWizardTent();
     else openNoticeboard();
     return;
   }
@@ -7269,6 +7368,7 @@ function hud(){
   patronusButton.textContent='Patronus ('+patronusNames[myPatronusKind]+')';
   tentButton.hidden=!walking||piloting||swimming||(!inTent&&!nearTent);
   tentButton.textContent=inTent?'Leave tent':'Enter tent';
+  teacherButton.hidden=!walking||piloting||swimming||inTent||!nearTeacherBoard;
   pad.hidden=!walking;
   for(const control of pad.querySelectorAll('[data-flight]'))control.hidden=!(piloting||swimming);
   hint.textContent=phoneLayout.matches ? (!walking?'Drag to orbit · Pinch to zoom':
@@ -7691,6 +7791,9 @@ function frame(now){
     for(const m of bottleGlassMats)m.emissiveIntensity=.48+.65*nightGlow+.15*Math.sin(elapsed*2.4);
     boardLanternMat.emissiveIntensity=.25+1.15*nightGlow;
     boardFace.material.emissiveIntensity=.22*nightGlow;
+    tbFace.material.emissiveIntensity=.28*nightGlow;
+    const closeTeacher=walking&&!swimming&&!piloting&&!inTent&&position.distanceTo(teacherBoardPos)<6.2;
+    if(closeTeacher!==nearTeacherBoard){nearTeacherBoard=closeTeacher;hud()}
     const closeToBoard=walking&&!swimming&&!piloting&&!inTent&&position.distanceTo(noticePos)<4.6;
     if(closeToBoard!==nearNoticeboard){nearNoticeboard=closeToBoard;hud()}
     // Tiny Meadow Tent swaying lantern + auto-enter portal + Cozy Wizard Parlor animations.
