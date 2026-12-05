@@ -7056,28 +7056,61 @@ extLanternGlass.position.y=-.40;extLanternPivot.add(extLanternGlass);
 const extLanternLight=new THREE.PointLight(0xffbe63,2.6,10);extLanternLight.position.y=-.40;extLanternPivot.add(extLanternLight);
 const tentHit=new THREE.Mesh(new THREE.BoxGeometry(3.0,2.6,3.6),flowerHitMat);tentHit.position.set(0,1.2,0);tentHit.userData.enterTent=true;tinyTent.add(tentHit);
 
-// 2. Pocket Dimension Interior: Completely sealed Cozy Wizard Parlor (16m x 14m x 7.4m tall, zero sky gaps!).
+// 2. Pocket Dimension Interior: Richly detailed, candlelit Cozy Wizard Parlor (16m x 14m x 7.4m tall).
 const parlor=new THREE.Group();parlor.name='Wizard Tent Interior';
 parlor.position.copy(tentPocketCenter);scene.add(parlor);
-const pFloor=new THREE.Mesh(new THREE.PlaneGeometry(16,14),new THREE.MeshStandardMaterial({color:0x593c24,roughness:.86}));
+
+// Painterly procedural hardwood planks & cobblestone hearth textures.
+const plankCanvas=document.createElement('canvas');plankCanvas.width=256;plankCanvas.height=256;
+const plCtx=plankCanvas.getContext('2d');
+plCtx.fillStyle='#5c3a21';plCtx.fillRect(0,0,256,256);
+for(let y=0;y<256;y+=32){
+  plCtx.fillStyle=['#694326','#5b381e','#72492a','#613c21'][(y/32)%4];
+  plCtx.fillRect(0,y,256,30);
+  plCtx.fillStyle='#3b2210';plCtx.fillRect(0,y+30,256,2);
+  const seam=((y/32)*97)%256;plCtx.fillRect(seam,y,2,30);
+  plCtx.fillStyle='#ffffff0c';plCtx.fillRect(0,y+2,256,3);
+}
+const plankTex=new THREE.CanvasTexture(plankCanvas);plankTex.colorSpace=THREE.SRGBColorSpace;
+plankTex.wrapS=plankTex.wrapT=THREE.RepeatWrapping;plankTex.repeat.set(5,5);
+
+const stoneCanvas=document.createElement('canvas');stoneCanvas.width=256;stoneCanvas.height=256;
+const stCtx=stoneCanvas.getContext('2d');
+stCtx.fillStyle='#3d3832';stCtx.fillRect(0,0,256,256);
+for(let r=0;r<8;r++){
+  const y=r*32,off=(r%2)*24;
+  for(let c=-1;c<6;c++){
+    const x=c*48+off;
+    stCtx.fillStyle=['#6e675e','#5f584f','#787066','#565048'][(r*5+c+10)%4];
+    stCtx.fillRect(x+2,y+2,44,28);
+    stCtx.fillStyle='#ffffff10';stCtx.fillRect(x+4,y+4,40,4);
+  }
+}
+const stoneTex=new THREE.CanvasTexture(stoneCanvas);stoneTex.colorSpace=THREE.SRGBColorSpace;
+stoneTex.wrapS=stoneTex.wrapT=THREE.RepeatWrapping;stoneTex.repeat.set(2,3);
+
+const darkWoodMat=new THREE.MeshStandardMaterial({color:0x442a16,roughness:.84,flatShading:true});
+const warmWoodMat=new THREE.MeshStandardMaterial({color:0x6e4726,roughness:.8,flatShading:true});
+const pFloor=new THREE.Mesh(new THREE.PlaneGeometry(16,14),new THREE.MeshStandardMaterial({map:plankTex,roughness:.82}));
 pFloor.rotation.x=-Math.PI/2;parlor.add(pFloor);
-const pWallMat=new THREE.MeshStandardMaterial({map:tentCanvasTex,color:0xe8d5ab,roughness:.9,side:THREE.DoubleSide});
+const pWallMat=new THREE.MeshStandardMaterial({map:tentCanvasTex,color:0xdac396,roughness:.92,side:THREE.DoubleSide});
 for(const [x,y,z,w,h,ry] of [
   [0,2.1,-7,16,4.2,0],[0,2.1,7,16,4.2,Math.PI],[-8,2.1,0,14,4.2,Math.PI/2],[8,2.1,0,14,4.2,-Math.PI/2]
 ]){
   const wall=new THREE.Mesh(new THREE.PlaneGeometry(w,h),pWallMat);
   wall.position.set(x,y,z);wall.rotation.y=ry;parlor.add(wall);
+  // Dark carved wood wainscoting & chair rail around the lower wall.
+  const wainscot=new THREE.Mesh(new THREE.BoxGeometry(w,1.02,.10),darkWoodMat);
+  wainscot.position.set(x,.51,z);wainscot.rotation.y=ry;parlor.add(wainscot);
+  const rail=new THREE.Mesh(new THREE.BoxGeometry(w,.10,.16),warmWoodMat);
+  rail.position.set(x,1.04,z);rail.rotation.y=ry;parlor.add(rail);
 }
-// Airtight vaulted canvas roof + sealed East/West gable triangles (exact vertices, zero gaps!).
+// Airtight vaulted canvas roof + sealed East/West gable triangles.
 const pRoofGeo=new THREE.BufferGeometry();
 pRoofGeo.setAttribute('position',new THREE.Float32BufferAttribute([
-  // North roof slope (z=-7,y=4.2 -> z=0,y=7.4)
   -8,4.2,-7, 8,4.2,-7, 8,7.4,0,   -8,4.2,-7, 8,7.4,0, -8,7.4,0,
-  // South roof slope (z=+7,y=4.2 -> z=0,y=7.4)
   8,4.2,7, -8,4.2,7, -8,7.4,0,    8,4.2,7, -8,7.4,0, 8,7.4,0,
-  // West gable triangle (x=-8)
   -8,4.2,-7, -8,7.4,0, -8,4.2,7,
-  // East gable triangle (x=+8)
   8,4.2,7, 8,7.4,0, 8,4.2,-7
 ],3));
 pRoofGeo.setAttribute('uv',new THREE.Float32BufferAttribute([
@@ -7087,105 +7120,205 @@ pRoofGeo.setAttribute('uv',new THREE.Float32BufferAttribute([
 ],2));
 pRoofGeo.computeVertexNormals();
 parlor.add(new THREE.Mesh(pRoofGeo,pWallMat));
-// Timber ceiling ridge & rafters for authentic grand tent structure.
-const pRidge=new THREE.Mesh(new THREE.BoxGeometry(16,.24,.24),extWoodMat);pRidge.position.set(0,7.28,0);parlor.add(pRidge);
-for(const rx of [-5,0,5]){
-  const beam=new THREE.Mesh(new THREE.BoxGeometry(.22,.22,14),extWoodMat);beam.position.set(rx,4.25,0);parlor.add(beam);
+// Grand timber pavilion columns, rafters, and arched roof ribs.
+const pRidge=new THREE.Mesh(new THREE.BoxGeometry(16,.28,.28),darkWoodMat);pRidge.position.set(0,7.26,0);parlor.add(pRidge);
+for(const rx of [-7.85,-4,0,4,7.85]){
+  for(const sz of [-6.85,6.85]){
+    const post=new THREE.Mesh(new THREE.BoxGeometry(.26,4.25,.26),darkWoodMat);post.position.set(rx,2.12,sz);parlor.add(post);
+  }
+  const tie=new THREE.Mesh(new THREE.BoxGeometry(.22,.22,14),darkWoodMat);tie.position.set(rx,4.22,0);parlor.add(tie);
+  for(const s of [-1,1]){
+    const rafter=new THREE.Mesh(new THREE.BoxGeometry(.20,.20,7.75),darkWoodMat);
+    rafter.position.set(rx,5.78,s*3.45);rafter.rotation.x=s*.43;parlor.add(rafter);
+  }
 }
-// Exit tent flap portal on south wall (z = +6.92).
-const exitGlow=new THREE.Mesh(new THREE.PlaneGeometry(2.2,2.7),new THREE.MeshBasicMaterial({color:0xfff1c9,side:THREE.DoubleSide}));
-exitGlow.position.set(0,1.35,6.92);parlor.add(exitGlow);
-// Red-gold & emerald vintage wizard banners hanging from ceiling.
-const bannerColors=[0x8e1e22,0x1d5b3e,0xc99632,0x8e1e22,0x1d5b3e];
-for(let i=0;i<5;i++){
-  const bm=new THREE.MeshStandardMaterial({color:bannerColors[i],roughness:.8,side:THREE.DoubleSide});
-  const ban=new THREE.Mesh(new THREE.PlaneGeometry(1.1,2.3),bm);
-  ban.position.set(-5.2+i*2.6,5.2,-2.2+(i%2)*4.4);parlor.add(ban);
+// Draped parted burgundy velvet exit curtains on the south wall (z = +6.85).
+const velvetMat=new THREE.MeshStandardMaterial({color:0x7e1920,roughness:.86,flatShading:true});
+const brassMat=new THREE.MeshStandardMaterial({color:0xd8a846,metalness:.74,roughness:.26,flatShading:true});
+const exitGlow=new THREE.Mesh(new THREE.PlaneGeometry(2.1,2.65),new THREE.MeshBasicMaterial({color:0xffe2a8,side:THREE.DoubleSide}));
+exitGlow.position.set(0,1.32,6.92);parlor.add(exitGlow);
+const exitLintel=new THREE.Mesh(new THREE.BoxGeometry(2.8,.22,.26),darkWoodMat);exitLintel.position.set(0,2.74,6.84);parlor.add(exitLintel);
+for(const s of [-1,1]){
+  const jamb=new THREE.Mesh(new THREE.BoxGeometry(.22,2.75,.24),darkWoodMat);jamb.position.set(s*1.28,1.38,6.84);parlor.add(jamb);
+  const drape=new THREE.Mesh(new THREE.CylinderGeometry(.22,.36,2.65,8),velvetMat);
+  drape.scale.set(1.2,1,.55);drape.position.set(s*1.02,1.34,6.76);drape.rotation.z=s*.14;parlor.add(drape);
+  const tieBand=new THREE.Mesh(new THREE.TorusGeometry(.26,.04,5,10),brassMat);tieBand.rotation.x=Math.PI/2;tieBand.position.set(s*1.08,1.15,6.75);parlor.add(tieBand);
 }
-// 3 swaying brass chandeliers + warm string fairy lights.
-const brassMat=new THREE.MeshStandardMaterial({color:0xd8a846,metalness:.72,roughness:.28,flatShading:true});
+// Heraldic tapered wizard pennants (red-gold & emerald) hanging from rafters.
+const penGeo=new THREE.BufferGeometry();
+penGeo.setAttribute('position',new THREE.Float32BufferAttribute([-.48,0,0, .48,0,0, .48,-1.55,0,  -.48,0,0, .48,-1.55,0, -.48,-1.55,0,  -.48,-1.55,0, .48,-1.55,0, 0,-2.05,0],3));
+penGeo.computeVertexNormals();
+for(let i=0;i<4;i++){
+  const col=i%2?0x1b563c:0x821c22;
+  const pen=new THREE.Mesh(penGeo,new THREE.MeshStandardMaterial({color:col,roughness:.82,side:THREE.DoubleSide}));
+  pen.position.set(-4.5+i*3.0,6.35,i%2?-2.4:2.4);parlor.add(pen);
+  const trim=new THREE.Mesh(new THREE.BoxGeometry(1.04,.07,.07),brassMat);trim.position.set(-4.5+i*3.0,6.35,i%2?-2.4:2.4);parlor.add(trim);
+}
+// 3 swaying brass chandeliers with warm glowing candle bulbs + draped fairy-light garlands.
 const bulbMat=new THREE.MeshBasicMaterial({color:0xfff1ba});
 const chandeliers=[];
 for(const [cx,cz] of [[-3.6,0],[0,0],[3.6,0]]){
-  const ch=new THREE.Group();ch.position.set(cx,6.9,cz);
-  const rod=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,1.8,6),brassMat);rod.position.y=-.9;ch.add(rod);
-  const ring=new THREE.Mesh(new THREE.TorusGeometry(.78,.055,6,14),brassMat);ring.rotation.x=Math.PI/2;ring.position.y=-1.8;ch.add(ring);
+  const ch=new THREE.Group();ch.position.set(cx,7.1,cz);
+  const rod=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,1.85,6),brassMat);rod.position.y=-.92;ch.add(rod);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.82,.055,6,16),brassMat);ring.rotation.x=Math.PI/2;ring.position.y=-1.85;ch.add(ring);
   for(let k=0;k<6;k++){
-    const a=k*Math.PI/3,bulb=new THREE.Mesh(new THREE.SphereGeometry(.09,6,5),bulbMat);
-    bulb.position.set(Math.cos(a)*.78,-1.68,Math.sin(a)*.78);ch.add(bulb);
+    const a=k*Math.PI/3;
+    const candle=new THREE.Mesh(new THREE.CylinderGeometry(.035,.04,.22,6),new THREE.MeshStandardMaterial({color:0xfff4d8}));
+    candle.position.set(Math.cos(a)*.82,-1.72,Math.sin(a)*.82);ch.add(candle);
+    const bulb=new THREE.Mesh(new THREE.SphereGeometry(.075,6,5),bulbMat);
+    bulb.position.set(Math.cos(a)*.82,-1.56,Math.sin(a)*.82);ch.add(bulb);
   }
-  const pl=new THREE.PointLight(0xffd28a,3.8,18);pl.position.y=-1.9;ch.add(pl);
+  const pl=new THREE.PointLight(0xffcb78,4.6,17);pl.position.y=-2.0;ch.add(pl);
   parlor.add(ch);chandeliers.push(ch);
 }
 const fairyPos=[];
-for(let s=0;s<3;s++)for(let i=0;i<18;i++){
-  const u=i/17,x=-7.4+u*14.8,z=-4.5+s*4.5,sag=Math.sin(u*Math.PI)*.9;
-  fairyPos.push(x,5.15-sag,z);
+for(let s=0;s<3;s++)for(let i=0;i<22;i++){
+  const u=i/21,x=-7.5+u*15.0,z=-4.6+s*4.6,sag=Math.sin(u*Math.PI)*.85;
+  fairyPos.push(x,5.05-sag,z);
 }
 const fairyGeo=new THREE.BufferGeometry();fairyGeo.setAttribute('position',new THREE.Float32BufferAttribute(fairyPos,3));
-parlor.add(new THREE.Points(fairyGeo,new THREE.PointsMaterial({color:0xffe49c,size:.24,transparent:true,opacity:.92,blending:THREE.AdditiveBlending,depthWrite:false})));
+parlor.add(new THREE.Points(fairyGeo,new THREE.PointsMaterial({color:0xffe291,size:.22,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false})));
 
-// Persian rug + Crackling Magical Hearth + Crimson velvet armchairs + Bunk beds.
-const pRug=new THREE.Mesh(new THREE.PlaneGeometry(5.8,4.6),new THREE.MeshStandardMaterial({map:rugTex,roughness:.92}));
-pRug.rotation.x=-Math.PI/2;pRug.position.set(-4.2,.02,0);parlor.add(pRug);
-const stoneHearthMat=new THREE.MeshStandardMaterial({color:0x6e6860,flatShading:true,roughness:.9});
+// Persian rug + Cobblestone Magical Hearth with mantel, candles, logs & framed painting.
+const pRug=new THREE.Mesh(new THREE.PlaneGeometry(6.2,4.8),new THREE.MeshStandardMaterial({map:rugTex,roughness:.92}));
+pRug.rotation.x=-Math.PI/2;pRug.position.set(-4.1,.025,0);parlor.add(pRug);
+const stoneHearthMat=new THREE.MeshStandardMaterial({map:stoneTex,roughness:.92,flatShading:true});
 const hearth=new THREE.Group();hearth.position.set(-7.35,0,0);parlor.add(hearth);
-const hBase=new THREE.Mesh(new THREE.BoxGeometry(1.3,2.6,3.2),stoneHearthMat);hBase.position.y=1.3;hearth.add(hBase);
-const hChimney=new THREE.Mesh(new THREE.BoxGeometry(1.0,4.5,1.8),stoneHearthMat);hChimney.position.y=4.8;hearth.add(hChimney);
-const hOpening=new THREE.Mesh(new THREE.BoxGeometry(.7,1.4,1.8),new THREE.MeshBasicMaterial({color:0x221008}));hOpening.position.set(.35,.75,0);hearth.add(hOpening);
-const hFlames=[];
-for(let i=0;i<4;i++){
-  const fl=new THREE.Mesh(new THREE.ConeGeometry(.24,.75,6),new THREE.MeshBasicMaterial({color:i%2?0xff7b24:0xffd24c}));
-  fl.position.set(.42,.42,(i-1.5)*.34);hearth.add(fl);hFlames.push(fl);
+const hSlab=new THREE.Mesh(new THREE.BoxGeometry(1.9,.14,3.8),stoneHearthMat);hSlab.position.set(.2,.07,0);hearth.add(hSlab);
+const hBase=new THREE.Mesh(new THREE.BoxGeometry(1.35,2.45,3.3),stoneHearthMat);hBase.position.y=1.22;hearth.add(hBase);
+const hMantel=new THREE.Mesh(new THREE.BoxGeometry(1.62,.20,3.65),darkWoodMat);hMantel.position.set(.12,2.48,0);hearth.add(hMantel);
+const hChimney=new THREE.Mesh(new THREE.BoxGeometry(1.05,4.8,2.0),stoneHearthMat);hChimney.position.y=4.85;hearth.add(hChimney);
+const hOpening=new THREE.Mesh(new THREE.BoxGeometry(.08,1.48,1.90),new THREE.MeshBasicMaterial({color:0x1b0b04}));hOpening.position.set(.68,.80,0);hearth.add(hOpening);
+// Charred logs + glowing embers + layered roaring flames cleanly in front of the firebox backing.
+for(const [lz,ry] of [[-.28,.25],[.22,-.3],[0,.05]]){
+  const log=new THREE.Mesh(new THREE.CylinderGeometry(.11,.12,.95,6),darkWoodMat);
+  log.rotation.set(Math.PI/2,0,ry);log.position.set(.86,.26,lz);hearth.add(log);
 }
-const hearthLight=new THREE.PointLight(0xff8430,5.5,15);hearthLight.position.set(1.2,1.2,0);hearth.add(hearthLight);
+const emberBed=new THREE.Mesh(new THREE.BoxGeometry(.42,.10,1.45),new THREE.MeshBasicMaterial({color:0xff5a14}));
+emberBed.position.set(.86,.18,0);hearth.add(emberBed);
+const hFlames=[];
+for(let i=0;i<5;i++){
+  const fl=new THREE.Mesh(new THREE.ConeGeometry(.22+(i%2)*.06,.78+(i%3)*.20,6),new THREE.MeshBasicMaterial({color:i%2?0xff7a1f:0xffd852,transparent:true,opacity:.92}));
+  fl.position.set(.88,.54,(i-2)*.26);hearth.add(fl);hFlames.push(fl);
+}
+// Mantel candles + framed starry painting above the fireplace.
+for(const cz of [-1.35,-1.15,1.18,1.36]){
+  const ch=.18+Math.abs(cz-.1)*.08;
+  const cd=new THREE.Mesh(new THREE.CylinderGeometry(.045,.05,ch,6),new THREE.MeshStandardMaterial({color:0xfff3d4}));
+  cd.position.set(.55,2.58+ch/2,cz);hearth.add(cd);
+  const fl=new THREE.Mesh(new THREE.SphereGeometry(.045,5,5),bulbMat);fl.position.set(.55,2.60+ch,cz);hearth.add(fl);
+}
+const artFrame=new THREE.Mesh(new THREE.BoxGeometry(.10,1.25,1.65),brassMat);artFrame.position.set(.56,3.45,0);hearth.add(artFrame);
+const artPaint=new THREE.Mesh(new THREE.PlaneGeometry(1.42,1.02),new THREE.MeshStandardMaterial({color:0x1b3358,emissive:0x2b4c7a,emissiveIntensity:.35}));
+artPaint.rotation.y=Math.PI/2;artPaint.position.set(.62,3.45,0);hearth.add(artPaint);
+const hearthLight=new THREE.PointLight(0xff842b,7.2,17);hearthLight.position.set(1.35,1.3,0);hearth.add(hearthLight);
 const sparkGeo=new THREE.BufferGeometry(),sparkArr=new Float32Array(28*3);
 sparkGeo.setAttribute('position',new THREE.BufferAttribute(sparkArr,3));
-const hearthSparks=new THREE.Points(sparkGeo,new THREE.PointsMaterial({color:0xffaa3b,size:.12,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));
+const hearthSparks=new THREE.Points(sparkGeo,new THREE.PointsMaterial({color:0xffb03b,size:.12,transparent:true,opacity:.92,blending:THREE.AdditiveBlending,depthWrite:false}));
 hearth.add(hearthSparks);
-// Two crimson velvet armchairs facing the hearth.
-const velvetMat=new THREE.MeshStandardMaterial({color:0x8c1d24,roughness:.85,flatShading:true});
-for(const [ax,az,ry] of [[-4.1,-1.55,-2.2],[-4.1,1.55,-.95]]){
+
+// Plush sculpted crimson wingback armchairs + low round oak coffee table.
+const pillowMat=new THREE.MeshStandardMaterial({color:0xd8a846,roughness:.85});
+for(const [ax,az,ry] of [[-4.0,-1.75,-2.25],[-4.0,1.75,-.88]]){
   const ch=new THREE.Group();ch.position.set(ax,0,az);ch.rotation.y=ry;
-  const seat=new THREE.Mesh(new THREE.BoxGeometry(1.1,.52,1.05),velvetMat);seat.position.y=.42;ch.add(seat);
-  const back=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.05,.28),velvetMat);back.position.set(0,.98,-.42);ch.add(back);
-  for(const s of [-1,1]){const arm=new THREE.Mesh(new THREE.BoxGeometry(.22,.55,1.05),velvetMat);arm.position.set(s*.52,.72,0);ch.add(arm)}
+  for(const lx of [-.42,.42])for(const lz of [-.38,.38]){
+    const leg=new THREE.Mesh(new THREE.CylinderGeometry(.045,.03,.32,6),darkWoodMat);leg.position.set(lx,.16,lz);ch.add(leg);
+  }
+  const base=new THREE.Mesh(new THREE.BoxGeometry(1.06,.24,.98),velvetMat);base.position.y=.38;ch.add(base);
+  const cushion=new THREE.Mesh(new THREE.SphereGeometry(.56,10,8),velvetMat);cushion.scale.set(.95,.32,.86);cushion.position.set(0,.54,.04);ch.add(cushion);
+  const back=new THREE.Mesh(new THREE.CylinderGeometry(.52,.54,1.05,10,1,false,-Math.PI*.45,Math.PI*.9),velvetMat);
+  back.rotation.y=Math.PI;back.position.set(0,.98,-.26);ch.add(back);
+  for(const s of [-1,1]){
+    const arm=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.92,8),velvetMat);
+    arm.rotation.x=Math.PI/2;arm.position.set(s*.52,.72,.04);ch.add(arm);
+  }
+  const pil=new THREE.Mesh(new THREE.SphereGeometry(.22,8,6),pillowMat);pil.scale.set(1.1,.85,.45);pil.position.set(0,.78,-.20);ch.add(pil);
   parlor.add(ch);
 }
-// Cozy wooden bunk beds along the northeast corner.
-const bunk=new THREE.Group();bunk.position.set(5.4,0,-4.7);parlor.add(bunk);
-for(const sx of [-1.2,1.2])for(const sz of [-.65,.65]){
-  const p=new THREE.Mesh(new THREE.BoxGeometry(.14,2.8,.14),extWoodMat);p.position.set(sx,1.4,sz);bunk.add(p);
-}
-const quiltColors=[0x2c6e58,0x99322c];
-for(let lvl=0;lvl<2;lvl++){
-  const y=.55+lvl*1.45;
-  const bed=new THREE.Mesh(new THREE.BoxGeometry(2.4,.18,1.3),extWoodMat);bed.position.y=y;bunk.add(bed);
-  const quilt=new THREE.Mesh(new THREE.BoxGeometry(2.2,.22,1.18),new THREE.MeshStandardMaterial({color:quiltColors[lvl],roughness:.9}));quilt.position.y=y+.16;bunk.add(quilt);
-  const pillow=new THREE.Mesh(new THREE.BoxGeometry(.42,.18,.88),new THREE.MeshStandardMaterial({color:0xfff4dd,roughness:.9}));pillow.position.set(-.82,y+.28,0);bunk.add(pillow);
+const cTable=new THREE.Group();cTable.position.set(-4.35,0,0);parlor.add(cTable);
+const ctTop=new THREE.Mesh(new THREE.CylinderGeometry(.68,.68,.08,14),warmWoodMat);ctTop.position.y=.52;cTable.add(ctTop);
+const ctPed=new THREE.Mesh(new THREE.CylinderGeometry(.12,.28,.52,8),darkWoodMat);ctPed.position.y=.26;cTable.add(ctPed);
+const ctCandle=new THREE.Mesh(new THREE.CylinderGeometry(.04,.045,.18,6),new THREE.MeshStandardMaterial({color:0xfff4d8}));ctCandle.position.set(.12,.65,-.08);cTable.add(ctCandle);
+const ctFlame=new THREE.Mesh(new THREE.SphereGeometry(.045,5,5),bulbMat);ctFlame.position.set(.12,.77,-.08);cTable.add(ctFlame);
+
+// Floor-to-ceiling Wizard Bookshelves packed with colorful spellbooks & glowing potion bottles!
+const bookCols=[0x8e2428,0x1f5c43,0x274c77,0xb8862b,0x5e2c6b,0x9c4a26];
+const bookMats=bookCols.map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.82,flatShading:true}));
+const potionCols=[0x4ff5e6,0xff6fa8,0x82ff7a,0xffcf54];
+const potionMats=potionCols.map(c=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:1.1,transparent:true,opacity:.85,roughness:.18}));
+for(const bx of [-1.2,1.6]){
+  const shelf=new THREE.Group();shelf.position.set(bx,0,-6.62);parlor.add(shelf);
+  const backP=new THREE.Mesh(new THREE.BoxGeometry(2.35,3.4,.12),darkWoodMat);backP.position.set(0,1.7,-.18);shelf.add(backP);
+  for(const sx of [-1.12,1.12]){const side=new THREE.Mesh(new THREE.BoxGeometry(.12,3.4,.44),warmWoodMat);side.position.set(sx,1.7,0);shelf.add(side)}
+  for(let lvl=0;lvl<5;lvl++){
+    const sy=.32+lvl*.72;
+    const plank=new THREE.Mesh(new THREE.BoxGeometry(2.24,.08,.42),warmWoodMat);plank.position.set(0,sy,0);shelf.add(plank);
+    if(lvl<4){
+      for(let b=0;b<11;b++){
+        if((lvl+b)%6===3){
+          const pot=new THREE.Mesh(new THREE.SphereGeometry(.09,7,6),potionMats[(lvl+b)%4]);
+          pot.position.set(-.92+b*.18,sy+.14,.02);shelf.add(pot);
+        }else{
+          const bh=.28+((b*7+lvl*3)%5)*.05;
+          const bk=new THREE.Mesh(new THREE.BoxGeometry(.11,bh,.26),bookMats[(b*3+lvl)%6]);
+          bk.position.set(-.92+b*.18,sy+.04+bh/2,0);bk.rotation.z=((b+lvl)%7===0)?.16:0;shelf.add(bk);
+        }
+      }
+    }
+  }
 }
 
-// Long magical dining table with self-pouring copper teapot, spinning teacups & flapping spellbooks.
-const dTable=new THREE.Group();dTable.position.set(1.2,0,-.5);parlor.add(dTable);
-const tTop=new THREE.Mesh(new THREE.BoxGeometry(4.6,.14,1.65),extWoodMat);tTop.position.y=.92;dTable.add(tTop);
-for(const sx of [-1.9,1.9])for(const sz of [-.62,.62]){
-  const leg=new THREE.Mesh(new THREE.BoxGeometry(.14,.92,.14),extWoodMat);leg.position.set(sx,.46,sz);dTable.add(leg);
+// Curtained Four-Poster Wizard Bunk Beds + bedside lantern in northeast corner.
+const bunk=new THREE.Group();bunk.position.set(5.6,0,-4.8);parlor.add(bunk);
+for(const sx of [-1.25,1.25])for(const sz of [-.68,.68]){
+  const p=new THREE.Mesh(new THREE.CylinderGeometry(.07,.08,3.1,8),darkWoodMat);p.position.set(sx,1.55,sz);bunk.add(p);
+  const fin=new THREE.Mesh(new THREE.SphereGeometry(.10,6,5),brassMat);fin.position.set(sx,3.15,sz);bunk.add(fin);
 }
-const copperMat=new THREE.MeshStandardMaterial({color:0xc9703c,metalness:.68,roughness:.28,flatShading:true});
-const teapot=new THREE.Group();teapot.position.set(0,1.68,0);dTable.add(teapot);
+const quiltColors=[0x1f5e48,0x8a2428];
+for(let lvl=0;lvl<2;lvl++){
+  const y=.55+lvl*1.45;
+  const bed=new THREE.Mesh(new THREE.BoxGeometry(2.48,.18,1.36),warmWoodMat);bed.position.y=y;bunk.add(bed);
+  const quilt=new THREE.Mesh(new THREE.BoxGeometry(2.26,.24,1.22),new THREE.MeshStandardMaterial({color:quiltColors[lvl],roughness:.9}));quilt.position.y=y+.18;bunk.add(quilt);
+  const pillow=new THREE.Mesh(new THREE.SphereGeometry(.26,8,6),new THREE.MeshStandardMaterial({color:0xfff4dd,roughness:.9}));
+  pillow.scale.set(.8,.55,1.65);pillow.position.set(-.84,y+.34,0);bunk.add(pillow);
+}
+// Wooden ladder + draped bed curtains + glowing bedside lantern.
+for(const lx of [.72,1.12]){const rail=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,2.3,5),warmWoodMat);rail.position.set(lx,1.15,.72);bunk.add(rail)}
+for(let r=0;r<5;r++){const rung=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.40,5),warmWoodMat);rung.rotation.z=Math.PI/2;rung.position.set(.92,.35+r*.42,.72);bunk.add(rung)}
+const bLantern=new THREE.Mesh(new THREE.OctahedronGeometry(.12,0),new THREE.MeshStandardMaterial({color:0xffe49e,emissive:0xffad3b,emissiveIntensity:1.5}));
+bLantern.position.set(-1.35,1.2,.72);bunk.add(bLantern);
+const bLight=new THREE.PointLight(0xffbd66,2.2,8);bLight.position.set(-1.35,1.2,.72);bunk.add(bLight);
+
+// Ornate Long Dining Table with burgundy table runner, benches, self-pouring teapot & flapping spellbooks.
+const dTable=new THREE.Group();dTable.position.set(1.8,0,.4);parlor.add(dTable);
+const tTop=new THREE.Mesh(new THREE.BoxGeometry(4.4,.14,1.65),warmWoodMat);tTop.position.y=.92;dTable.add(tTop);
+const tRunner=new THREE.Mesh(new THREE.BoxGeometry(4.5,.02,.52),velvetMat);tRunner.position.y=1.0;dTable.add(tRunner);
+for(const sx of [-1.75,1.75])for(const sz of [-.60,.60]){
+  const leg=new THREE.Mesh(new THREE.CylinderGeometry(.07,.09,.92,7),darkWoodMat);leg.position.set(sx,.46,sz);dTable.add(leg);
+}
+for(const bz of [-1.25,1.25]){
+  const bench=new THREE.Mesh(new THREE.BoxGeometry(3.6,.09,.44),warmWoodMat);bench.position.set(0,.48,bz);dTable.add(bench);
+  for(const sx of [-1.45,1.45]){const bl=new THREE.Mesh(new THREE.BoxGeometry(.10,.48,.38),darkWoodMat);bl.position.set(sx,.24,bz);dTable.add(bl)}
+}
+const copperMat=new THREE.MeshStandardMaterial({color:0xc9703c,metalness:.72,roughness:.25,flatShading:true});
+const teapot=new THREE.Group();teapot.position.set(0,1.72,0);dTable.add(teapot);
 teapot.add(new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),copperMat));
-const spout=new THREE.Mesh(new THREE.CylinderGeometry(.028,.05,.28,6),copperMat);spout.position.set(.24,.04,0);spout.rotation.z=-1.0;teapot.add(spout);
-const teaStream=new THREE.Mesh(new THREE.CylinderGeometry(.016,.024,.56,6),new THREE.MeshBasicMaterial({color:0xd98a36,transparent:true,opacity:.78}));
-teaStream.position.set(.38,1.34,0);dTable.add(teaStream);
-const cupMat=new THREE.MeshStandardMaterial({color:0xfff7e6,roughness:.3});
+const tLid=new THREE.Mesh(new THREE.SphereGeometry(.07,6,5),brassMat);tLid.position.y=.22;teapot.add(tLid);
+const tHandle=new THREE.Mesh(new THREE.TorusGeometry(.12,.022,5,10),copperMat);tHandle.position.set(-.22,.02,0);teapot.add(tHandle);
+const spout=new THREE.Mesh(new THREE.CylinderGeometry(.026,.05,.28,6),copperMat);spout.position.set(.24,.04,0);spout.rotation.z=-1.0;teapot.add(spout);
+const teaStream=new THREE.Mesh(new THREE.CylinderGeometry(.016,.024,.56,6),new THREE.MeshBasicMaterial({color:0xd98a36,transparent:true,opacity:.82}));
+teaStream.position.set(.38,1.38,0);dTable.add(teaStream);
+const cupMat=new THREE.MeshStandardMaterial({color:0xfff7e6,roughness:.28});
 const teaCups=[];
 for(let i=0;i<3;i++){
-  const cup=new THREE.Mesh(new THREE.CylinderGeometry(.10,.07,.14,8),cupMat);
-  cup.position.set(.38+i*.6,1.08,(i-1)*.32);dTable.add(cup);teaCups.push(cup);
+  const cg=new THREE.Group();cg.position.set(.38+i*.62,1.06,(i-1)*.30);
+  const saucer=new THREE.Mesh(new THREE.CylinderGeometry(.15,.11,.025,10),cupMat);saucer.position.y=-.05;cg.add(saucer);
+  cg.add(new THREE.Mesh(new THREE.CylinderGeometry(.10,.07,.13,8),cupMat));
+  dTable.add(cg);teaCups.push(cg);
 }
 const magicBooks=[];
 for(let i=0;i<2;i++){
-  const bk=new THREE.Group();bk.position.set(-1.35+i*.75,1.42+i*.18,(i?-.28:.25));
+  const bk=new THREE.Group();bk.position.set(-1.35+i*.75,1.46+i*.18,(i?-.28:.25));
   const coverMat=new THREE.MeshStandardMaterial({color:i?0x274c6b:0x6b2737,roughness:.8});
   const pageMat=new THREE.MeshStandardMaterial({color:0xfff4d6,roughness:.9,side:THREE.DoubleSide});
   const leftP=new THREE.Mesh(new THREE.PlaneGeometry(.34,.44),pageMat);leftP.position.x=-.17;leftP.rotation.x=-Math.PI/2;
@@ -7195,17 +7328,18 @@ for(let i=0;i<2;i++){
 }
 
 // Spinning Golden Celestial Orrery in the northwest corner.
-const orrery=new THREE.Group();orrery.position.set(-4.6,0,-4.9);parlor.add(orrery);
-const oPed=new THREE.Mesh(new THREE.CylinderGeometry(.42,.56,1.05,8),extWoodMat);oPed.position.y=.52;orrery.add(oPed);
-const oSun=new THREE.Mesh(new THREE.SphereGeometry(.24,10,8),new THREE.MeshBasicMaterial({color:0xffe484}));oSun.position.y=1.85;orrery.add(oSun);
-const oLight=new THREE.PointLight(0xffdd88,2.6,10);oLight.position.y=1.85;orrery.add(oLight);
+const orrery=new THREE.Group();orrery.position.set(-4.8,0,-4.9);parlor.add(orrery);
+const oPed=new THREE.Mesh(new THREE.CylinderGeometry(.42,.58,1.08,8),darkWoodMat);oPed.position.y=.54;orrery.add(oPed);
+const oRingBase=new THREE.Mesh(new THREE.TorusGeometry(.44,.04,6,14),brassMat);oRingBase.rotation.x=Math.PI/2;oRingBase.position.y=1.08;orrery.add(oRingBase);
+const oSun=new THREE.Mesh(new THREE.SphereGeometry(.24,10,8),new THREE.MeshBasicMaterial({color:0xffe484}));oSun.position.y=1.92;orrery.add(oSun);
+const oLight=new THREE.PointLight(0xffdd88,3.2,12);oLight.position.y=1.92;orrery.add(oLight);
 const orreryRings=[];
 const planetCols=[0x72c8ff,0xff926b,0x9ef0c0,0xd6a6ff];
 for(let i=0;i<4;i++){
-  const rg=new THREE.Group();rg.position.y=1.85;
-  const rad=.52+i*.26;
-  const ring=new THREE.Mesh(new THREE.TorusGeometry(rad,.022,6,22),brassMat);ring.rotation.x=Math.PI/2;rg.add(ring);
-  const planet=new THREE.Mesh(new THREE.SphereGeometry(.07+i*.015,8,6),new THREE.MeshStandardMaterial({color:planetCols[i],emissive:planetCols[i],emissiveIntensity:.55}));
+  const rg=new THREE.Group();rg.position.y=1.92;
+  const rad=.54+i*.26;
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(rad,.024,6,24),brassMat);ring.rotation.x=Math.PI/2;rg.add(ring);
+  const planet=new THREE.Mesh(new THREE.SphereGeometry(.075+i*.015,8,6),new THREE.MeshStandardMaterial({color:planetCols[i],emissive:planetCols[i],emissiveIntensity:.65}));
   planet.position.x=rad;rg.add(planet);
   rg.rotation.set(.18*(i%2?1:-1),i*1.1,.14*(i%3-1));
   orrery.add(rg);orreryRings.push({g:rg,spd:.45+i*.28});
@@ -7849,7 +7983,10 @@ function frame(now){
     const elapsed=(now/1000)%32768;atmos.time.value=elapsed;
     lightVillage(Date.now());animateFalls(elapsed);animateVillage();updateAudio(now);
     const underwater=cam.position.y<lakeY-.05;
-    if(underwater){scene.fog.color.setHex(0x073446);scene.fog.density=.017;atmos.fogColor.value.setHex(0x073446);atmos.fogDensity.value=.017}
+    if(inTent){
+      sun.intensity=.18;rimLight.intensity=.12;ambient.intensity=.62;ambient.color.setHex(0xffd9a3);
+      scene.fog.color.setHex(0x2c1b10);scene.fog.density=.011;atmos.fogColor.value.setHex(0x2c1b10);atmos.fogDensity.value=.011;
+    }else if(underwater){scene.fog.color.setHex(0x073446);scene.fog.density=.017;atmos.fogColor.value.setHex(0x073446);atmos.fogDensity.value=.017}
     else{scene.fog.density=.0029;atmos.fogDensity.value=.0029}
     const nightGlow=atmos.night.value;
     for(let i=0;i<flowerPetalMats.length;i++){
@@ -7880,7 +8017,7 @@ function frame(now){
       hearthLight.intensity=5.0+1.1*Math.sin(elapsed*9.5)+.5*Math.sin(elapsed*17);
       for(let i=0;i<28;i++){
         const f=(elapsed*(.55+(i%5)*.08)+(i*.37)%1)%1;
-        sparkArr[i*3]=.42+.18*Math.sin(f*8+i);
+        sparkArr[i*3]=.88+.18*Math.sin(f*8+i);
         sparkArr[i*3+1]=.35+f*1.45;
         sparkArr[i*3+2]=(i%7-3)*.22+.14*Math.cos(f*6+i);
       }
