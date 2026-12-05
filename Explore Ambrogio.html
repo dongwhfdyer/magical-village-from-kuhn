@@ -7459,6 +7459,46 @@ document.body.append(teacherModal);
 teacherModal.querySelector('[data-tclose]').onclick=()=>{teacherModal.style.display='none'};
 function openTeacherModal(){teacherModal.style.display='block';playChime(659.25)}
 teacherButton.onclick=()=>{openTeacherModal();teacherButton.blur()};
+// Big Welcome Billboard ("Who is Maple Bay? Who are you?") at the north edge of the square facing arrivals.
+const welcomeBoardPos=new THREE.Vector3(-3.2,.08,2.2);
+const welcomeBoardGroup=new THREE.Group();welcomeBoardGroup.name='Welcome Billboard · Who is Maple Bay?';
+welcomeBoardGroup.position.copy(welcomeBoardPos);scene.add(welcomeBoardGroup);
+for(const sx of [-1,1]){
+  const post=new THREE.Mesh(new THREE.BoxGeometry(.22,3.85,.22),boardWoodMat);
+  post.position.set(sx*2.32,1.92,0);post.castShadow=post.receiveShadow=true;welcomeBoardGroup.add(post);
+}
+const wbFrame=new THREE.Mesh(new THREE.BoxGeometry(5.05,2.95,.18),boardWoodMat);
+wbFrame.position.set(0,2.42,0);wbFrame.castShadow=wbFrame.receiveShadow=true;welcomeBoardGroup.add(wbFrame);
+const wbRoof=new THREE.Mesh(new THREE.BoxGeometry(5.45,.16,.78),boardRoofMat);
+wbRoof.position.set(0,3.96,.08);wbRoof.rotation.x=.22;wbRoof.castShadow=true;welcomeBoardGroup.add(wbRoof);
+for(const sx of [-1,1]){
+  const l=new THREE.Mesh(new THREE.OctahedronGeometry(.15,0),boardLanternMat);
+  l.position.set(sx*2.32,3.76,.34);welcomeBoardGroup.add(l);
+}
+const wbCanvas=document.createElement('canvas');wbCanvas.width=1024;wbCanvas.height=600;
+const wbCtx=wbCanvas.getContext('2d');
+wbCtx.fillStyle='#fbf2db';wbCtx.fillRect(0,0,1024,600);
+wbCtx.strokeStyle='#4e6338';wbCtx.lineWidth=16;wbCtx.strokeRect(12,12,1000,576);
+wbCtx.strokeStyle='#d4a64a';wbCtx.lineWidth=5;wbCtx.strokeRect(28,28,968,544);
+wbCtx.textAlign='center';
+wbCtx.fillStyle='#2a3b1f';wbCtx.font='800 54px Georgia, serif';
+wbCtx.fillText('Who is Maple Bay?  Who are you?',512,118);
+wbCtx.fillStyle='#c4953a';wbCtx.fillRect(140,144,744,5);
+wbCtx.fillStyle='#4a3a24';wbCtx.font='600 30px system-ui';
+wbCtx.fillText('Introduce yourself by planting one flower',512,218);
+wbCtx.fillText('at the land and leave a note.',512,262);
+wbCtx.fillStyle='#3d5932';wbCtx.fillRect(130,304,764,126);
+wbCtx.strokeStyle='#ffd666';wbCtx.lineWidth=5;wbCtx.strokeRect(130,304,764,126);
+wbCtx.fillStyle='#fff6d6';wbCtx.font='800 50px Georgia, serif';
+wbCtx.fillText('🌸  We invite you.  🌸',512,385);
+wbCtx.fillStyle='#5c4a32';wbCtx.font='600 24px system-ui';
+wbCtx.fillText('1. Set your name in the top-right menu   ·   2. Click “Plant flower” below',512,492);
+wbCtx.fillText('3. Click your flower to write your own 10-word note for everyone to read!',512,534);
+const wbTex=new THREE.CanvasTexture(wbCanvas);wbTex.colorSpace=THREE.SRGBColorSpace;
+const wbFace=new THREE.Mesh(new THREE.PlaneGeometry(4.78,2.68),new THREE.MeshStandardMaterial({map:wbTex,roughness:.85,emissive:0xfff3d4,emissiveMap:wbTex,emissiveIntensity:0}));
+wbFace.position.set(0,2.42,.10);welcomeBoardGroup.add(wbFace);
+const welcomeBoardHit=new THREE.Mesh(new THREE.BoxGeometry(5.1,3.6,.85),flowerHitMat);
+welcomeBoardHit.position.set(0,2.3,0);welcomeBoardHit.userData.welcomeBoard=true;welcomeBoardGroup.add(welcomeBoardHit);
 const flowerRay=new THREE.Raycaster(),flowerPointer=new THREE.Vector2();
 let clickStart=null;
 canvas.addEventListener('pointerdown',e=>{if(e.isPrimary)clickStart={x:e.clientX,y:e.clientY}});
@@ -7469,9 +7509,12 @@ canvas.addEventListener('pointerup',e=>{
   const rect=canvas.getBoundingClientRect();
   flowerPointer.set(((e.clientX-rect.left)/rect.width)*2-1,-((e.clientY-rect.top)/rect.height)*2+1);
   flowerRay.setFromCamera(flowerPointer,cam);
-  const nHit=flowerRay.intersectObjects([boardHit,tentHit,teacherBoardHit],false);
+  const nHit=flowerRay.intersectObjects([boardHit,tentHit,teacherBoardHit,welcomeBoardHit],false);
   if(nHit.length){
-    if(nHit[0].object.userData?.teacherBoard)openTeacherModal();
+    if(nHit[0].object.userData?.welcomeBoard){
+      if(plantedFlowers.has(appearance))renderFlowerCard(appearance);
+      else{courseNotice.textContent='🌸 Click “Plant flower” below to introduce yourself and leave a note!';plantButton.focus()}
+    }else if(nHit[0].object.userData?.teacherBoard)openTeacherModal();
     else if(nHit[0].object.userData?.enterTent)enterWizardTent();
     else openNoticeboard();
     return;
@@ -7998,6 +8041,7 @@ function frame(now){
     boardLanternMat.emissiveIntensity=.25+1.15*nightGlow;
     boardFace.material.emissiveIntensity=.22*nightGlow;
     tbFace.material.emissiveIntensity=.28*nightGlow;
+    wbFace.material.emissiveIntensity=.28*nightGlow;
     const closeTeacher=walking&&!swimming&&!piloting&&!inTent&&position.distanceTo(teacherBoardPos)<6.2;
     if(closeTeacher!==nearTeacherBoard){nearTeacherBoard=closeTeacher;hud()}
     const closeToBoard=walking&&!swimming&&!piloting&&!inTent&&position.distanceTo(noticePos)<4.6;
