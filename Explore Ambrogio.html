@@ -6156,7 +6156,7 @@ function courseProgress(i){
 }
 function startCourse(){
   if(piloting)return;
-  swimming=false;airborne=jumpHeld=false;standOnPad(0);returnPoint=null;
+  swimming=false;inTent=false;airborne=jumpHeld=false;standOnPad(0);returnPoint=null;
   const [x,,z]=course[1];yaw=facing=Math.atan2(position.x-x,position.z-z);
   courseProgress(0);view('Walk');courseButton.blur();
 }
@@ -6169,7 +6169,7 @@ function leaveGround(jump){
   swimming=false;airborne=true;jumpHeld=jump;verticalSpeed=jump?5.8:0;liftTime=0;hud();
 }
 function pressJump(){
-  if(!walking||piloting||airborne)return;
+  if(!walking||piloting||airborne||inTent)return;
   if(swimming){
     if(position.y>=swimY-.4){
       swimming=false;swimVy=0;airborne=true;jumpHeld=true;verticalSpeed=7.2;liftTime=0;launchPad=-1;
@@ -6273,6 +6273,13 @@ function templeFloor(x,z){
 function move(dx,dz){
   if(!dx&&!dz)return;
   const steps=Math.ceil(Math.hypot(dx,dz)/.10);
+  if(inTent){
+    const nx=THREE.MathUtils.clamp(position.x+dx,tentPocketCenter.x-7.0,tentPocketCenter.x+7.0);
+    const nz=THREE.MathUtils.clamp(position.z+dz,tentPocketCenter.z-6.1,tentPocketCenter.z+6.45);
+    position.set(nx,tentPocketCenter.y,nz);
+    if(performance.now()>tentCooldown && nz>tentPocketCenter.z+6.05 && Math.abs(nx-tentPocketCenter.x)<1.6)leaveWizardTent();
+    return;
+  }
   if(swimming){
     for(let i=0;i<steps&&swimming;i++){
       const x=position.x+dx/steps,z=position.z+dz/steps;
@@ -6323,7 +6330,7 @@ visitTemple.textContent='Visit Lotus Temple';nav.append(visitTemple);
 let returnPoint=null;
 visitTemple.onclick=()=>{
   if(piloting||airborne)return;
-  courseProgress(-1);swimming=false;
+  courseProgress(-1);swimming=false;inTent=false;
   if(returnPoint){
     position.copy(returnPoint.position);onCanopy=returnPoint.onCanopy;yaw=returnPoint.yaw;
     pitch=returnPoint.pitch;elevation=returnPoint.elevation;walkingCamera.value=returnPoint.camera;returnPoint=null;
@@ -6336,7 +6343,7 @@ visitTemple.onclick=()=>{
 const swimButton=document.createElement('button');swimButton.textContent='Swim in lake';nav.append(swimButton);
 swimButton.onclick=()=>{
   if(piloting||airborne)return;
-  courseProgress(-1);
+  courseProgress(-1);inTent=false;
   if(swimming){
     swimming=false;position.set(-3,.34,13);onCanopy=false;yaw=facing=0;view('Walk');return;
   }
@@ -6354,7 +6361,8 @@ const pickupBottleButton=document.createElement('button');pickupBottleButton.tex
 const noticeButton=document.createElement('button');noticeButton.textContent='Noticeboard';noticeButton.hidden=true;
 const lumosButton=document.createElement('button');lumosButton.textContent='Lumos';
 const patronusButton=document.createElement('button');patronusButton.textContent='Patronus';
-topButton.textContent='Oak crown';nav.append(topButton);ride.after(broomButton,plantButton,goldenButton,bottleButton,pickupBottleButton,noticeButton,lumosButton,patronusButton);
+const tentButton=document.createElement('button');tentButton.textContent='Enter tent';tentButton.hidden=true;
+topButton.textContent='Oak crown';nav.append(topButton);ride.after(broomButton,plantButton,goldenButton,bottleButton,pickupBottleButton,noticeButton,lumosButton,patronusButton,tentButton);
 const flowerKey='magical-treehouse.my-flower',goldenFlowerKey='magical-treehouse.my-golden-flower';
 const flowerPalette=[
   {label:'Lotus',petal:0xf48fb1,center:0xffd54f},
@@ -6936,6 +6944,225 @@ patronusButton.onclick=()=>{
   courseNotice.textContent='✨ Expecto Patronum! Your '+patronusNames[myPatronusKind]+' Patronus walks beside you.';
   patronusButton.blur();
 };
+// Bigger-on-the-Inside Wizard Tent (Tiny Meadow Exterior + Pocket Dimension Parlor at 110,118,110).
+const tentOutsidePos=new THREE.Vector3(-14.6,.08,-3.6);
+const tentPocketCenter=new THREE.Vector3(110,118,110);
+let inTent=false,nearTent=false,tentCooldown=0;
+const tentFlash=document.createElement('div');
+tentFlash.style.cssText='position:fixed;inset:0;z-index:20;pointer-events:none;background:radial-gradient(circle,rgba(255,232,166,.92),rgba(255,188,82,.68));opacity:0;transition:opacity .26s ease-out';
+document.body.append(tentFlash);
+function flashTent(){
+  tentFlash.style.opacity='1';
+  setTimeout(()=>{tentFlash.style.opacity='0'},160);
+}
+
+// Procedural patterned vintage canvas & Persian rug textures.
+const canvasPat=document.createElement('canvas');canvasPat.width=256;canvasPat.height=256;
+const cCtx=canvasPat.getContext('2d');
+cCtx.fillStyle='#efe1be';cCtx.fillRect(0,0,256,256);
+for(let x=0;x<256;x+=32){
+  cCtx.fillStyle=x%64===0?'#d9c497':'#e9d8b0';cCtx.fillRect(x,0,16,256);
+  cCtx.fillStyle='#a87f4738';cCtx.fillRect(x+15,0,2,256);
+}
+cCtx.strokeStyle='#b4864255';cCtx.lineWidth=2;
+for(let y=16;y<256;y+=32)for(let x=16;x<256;x+=32){
+  cCtx.beginPath();cCtx.moveTo(x,y-8);cCtx.lineTo(x+8,y);cCtx.lineTo(x,y+8);cCtx.lineTo(x-8,y);cCtx.closePath();cCtx.stroke();
+}
+const tentCanvasTex=new THREE.CanvasTexture(canvasPat);tentCanvasTex.colorSpace=THREE.SRGBColorSpace;
+tentCanvasTex.wrapS=tentCanvasTex.wrapT=THREE.RepeatWrapping;tentCanvasTex.repeat.set(4,2);
+
+const rugCanvas=document.createElement('canvas');rugCanvas.width=256;rugCanvas.height=256;
+const rCtx=rugCanvas.getContext('2d');
+rCtx.fillStyle='#7e2324';rCtx.fillRect(0,0,256,256);
+rCtx.strokeStyle='#d7a548';rCtx.lineWidth=10;rCtx.strokeRect(12,12,232,232);
+rCtx.strokeStyle='#245a58';rCtx.lineWidth=6;rCtx.strokeRect(28,28,200,200);
+rCtx.fillStyle='#a6342e';rCtx.fillRect(42,42,172,172);
+rCtx.fillStyle='#d7a548';rCtx.beginPath();rCtx.moveTo(128,62);rCtx.lineTo(186,128);rCtx.lineTo(128,194);rCtx.lineTo(70,128);rCtx.closePath();rCtx.fill();
+rCtx.fillStyle='#1f4f52';rCtx.beginPath();rCtx.moveTo(128,84);rCtx.lineTo(164,128);rCtx.lineTo(128,172);rCtx.lineTo(92,128);rCtx.closePath();rCtx.fill();
+const rugTex=new THREE.CanvasTexture(rugCanvas);rugTex.colorSpace=THREE.SRGBColorSpace;
+
+// 1. Tiny Meadow Tent Exterior (only ~2.2m tall, cozy A-frame with hanging swaying lantern).
+const tinyTent=new THREE.Group();tinyTent.name='Tiny Meadow Tent';
+tinyTent.position.copy(tentOutsidePos);tinyTent.rotation.y=.35;scene.add(tinyTent);
+const extCanvasMat=new THREE.MeshStandardMaterial({map:tentCanvasTex,color:0xe5d6b2,roughness:.9,side:THREE.DoubleSide,flatShading:true});
+const extWoodMat=new THREE.MeshStandardMaterial({color:0x5e4126,roughness:.88,flatShading:true});
+const extGlowMat=new THREE.MeshBasicMaterial({color:0xffcf77,side:THREE.DoubleSide});
+for(const s of [-1,1]){
+  const slope=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2.35),extCanvasMat);
+  slope.position.set(s*.76,1.02,0);slope.rotation.set(0,Math.PI/2,s*.58);slope.castShadow=slope.receiveShadow=true;tinyTent.add(slope);
+}
+const backTri=new THREE.Mesh(new THREE.ConeGeometry(1.48,2.15,3),extCanvasMat);
+backTri.scale.set(1,1,.08);backTri.position.set(0,1.08,-1.28);tinyTent.add(backTri);
+const flapL=new THREE.Mesh(new THREE.PlaneGeometry(1.1,2.05),extCanvasMat);
+flapL.position.set(-.68,1.02,1.25);flapL.rotation.y=-.58;tinyTent.add(flapL);
+const flapR=new THREE.Mesh(new THREE.PlaneGeometry(1.1,2.05),extCanvasMat);
+flapR.position.set(.78,1.02,1.22);flapR.rotation.y=.72;tinyTent.add(flapR);
+const warmPortal=new THREE.Mesh(new THREE.PlaneGeometry(1.05,1.65),extGlowMat);
+warmPortal.position.set(0,.85,1.16);tinyTent.add(warmPortal);
+const ridgePole=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,3.05,6),extWoodMat);
+ridgePole.rotation.x=Math.PI/2;ridgePole.position.set(0,2.08,.12);tinyTent.add(ridgePole);
+const frontPole=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,2.22,6),extWoodMat);
+frontPole.position.set(0,1.11,1.34);tinyTent.add(frontPole);
+const extLanternPivot=new THREE.Group();extLanternPivot.position.set(0,2.06,1.56);tinyTent.add(extLanternPivot);
+const extLanternCord=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.34,4),extWoodMat);extLanternCord.position.y=-.17;extLanternPivot.add(extLanternCord);
+const extLanternGlass=new THREE.Mesh(new THREE.OctahedronGeometry(.13,0),new THREE.MeshStandardMaterial({color:0xffe49e,emissive:0xffa938,emissiveIntensity:1.5,roughness:.25}));
+extLanternGlass.position.y=-.40;extLanternPivot.add(extLanternGlass);
+const extLanternLight=new THREE.PointLight(0xffbe63,2.4,9);extLanternLight.position.y=-.40;extLanternPivot.add(extLanternLight);
+const tentHit=new THREE.Mesh(new THREE.BoxGeometry(2.8,2.4,3.0),flowerHitMat);tentHit.position.set(0,1.1,0);tentHit.userData.enterTent=true;tinyTent.add(tentHit);
+
+// 2. Pocket Dimension Interior: Cozy Wizard Parlor (16m x 14m x 7.4m tall!).
+const parlor=new THREE.Group();parlor.name='Wizard Tent Interior';
+parlor.position.copy(tentPocketCenter);scene.add(parlor);
+const pFloor=new THREE.Mesh(new THREE.PlaneGeometry(16,14),new THREE.MeshStandardMaterial({color:0x593c24,roughness:.86}));
+pFloor.rotation.x=-Math.PI/2;parlor.add(pFloor);
+const pWallMat=new THREE.MeshStandardMaterial({map:tentCanvasTex,color:0xe8d5ab,roughness:.9,side:THREE.DoubleSide});
+for(const [x,y,z,w,h,ry] of [
+  [0,2.1,-7,16,4.2,0],[0,2.1,7,16,4.2,Math.PI],[-8,2.1,0,14,4.2,Math.PI/2],[8,2.1,0,14,4.2,-Math.PI/2]
+]){
+  const wall=new THREE.Mesh(new THREE.PlaneGeometry(w,h),pWallMat);
+  wall.position.set(x,y,z);wall.rotation.y=ry;parlor.add(wall);
+}
+// Vaulted patterned canvas ceiling.
+for(const s of [-1,1]){
+  const roof=new THREE.Mesh(new THREE.PlaneGeometry(16,8.2),pWallMat);
+  roof.position.set(0,5.65,s*3.5);roof.rotation.x=Math.PI/2+s*.46;parlor.add(roof);
+}
+// Exit tent flap portal on south wall (z = +6.92).
+const exitGlow=new THREE.Mesh(new THREE.PlaneGeometry(2.2,2.7),new THREE.MeshBasicMaterial({color:0xfff1c9,side:THREE.DoubleSide}));
+exitGlow.position.set(0,1.35,6.92);parlor.add(exitGlow);
+// Red-gold & emerald vintage wizard banners hanging from ceiling.
+const bannerColors=[0x8e1e22,0x1d5b3e,0xc99632,0x8e1e22,0x1d5b3e];
+for(let i=0;i<5;i++){
+  const bm=new THREE.MeshStandardMaterial({color:bannerColors[i],roughness:.8,side:THREE.DoubleSide});
+  const ban=new THREE.Mesh(new THREE.PlaneGeometry(1.1,2.3),bm);
+  ban.position.set(-5.2+i*2.6,5.2,-2.2+(i%2)*4.4);parlor.add(ban);
+}
+// 3 swaying brass chandeliers + warm string fairy lights.
+const brassMat=new THREE.MeshStandardMaterial({color:0xd8a846,metalness:.72,roughness:.28,flatShading:true});
+const bulbMat=new THREE.MeshBasicMaterial({color:0xfff1ba});
+const chandeliers=[];
+for(const [cx,cz] of [[-3.6,0],[0,0],[3.6,0]]){
+  const ch=new THREE.Group();ch.position.set(cx,6.9,cz);
+  const rod=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,1.8,6),brassMat);rod.position.y=-.9;ch.add(rod);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.78,.055,6,14),brassMat);ring.rotation.x=Math.PI/2;ring.position.y=-1.8;ch.add(ring);
+  for(let k=0;k<6;k++){
+    const a=k*Math.PI/3,bulb=new THREE.Mesh(new THREE.SphereGeometry(.09,6,5),bulbMat);
+    bulb.position.set(Math.cos(a)*.78,-1.68,Math.sin(a)*.78);ch.add(bulb);
+  }
+  const pl=new THREE.PointLight(0xffd28a,3.8,18);pl.position.y=-1.9;ch.add(pl);
+  parlor.add(ch);chandeliers.push(ch);
+}
+const fairyPos=[];
+for(let s=0;s<3;s++)for(let i=0;i<18;i++){
+  const u=i/17,x=-7.4+u*14.8,z=-4.5+s*4.5,sag=Math.sin(u*Math.PI)*.9;
+  fairyPos.push(x,5.15-sag,z);
+}
+const fairyGeo=new THREE.BufferGeometry();fairyGeo.setAttribute('position',new THREE.Float32BufferAttribute(fairyPos,3));
+parlor.add(new THREE.Points(fairyGeo,new THREE.PointsMaterial({color:0xffe49c,size:.24,transparent:true,opacity:.92,blending:THREE.AdditiveBlending,depthWrite:false})));
+
+// Persian rug + Crackling Magical Hearth + Crimson velvet armchairs + Bunk beds.
+const pRug=new THREE.Mesh(new THREE.PlaneGeometry(5.8,4.6),new THREE.MeshStandardMaterial({map:rugTex,roughness:.92}));
+pRug.rotation.x=-Math.PI/2;pRug.position.set(-4.2,.02,0);parlor.add(pRug);
+const stoneHearthMat=new THREE.MeshStandardMaterial({color:0x6e6860,flatShading:true,roughness:.9});
+const hearth=new THREE.Group();hearth.position.set(-7.35,0,0);parlor.add(hearth);
+const hBase=new THREE.Mesh(new THREE.BoxGeometry(1.3,2.6,3.2),stoneHearthMat);hBase.position.y=1.3;hearth.add(hBase);
+const hChimney=new THREE.Mesh(new THREE.BoxGeometry(1.0,4.5,1.8),stoneHearthMat);hChimney.position.y=4.8;hearth.add(hChimney);
+const hOpening=new THREE.Mesh(new THREE.BoxGeometry(.7,1.4,1.8),new THREE.MeshBasicMaterial({color:0x221008}));hOpening.position.set(.35,.75,0);hearth.add(hOpening);
+const hFlames=[];
+for(let i=0;i<4;i++){
+  const fl=new THREE.Mesh(new THREE.ConeGeometry(.24,.75,6),new THREE.MeshBasicMaterial({color:i%2?0xff7b24:0xffd24c}));
+  fl.position.set(.42,.42,(i-1.5)*.34);hearth.add(fl);hFlames.push(fl);
+}
+const hearthLight=new THREE.PointLight(0xff8430,5.5,15);hearthLight.position.set(1.2,1.2,0);hearth.add(hearthLight);
+const sparkGeo=new THREE.BufferGeometry(),sparkArr=new Float32Array(28*3);
+sparkGeo.setAttribute('position',new THREE.BufferAttribute(sparkArr,3));
+const hearthSparks=new THREE.Points(sparkGeo,new THREE.PointsMaterial({color:0xffaa3b,size:.12,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));
+hearth.add(hearthSparks);
+// Two crimson velvet armchairs facing the hearth.
+const velvetMat=new THREE.MeshStandardMaterial({color:0x8c1d24,roughness:.85,flatShading:true});
+for(const [ax,az,ry] of [[-4.1,-1.55,-2.2],[-4.1,1.55,-.95]]){
+  const ch=new THREE.Group();ch.position.set(ax,0,az);ch.rotation.y=ry;
+  const seat=new THREE.Mesh(new THREE.BoxGeometry(1.1,.52,1.05),velvetMat);seat.position.y=.42;ch.add(seat);
+  const back=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.05,.28),velvetMat);back.position.set(0,.98,-.42);ch.add(back);
+  for(const s of [-1,1]){const arm=new THREE.Mesh(new THREE.BoxGeometry(.22,.55,1.05),velvetMat);arm.position.set(s*.52,.72,0);ch.add(arm)}
+  parlor.add(ch);
+}
+// Cozy wooden bunk beds along the northeast corner.
+const bunk=new THREE.Group();bunk.position.set(5.4,0,-4.7);parlor.add(bunk);
+for(const sx of [-1.2,1.2])for(const sz of [-.65,.65]){
+  const p=new THREE.Mesh(new THREE.BoxGeometry(.14,2.8,.14),extWoodMat);p.position.set(sx,1.4,sz);bunk.add(p);
+}
+const quiltColors=[0x2c6e58,0x99322c];
+for(let lvl=0;lvl<2;lvl++){
+  const y=.55+lvl*1.45;
+  const bed=new THREE.Mesh(new THREE.BoxGeometry(2.4,.18,1.3),extWoodMat);bed.position.y=y;bunk.add(bed);
+  const quilt=new THREE.Mesh(new THREE.BoxGeometry(2.2,.22,1.18),new THREE.MeshStandardMaterial({color:quiltColors[lvl],roughness:.9}));quilt.position.y=y+.16;bunk.add(quilt);
+  const pillow=new THREE.Mesh(new THREE.BoxGeometry(.42,.18,.88),new THREE.MeshStandardMaterial({color:0xfff4dd,roughness:.9}));pillow.position.set(-.82,y+.28,0);bunk.add(pillow);
+}
+
+// Long magical dining table with self-pouring copper teapot, spinning teacups & flapping spellbooks.
+const dTable=new THREE.Group();dTable.position.set(1.2,0,-.5);parlor.add(dTable);
+const tTop=new THREE.Mesh(new THREE.BoxGeometry(4.6,.14,1.65),extWoodMat);tTop.position.y=.92;dTable.add(tTop);
+for(const sx of [-1.9,1.9])for(const sz of [-.62,.62]){
+  const leg=new THREE.Mesh(new THREE.BoxGeometry(.14,.92,.14),extWoodMat);leg.position.set(sx,.46,sz);dTable.add(leg);
+}
+const copperMat=new THREE.MeshStandardMaterial({color:0xc9703c,metalness:.68,roughness:.28,flatShading:true});
+const teapot=new THREE.Group();teapot.position.set(0,1.68,0);dTable.add(teapot);
+teapot.add(new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),copperMat));
+const spout=new THREE.Mesh(new THREE.CylinderGeometry(.028,.05,.28,6),copperMat);spout.position.set(.24,.04,0);spout.rotation.z=-1.0;teapot.add(spout);
+const teaStream=new THREE.Mesh(new THREE.CylinderGeometry(.016,.024,.56,6),new THREE.MeshBasicMaterial({color:0xd98a36,transparent:true,opacity:.78}));
+teaStream.position.set(.38,1.34,0);dTable.add(teaStream);
+const cupMat=new THREE.MeshStandardMaterial({color:0xfff7e6,roughness:.3});
+const teaCups=[];
+for(let i=0;i<3;i++){
+  const cup=new THREE.Mesh(new THREE.CylinderGeometry(.10,.07,.14,8),cupMat);
+  cup.position.set(.38+i*.6,1.08,(i-1)*.32);dTable.add(cup);teaCups.push(cup);
+}
+const magicBooks=[];
+for(let i=0;i<2;i++){
+  const bk=new THREE.Group();bk.position.set(-1.35+i*.75,1.42+i*.18,(i?-.28:.25));
+  const coverMat=new THREE.MeshStandardMaterial({color:i?0x274c6b:0x6b2737,roughness:.8});
+  const pageMat=new THREE.MeshStandardMaterial({color:0xfff4d6,roughness:.9,side:THREE.DoubleSide});
+  const leftP=new THREE.Mesh(new THREE.PlaneGeometry(.34,.44),pageMat);leftP.position.x=-.17;leftP.rotation.x=-Math.PI/2;
+  const rightP=new THREE.Mesh(new THREE.PlaneGeometry(.34,.44),pageMat);rightP.position.x=.17;rightP.rotation.x=-Math.PI/2;
+  const spine=new THREE.Mesh(new THREE.BoxGeometry(.06,.04,.46),coverMat);
+  bk.add(spine,leftP,rightP);dTable.add(bk);magicBooks.push({g:bk,l:leftP,r:rightP,p:i*2.1});
+}
+
+// Spinning Golden Celestial Orrery in the northwest corner.
+const orrery=new THREE.Group();orrery.position.set(-4.6,0,-4.9);parlor.add(orrery);
+const oPed=new THREE.Mesh(new THREE.CylinderGeometry(.42,.56,1.05,8),extWoodMat);oPed.position.y=.52;orrery.add(oPed);
+const oSun=new THREE.Mesh(new THREE.SphereGeometry(.24,10,8),new THREE.MeshBasicMaterial({color:0xffe484}));oSun.position.y=1.85;orrery.add(oSun);
+const oLight=new THREE.PointLight(0xffdd88,2.6,10);oLight.position.y=1.85;orrery.add(oLight);
+const orreryRings=[];
+const planetCols=[0x72c8ff,0xff926b,0x9ef0c0,0xd6a6ff];
+for(let i=0;i<4;i++){
+  const rg=new THREE.Group();rg.position.y=1.85;
+  const rad=.52+i*.26;
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(rad,.022,6,22),brassMat);ring.rotation.x=Math.PI/2;rg.add(ring);
+  const planet=new THREE.Mesh(new THREE.SphereGeometry(.07+i*.015,8,6),new THREE.MeshStandardMaterial({color:planetCols[i],emissive:planetCols[i],emissiveIntensity:.55}));
+  planet.position.x=rad;rg.add(planet);
+  rg.rotation.set(.18*(i%2?1:-1),i*1.1,.14*(i%3-1));
+  orrery.add(rg);orreryRings.push({g:rg,spd:.45+i*.28});
+}
+
+function enterWizardTent(){
+  if(piloting||airborne||swimming||inTent)return;
+  courseProgress(-1);inTent=true;tentCooldown=performance.now()+1100;
+  flashTent();playChime(659.25);
+  position.set(tentPocketCenter.x,tentPocketCenter.y,tentPocketCenter.z+5.1);
+  yaw=facing=0;onCanopy=true;view('Walk');
+  courseNotice.textContent='✨ Bigger on the inside! Welcome to the Cozy Wizard Parlor.';
+}
+function leaveWizardTent(){
+  if(!inTent)return;
+  inTent=false;tentCooldown=performance.now()+1100;
+  flashTent();playChime(523.25);
+  position.set(tentOutsidePos.x+1.1,tentOutsidePos.y,tentOutsidePos.z+2.2);
+  yaw=facing=0;onCanopy=false;view('Walk');
+  courseNotice.textContent='Stepped back out onto the village meadow.';
+}
+tentButton.onclick=()=>{if(inTent)leaveWizardTent();else enterWizardTent();tentButton.blur()};
 const flowerRay=new THREE.Raycaster(),flowerPointer=new THREE.Vector2();
 let clickStart=null;
 canvas.addEventListener('pointerdown',e=>{if(e.isPrimary)clickStart={x:e.clientX,y:e.clientY}});
@@ -6946,8 +7173,12 @@ canvas.addEventListener('pointerup',e=>{
   const rect=canvas.getBoundingClientRect();
   flowerPointer.set(((e.clientX-rect.left)/rect.width)*2-1,-((e.clientY-rect.top)/rect.height)*2+1);
   flowerRay.setFromCamera(flowerPointer,cam);
-  const nHit=flowerRay.intersectObjects([boardHit],false);
-  if(nHit.length){openNoticeboard();return}
+  const nHit=flowerRay.intersectObjects([boardHit,tentHit],false);
+  if(nHit.length){
+    if(nHit[0].object.userData?.enterTent)enterWizardTent();
+    else openNoticeboard();
+    return;
+  }
   const bHit=bottleGroup.children.length?flowerRay.intersectObjects(bottleGroup.children,true).find(h=>h.object.userData?.bottleId):null;
   if(bHit){openBottleRead(bHit.object.userData.bottleId);return}
   const hit=flowerGroup.children.length?flowerRay.intersectObjects(flowerGroup.children,true).find(h=>h.object.userData?.flowerId):null;
@@ -6964,7 +7195,7 @@ function broomState(owner,at,angle){
 }
 topButton.onclick=()=>{
   if(piloting||airborne)return;
-  courseProgress(-1);swimming=false;
+  courseProgress(-1);swimming=false;inTent=false;
   if(!returnPoint)returnPoint={position:position.clone(),onCanopy,yaw,pitch,elevation,camera:walkingCamera.value,crown:true};
   position.copy(perch);position.x+=1.15;position.z+=2;onCanopy=true;yaw=facing=0;view('Walk');
 };
@@ -7015,27 +7246,29 @@ function hud(){
   for(const [key,label,alt] of [['a','Step left','Turn left'],['d','Step right','Turn right']]){
     pad.querySelector('[data-key="'+key+'"]').setAttribute('aria-label',followCamera?alt:label);
   }
-  ride.hidden=!walking || Boolean(broomClaim);
+  ride.hidden=!walking || Boolean(broomClaim) || inTent;
   const inside=roomAt(position.x,position.z,position.y,onCanopy)?.floor!=null ||
     (onCanopy&&Math.abs(position.x+3)<2.9&&Math.abs(position.z+12)<2.9&&position.y<16) ||
     (!onCanopy&&Math.abs(position.x+3)<5&&Math.abs(position.z-87)<5);
   ride.disabled=piloting?!landingSpot():inside||airborne;
   ride.title=inside&&!piloting?'Step outside to launch your balloon':'';
   ride.textContent=piloting?'Step out':personalBalloon&&nearBasket()?'Pilot balloon':'Spawn balloon';
-  plantButton.hidden=!walking||piloting;
+  plantButton.hidden=!walking||piloting||inTent;
   plantButton.disabled=airborne||swimming;
   plantButton.textContent=plantedFlowers.has(appearance)?'Move my flower':'Plant flower';
-  goldenButton.hidden=!walking||piloting||!goldenUnlocked;
+  goldenButton.hidden=!walking||piloting||!goldenUnlocked||inTent;
   goldenButton.disabled=airborne||swimming;
   goldenButton.textContent=plantedFlowers.has(goldenId)?'Move Golden Flower':'Plant Golden Flower';
-  bottleButton.hidden=!walking||piloting||swimming;
+  bottleButton.hidden=!walking||piloting||swimming||inTent;
   bottleButton.disabled=airborne;
   pickupBottleButton.hidden=!walking||!swimming||!nearbyBottleId;
-  noticeButton.hidden=!walking||piloting||swimming||!nearNoticeboard;
+  noticeButton.hidden=!walking||piloting||swimming||!nearNoticeboard||inTent;
   lumosButton.hidden=!walking;
   lumosButton.textContent=lumosOn?'Lumos: On':'Lumos';
   patronusButton.hidden=!walking||piloting;
   patronusButton.textContent='Patronus ('+patronusNames[myPatronusKind]+')';
+  tentButton.hidden=!walking||piloting||swimming||(!inTent&&!nearTent);
+  tentButton.textContent=inTent?'Leave tent':'Enter tent';
   pad.hidden=!walking;
   for(const control of pad.querySelectorAll('[data-flight]'))control.hidden=!(piloting||swimming);
   hint.textContent=phoneLayout.matches ? (!walking?'Drag to orbit · Pinch to zoom':
@@ -7268,7 +7501,7 @@ soundButton.type='button';soundButton.className='sky-clock';
 soundButton.style.cssText='margin-left:6px;pointer-events:auto;position:relative;z-index:3;cursor:pointer;border:1px solid #b9ab8c;background:#fff7e8eb;color:#3c492e;padding:2px 8px;border-radius:10px;font:600 12px system-ui';
 soundButton.textContent='Sound: Off';soundButton.setAttribute('aria-pressed','false');
 skyClock.after(soundButton);
-let audioCtx=null,audioOn=false,masterGain=null,fallsGain=null,rumbleGain=null,windGain=null,swimGain=null,noiseBuf=null,nextChime=0;
+let audioCtx=null,audioOn=false,masterGain=null,fallsGain=null,rumbleGain=null,windGain=null,swimGain=null,hearthGain=null,kettleGain=null,noiseBuf=null,nextChime=0,nextCrackle=0;
 function initAudio(){
   if(audioCtx)return;
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
@@ -7293,6 +7526,8 @@ function initAudio(){
   const lfo=audioCtx.createOscillator(),lfoG=audioCtx.createGain();
   lfo.frequency.value=.14;lfoG.gain.value=95;lfo.connect(lfoG);lfoG.connect(wind.flt.frequency);lfo.start();
   swimGain=noiseLoop('bandpass',320,.9).g;
+  hearthGain=noiseLoop('lowpass',150,.8).g;
+  kettleGain=noiseLoop('bandpass',2400,2.4).g;
 }
 playSplash=(strength=.6)=>{
   if(!audioOn||!audioCtx||!noiseBuf)return;
@@ -7339,16 +7574,25 @@ function updateAudio(now){
     Math.hypot(ear.x-25.8,ear.y+47,ear.z-35.7),
     Math.hypot(ear.x-20,ear.y,ear.z-8)*1.35
   );
-  const fVol=.018+.22*Math.exp(-dFalls/42);
-  const rVol=.012+.24*Math.exp(-Math.hypot(ear.x-25.8,ear.y+47,ear.z-35.7)/48);
+  const fVol=(.018+.22*Math.exp(-dFalls/42))*(inTent?.12:1);
+  const rVol=(.012+.24*Math.exp(-Math.hypot(ear.x-25.8,ear.y+47,ear.z-35.7)/48))*(inTent?.10:1);
   const altitude=THREE.MathUtils.clamp((ear.y+10)/85,0,1);
-  const wVol=.028+.09*altitude+(piloting?.045:0);
+  const wVol=(.028+.09*altitude+(piloting?.045:0))*(inTent?.15:1);
   const sVol=swimming?.025+.065*Math.min(1,swimMoveSpeed/4):0;
   fallsGain.gain.setTargetAtTime(fVol,t,.15);
   rumbleGain.gain.setTargetAtTime(rVol,t,.15);
   windGain.gain.setTargetAtTime(wVol,t,.18);
   swimGain.gain.setTargetAtTime(sVol,t,.12);
-  if(now>=nextChime){
+  hearthGain.gain.setTargetAtTime(inTent?.18:0,t,.2);
+  kettleGain.gain.setTargetAtTime(inTent?.022:0,t,.2);
+  if(inTent && now>=nextCrackle){
+    const src=audioCtx.createBufferSource();src.buffer=noiseBuf;
+    const flt=audioCtx.createBiquadFilter();flt.type='highpass';flt.frequency.value=2600+Math.random()*2200;
+    const g=audioCtx.createGain();g.gain.setValueAtTime(.05+Math.random()*.07,t);g.gain.exponentialRampToValueAtTime(.0005,t+.035);
+    src.connect(flt);flt.connect(g);g.connect(masterGain);src.start(t,Math.random()*2,.04);
+    nextCrackle=now+160+Math.random()*580;
+  }
+  if(!inTent && now>=nextChime){
     triggerNatureVoice(atmos.night.value>.45);
     nextChime=now+2600+Math.random()*3800;
   }
@@ -7447,8 +7691,43 @@ function frame(now){
     for(const m of bottleGlassMats)m.emissiveIntensity=.48+.65*nightGlow+.15*Math.sin(elapsed*2.4);
     boardLanternMat.emissiveIntensity=.25+1.15*nightGlow;
     boardFace.material.emissiveIntensity=.22*nightGlow;
-    const closeToBoard=walking&&!swimming&&!piloting&&position.distanceTo(noticePos)<4.6;
+    const closeToBoard=walking&&!swimming&&!piloting&&!inTent&&position.distanceTo(noticePos)<4.6;
     if(closeToBoard!==nearNoticeboard){nearNoticeboard=closeToBoard;hud()}
+    // Tiny Meadow Tent swaying lantern + auto-enter portal + Cozy Wizard Parlor animations.
+    extLanternPivot.rotation.z=.09*Math.sin(elapsed*1.9);
+    extLanternPivot.rotation.x=.06*Math.cos(elapsed*1.5);
+    const tentDoorDist=Math.hypot(position.x-(tentOutsidePos.x+.42),position.z-(tentOutsidePos.z+1.15));
+    const closeTent=walking&&!swimming&&!piloting&&!inTent&&position.y>-1&&position.y<4&&tentDoorDist<3.6;
+    if(closeTent!==nearTent){nearTent=closeTent;hud()}
+    if(closeTent && tentDoorDist<1.25 && now>tentCooldown)enterWizardTent();
+    if(inTent){
+      for(let i=0;i<chandeliers.length;i++)chandeliers[i].rotation.z=.045*Math.sin(elapsed*1.2+i*1.7);
+      for(let i=0;i<hFlames.length;i++){
+        hFlames[i].scale.set(1+.12*Math.sin(elapsed*11+i),1+.28*Math.sin(elapsed*13+i*2),1);
+      }
+      hearthLight.intensity=5.0+1.1*Math.sin(elapsed*9.5)+.5*Math.sin(elapsed*17);
+      for(let i=0;i<28;i++){
+        const f=(elapsed*(.55+(i%5)*.08)+(i*.37)%1)%1;
+        sparkArr[i*3]=.42+.18*Math.sin(f*8+i);
+        sparkArr[i*3+1]=.35+f*1.45;
+        sparkArr[i*3+2]=(i%7-3)*.22+.14*Math.cos(f*6+i);
+      }
+      sparkGeo.attributes.position.needsUpdate=true;
+      const pour=.5+.5*Math.sin(elapsed*1.3);
+      teapot.position.y=1.68+.06*Math.sin(elapsed*2.4);
+      teapot.rotation.z=-.18-.32*pour;
+      teaStream.scale.set(1,pour>.25?1:.01,1);
+      for(let i=0;i<teaCups.length;i++){
+        teaCups[i].rotation.y=elapsed*(1.1+i*.35);
+        teaCups[i].position.y=1.08+.04*Math.sin(elapsed*2.2+i*2);
+      }
+      for(const b of magicBooks){
+        b.g.position.y=1.42+.07*Math.sin(elapsed*1.8+b.p);
+        const flap=.28+.24*Math.sin(elapsed*3.2+b.p);
+        b.l.rotation.z=flap;b.r.rotation.z=-flap;
+      }
+      for(const r of orreryRings)r.g.rotation.y+=.018*r.spd;
+    }
     // Narnia Lamp-Post localized magical snowfall within 5 meters (even in bright daylight).
     const distNarnia=Math.hypot(position.x-narniaPos.x,position.z-narniaPos.z);
     const inSnow=walking&&!swimming&&position.y>-2&&position.y<8&&distNarnia<=5.0;
