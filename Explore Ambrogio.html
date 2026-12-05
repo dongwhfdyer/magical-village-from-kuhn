@@ -5552,8 +5552,8 @@ function createVisitor(id){
     model.position.set(0,0,0);model.rotation.set(0,Math.PI,0);weight=0;mixer.update(0);
   }
   body.userData.emote=kind=>{
-    if(!['wave','dance','twirl'].includes(kind))return;
-    action=kind;until=performance.now()+(kind==='wave'?2400:kind==='twirl'?2200:4500);
+    if(!['wave','dance','twirl','pray'].includes(kind))return;
+    action=kind;until=performance.now()+(kind==='wave'?2400:kind==='twirl'?2200:kind==='pray'?3600:4500);
   };
   let wasSeated=false,wasJumping=false,wasSwimming=false;
   body.userData.animateAction=(now,mounted,jumpSpeed=null,swimSpeed=null)=>{
@@ -5598,6 +5598,16 @@ function createVisitor(id){
     idle.setEffectiveWeight(1);walk.setEffectiveWeight(0);mixer.setTime(t%idleClip.duration);
     if(action==='wave'){
       upper.rotateZ(-1.9);lower.rotateZ(-.55+.45*Math.sin(t*12));
+    }else if(action==='pray'){
+      const u=THREE.MathUtils.clamp(1-(until-now)/3600,0,1);
+      const bow=Math.pow(Math.max(0,Math.sin(u*Math.PI*3)),1.4);
+      model.rotation.set(0,Math.PI,0);
+      model.rotateX(.42*bow);
+      upper.rotateX(1.15+.25*bow);upper.rotateZ(.48);
+      lower.rotateX(.75);
+      const ual=model.getObjectByName('upperarml'),lal=model.getObjectByName('lowerarml');
+      if(ual){ual.rotateX(1.15+.25*bow);ual.rotateZ(-.48)}
+      if(lal)lal.rotateX(.75);
     }else if(action==='twirl'){
       const u=THREE.MathUtils.clamp(1-(until-now)/2200,0,1),arc=Math.sin(Math.PI*u);
       model.rotation.set(.10*arc,Math.PI+Math.PI*4*THREE.MathUtils.smoothstep(u,.06,.90),.16*arc);
@@ -6363,7 +6373,10 @@ const lumosButton=document.createElement('button');lumosButton.textContent='Lumo
 const patronusButton=document.createElement('button');patronusButton.textContent='Patronus';
 const tentButton=document.createElement('button');tentButton.textContent='Enter tent';tentButton.hidden=true;
 const teacherButton=document.createElement('button');teacherButton.textContent='Meet my teacher';teacherButton.hidden=true;
-topButton.textContent='Oak crown';nav.append(topButton);ride.after(broomButton,plantButton,goldenButton,bottleButton,pickupBottleButton,noticeButton,lumosButton,patronusButton,tentButton,teacherButton);
+const incenseButton=document.createElement('button');incenseButton.textContent='Hold Incense (拿香)';incenseButton.hidden=true;
+const paperButton=document.createElement('button');paperButton.textContent='Hold Paper (拿纸)';paperButton.hidden=true;
+const prayButton=document.createElement('button');prayButton.textContent='Pray (祭拜)';prayButton.hidden=true;
+topButton.textContent='Oak crown';nav.append(topButton);ride.after(broomButton,plantButton,goldenButton,bottleButton,pickupBottleButton,noticeButton,lumosButton,patronusButton,tentButton,teacherButton,incenseButton,paperButton,prayButton);
 const flowerKey='magical-treehouse.my-flower',goldenFlowerKey='magical-treehouse.my-golden-flower';
 const flowerPalette=[
   {label:'Lotus',petal:0xf48fb1,center:0xffd54f},
@@ -7543,6 +7556,106 @@ const kbFace=new THREE.Mesh(new THREE.PlaneGeometry(6.52,3.56),new THREE.MeshSta
 kbFace.position.set(0,3.05,.12);kuhnBoardGroup.add(kbFace);
 const kuhnBoardHit=new THREE.Mesh(new THREE.BoxGeometry(6.9,4.2,.9),flowerHitMat);
 kuhnBoardHit.position.set(0,3.0,0);kuhnBoardHit.userData.kuhnBoard=true;kuhnBoardGroup.add(kuhnBoardHit);
+
+// Temple Incense (拿香), Joss Paper (拿纸) & Pray (祭拜) ritual system for Lotus Temple & Golden Island Sanctuary.
+let holdingIncense=false,holdingPaper=false,activeTemple=null;
+const bronzeMat=new THREE.MeshStandardMaterial({color:0x7a5c34,metalness:.68,roughness:.36,flatShading:true});
+const ashMat=new THREE.MeshStandardMaterial({color:0x9e9a92,roughness:.95});
+const stickMat=new THREE.MeshStandardMaterial({color:0xb8894a,roughness:.85});
+const emberTipMat=new THREE.MeshBasicMaterial({color:0xff5518});
+const jossPaperMat=new THREE.MeshStandardMaterial({color:0xf2d179,roughness:.82,flatShading:true});
+const jossFoilMat=new THREE.MeshStandardMaterial({color:0xffd84d,emissive:0xd4961a,emissiveIntensity:.35,metalness:.62,roughness:.28});
+
+// Hand-held props attached to the player avatar.
+const handIncense=new THREE.Group();handIncense.name='Held incense sticks';handIncense.visible=false;
+for(const dx of [-.045,0,.045]){
+  const st=new THREE.Mesh(new THREE.CylinderGeometry(.007,.007,.38,5),stickMat);
+  st.position.set(dx,.19,0);st.rotation.z=dx*1.1;handIncense.add(st);
+  const tip=new THREE.Mesh(new THREE.SphereGeometry(.014,5,5),emberTipMat);
+  tip.position.set(dx*1.4,.38,0);handIncense.add(tip);
+}
+handIncense.position.set(0,1.08,-.42);handIncense.rotation.x=-.28;player.add(handIncense);
+
+const handPaper=new THREE.Group();handPaper.name='Held joss paper';handPaper.visible=false;
+for(let i=0;i<3;i++){
+  const sheet=new THREE.Mesh(new THREE.BoxGeometry(.22,.022,.26),jossPaperMat);
+  sheet.position.set(0,i*.024,0);sheet.rotation.y=(i-1)*.08;handPaper.add(sheet);
+}
+const foil=new THREE.Mesh(new THREE.BoxGeometry(.13,.026,.15),jossFoilMat);
+foil.position.set(0,.056,0);handPaper.add(foil);
+handPaper.position.set(0,1.02,-.44);handPaper.rotation.x=.12;player.add(handPaper);
+
+// Build bronze incense burners (香炉) & joss paper braziers (烧纸炉) at both temples.
+const templeShrines=[
+  {name:'Lotus Temple',center:new THREE.Vector3(-3,13.45,-12.2),radius:6.8,censerPos:new THREE.Vector3(-3,13.45,-13.15),brazierPos:new THREE.Vector3(-1.35,13.45,-10.75)},
+  {name:'Golden Island Sanctuary',center:new THREE.Vector3(-3,2.55,87.2),radius:9.2,censerPos:new THREE.Vector3(-3,2.55,89.1),brazierPos:new THREE.Vector3(-.4,2.55,85.2)}
+];
+for(const sh of templeShrines){
+  const cg=new THREE.Group();cg.position.copy(sh.censerPos);scene.add(cg);
+  const bowl=new THREE.Mesh(new THREE.CylinderGeometry(.34,.24,.34,10),bronzeMat);bowl.position.y=.24;cg.add(bowl);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(.34,.035,6,12),bronzeMat);rim.rotation.x=Math.PI/2;rim.position.y=.41;cg.add(rim);
+  const ash=new THREE.Mesh(new THREE.CylinderGeometry(.30,.30,.04,10),ashMat);ash.position.y=.39;cg.add(ash);
+  for(let k=0;k<3;k++){
+    const a=k*Math.PI*2/3,leg=new THREE.Mesh(new THREE.CylinderGeometry(.03,.04,.16,5),bronzeMat);
+    leg.position.set(Math.cos(a)*.18,.08,Math.sin(a)*.18);cg.add(leg);
+  }
+  // 3 starter incense sticks in the censer.
+  const sticksGroup=new THREE.Group();sticksGroup.position.y=.40;cg.add(sticksGroup);
+  function addCenserStick(ang,rad){
+    const s=new THREE.Mesh(new THREE.CylinderGeometry(.007,.007,.32,5),stickMat);
+    s.position.set(Math.cos(ang)*rad,.16,Math.sin(ang)*rad);s.rotation.set(.08*Math.sin(ang),0,.08*Math.cos(ang));
+    sticksGroup.add(s);
+    const tip=new THREE.Mesh(new THREE.SphereGeometry(.014,5,5),emberTipMat);
+    tip.position.set(Math.cos(ang)*rad,.32,Math.sin(ang)*rad);sticksGroup.add(tip);
+  }
+  for(let i=0;i<3;i++)addCenserStick(i*2.1,.05);
+  sh.addStick=()=>addCenserStick(Math.random()*6.283,.04+Math.random()*.16);
+  // Rising incense smoke particles.
+  const sGeo=new THREE.BufferGeometry(),sArr=new Float32Array(22*3);
+  sGeo.setAttribute('position',new THREE.BufferAttribute(sArr,3));
+  const smoke=new THREE.Points(sGeo,new THREE.PointsMaterial({color:0xe8ecf2,size:.20,transparent:true,opacity:.38,depthWrite:false}));
+  smoke.position.y=.72;cg.add(smoke);
+  sh.smokeGeo=sGeo;sh.smokeArr=sArr;sh.smokeBoost=0;
+  // Joss paper brazier (烧纸炉).
+  const bg=new THREE.Group();bg.position.copy(sh.brazierPos);scene.add(bg);
+  const pot=new THREE.Mesh(new THREE.CylinderGeometry(.42,.30,.52,10),bronzeMat);pot.position.y=.26;bg.add(pot);
+  const bInner=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,.05,10),new THREE.MeshBasicMaterial({color:0x2b160a}));bInner.position.y=.50;bg.add(bInner);
+  const bFlame=new THREE.Mesh(new THREE.ConeGeometry(.24,.62,6),new THREE.MeshBasicMaterial({color:0xff9c2b,transparent:true,opacity:.88}));
+  bFlame.position.y=.76;bFlame.visible=false;bg.add(bFlame);
+  const bLight=new THREE.PointLight(0xff9b38,0,8);bLight.position.y=.9;bg.add(bLight);
+  sh.bFlame=bFlame;sh.bLight=bLight;sh.burnUntil=0;
+}
+
+let playTempleBell=()=>{};
+incenseButton.onclick=()=>{
+  holdingIncense=!holdingIncense;if(holdingIncense)holdingPaper=false;
+  handIncense.visible=holdingIncense;handPaper.visible=holdingPaper;
+  courseNotice.textContent=holdingIncense?'🪔 Holding 3 lit incense sticks (拿香) — click Pray (祭拜) before the shrine!':'Put incense away.';
+  hud();draw();incenseButton.blur();
+};
+paperButton.onclick=()=>{
+  holdingPaper=!holdingPaper;if(holdingPaper)holdingIncense=false;
+  handPaper.visible=holdingPaper;handIncense.visible=holdingIncense;
+  courseNotice.textContent=holdingPaper?'📜 Holding gold joss paper (拿纸) — click Pray (祭拜) to offer it in the brazier!':'Put joss paper away.';
+  hud();draw();paperButton.blur();
+};
+prayButton.onclick=()=>{
+  if(!walking||piloting||airborne||swimming||!activeTemple)return;
+  const sh=activeTemple;
+  // Face gently toward the shrine censer and perform 3 respectful bows.
+  facing=Math.atan2(position.x-sh.censerPos.x,position.z-sh.censerPos.z);
+  player.userData.emote('pray');sendEmote('pray');playTempleBell();
+  if(holdingIncense){
+    sh.addStick();sh.smokeBoost=1.0;holdingIncense=false;handIncense.visible=false;
+    courseNotice.textContent='🙏 Offered lit incense & prayed at '+sh.name+'. May peace be with you.';
+  }else if(holdingPaper){
+    sh.burnUntil=performance.now()+6500;holdingPaper=false;handPaper.visible=false;
+    courseNotice.textContent='🙏 Offered gold joss paper in the brazier & prayed at '+sh.name+'.';
+  }else{
+    courseNotice.textContent='🙏 You bowed and prayed quietly at '+sh.name+'.';
+  }
+  hud();draw();prayButton.blur();
+};
 const flowerRay=new THREE.Raycaster(),flowerPointer=new THREE.Vector2();
 let clickStart=null;
 canvas.addEventListener('pointerdown',e=>{if(e.isPrimary)clickStart={x:e.clientX,y:e.clientY}});
@@ -7656,6 +7769,11 @@ function hud(){
   tentButton.hidden=!walking||piloting||swimming||(!inTent&&!nearTent);
   tentButton.textContent=inTent?'Leave tent':'Enter tent';
   teacherButton.hidden=!walking||piloting||swimming||inTent||!nearTeacherBoard;
+  const showTemple=walking&&!piloting&&!swimming&&!inTent&&Boolean(activeTemple);
+  incenseButton.hidden=paperButton.hidden=prayButton.hidden=!showTemple;
+  incenseButton.textContent=holdingIncense?'Put down Incense':'Hold Incense (拿香)';
+  paperButton.textContent=holdingPaper?'Put down Paper':'Hold Paper (拿纸)';
+  prayButton.disabled=airborne;
   pad.hidden=!walking;
   for(const control of pad.querySelectorAll('[data-flight]'))control.hidden=!(piloting||swimming);
   hint.textContent=phoneLayout.matches ? (!walking?'Drag to orbit · Pinch to zoom':
@@ -7999,6 +8117,16 @@ playChime=(freq=659.25)=>{
     osc.connect(g);g.connect(masterGain);osc.start(t+i);osc.stop(t+i+1.25);
   }
 };
+playTempleBell=()=>{
+  if(!audioOn||!audioCtx)return;
+  const t=audioCtx.currentTime;
+  for(const [freq,amp,dur] of [[220,.085,4.2],[440.8,.038,3.1],[659.2,.018,2.2]]){
+    const osc=audioCtx.createOscillator(),g=audioCtx.createGain();
+    osc.type='sine';osc.frequency.setValueAtTime(freq,t);
+    g.gain.setValueAtTime(.0005,t);g.gain.linearRampToValueAtTime(amp,t+.04);g.gain.exponentialRampToValueAtTime(.0003,t+dur);
+    osc.connect(g);g.connect(masterGain);osc.start(t);osc.stop(t+dur+.05);
+  }
+};
 soundButton.onclick=async()=>{
   initAudio();if(!audioCtx)return;
   if(audioCtx.state==='suspended')await audioCtx.resume();
@@ -8091,6 +8219,35 @@ function frame(now){
     kbFace.material.emissiveIntensity=.38*nightGlow;
     const closeTeacher=walking&&!swimming&&!piloting&&!inTent&&position.distanceTo(teacherBoardPos)<6.2;
     if(closeTeacher!==nearTeacherBoard){nearTeacherBoard=closeTeacher;hud()}
+    // Detect proximity to Lotus Temple or Golden Island Sanctuary + animate incense smoke & brazier fire.
+    let foundTemple=null;
+    if(walking&&!swimming&&!piloting&&!inTent){
+      for(const sh of templeShrines){
+        if(position.distanceTo(sh.center)<sh.radius){foundTemple=sh;break}
+      }
+    }
+    if(foundTemple!==activeTemple){
+      activeTemple=foundTemple;
+      if(!activeTemple&&(holdingIncense||holdingPaper)){holdingIncense=holdingPaper=false;handIncense.visible=handPaper.visible=false}
+      hud();
+    }
+    for(const sh of templeShrines){
+      sh.smokeBoost=Math.max(0,sh.smokeBoost-.008);
+      for(let i=0;i<22;i++){
+        const f=(elapsed*(.24+sh.smokeBoost*.12)+(i/22))%1;
+        sh.smokeArr[i*3]=.06*Math.sin(f*7+i)+f*.12*Math.sin(elapsed*.6);
+        sh.smokeArr[i*3+1]=f*(1.35+sh.smokeBoost*.65);
+        sh.smokeArr[i*3+2]=.06*Math.cos(f*6+i);
+      }
+      sh.smokeGeo.attributes.position.needsUpdate=true;
+      const burning=now<sh.burnUntil;
+      sh.bFlame.visible=burning;
+      if(burning){
+        const k=Math.min(1,(sh.burnUntil-now)/1500);
+        sh.bFlame.scale.set(k*(.85+.18*Math.sin(elapsed*14)),k*(.9+.28*Math.sin(elapsed*17)),k*(.85+.18*Math.cos(elapsed*12)));
+        sh.bLight.intensity=3.8*k+.6*Math.sin(elapsed*13);
+      }else sh.bLight.intensity=0;
+    }
     const closeToBoard=walking&&!swimming&&!piloting&&!inTent&&position.distanceTo(noticePos)<4.6;
     if(closeToBoard!==nearNoticeboard){nearNoticeboard=closeToBoard;hud()}
     // Tiny Meadow Tent swaying lantern + auto-enter portal + Cozy Wizard Parlor animations.
