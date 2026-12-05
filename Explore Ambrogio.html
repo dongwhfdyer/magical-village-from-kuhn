@@ -6946,9 +6946,19 @@ patronusButton.onclick=()=>{
   patronusButton.blur();
 };
 // Bigger-on-the-Inside Wizard Tent (Tiny Meadow Exterior + Pocket Dimension Parlor at 110,118,110).
-const tentOutsidePos=new THREE.Vector3(-14.6,.08,-3.6);
+const tentOutsidePos=new THREE.Vector3(-11.5,.08,19.2);
 const tentPocketCenter=new THREE.Vector3(110,118,110);
 let inTent=false,nearTent=false,tentCooldown=0;
+const tentNavButton=document.createElement('button');tentNavButton.textContent='Wizard Tent';nav.append(tentNavButton);
+tentNavButton.onclick=()=>{
+  if(piloting||airborne)return;
+  courseProgress(-1);swimming=false;
+  if(inTent){leaveWizardTent();return}
+  position.set(tentOutsidePos.x+1.9,tentOutsidePos.y,tentOutsidePos.z-2.6);
+  onCanopy=false;yaw=facing=-2.55;view('Walk');
+  courseNotice.textContent='Walk into the glowing tent flap (or click Enter tent) to step inside!';
+  tentNavButton.blur();
+};
 const tentFlash=document.createElement('div');
 tentFlash.style.cssText='position:fixed;inset:0;z-index:20;pointer-events:none;background:radial-gradient(circle,rgba(255,232,166,.92),rgba(255,188,82,.68));opacity:0;transition:opacity .26s ease-out';
 document.body.append(tentFlash);
@@ -6984,7 +6994,7 @@ const rugTex=new THREE.CanvasTexture(rugCanvas);rugTex.colorSpace=THREE.SRGBColo
 
 // 1. Tiny Meadow Tent Exterior (only ~2.2m tall, cozy A-frame with hanging swaying lantern).
 const tinyTent=new THREE.Group();tinyTent.name='Tiny Meadow Tent';
-tinyTent.position.copy(tentOutsidePos);tinyTent.rotation.y=.35;scene.add(tinyTent);
+tinyTent.position.copy(tentOutsidePos);tinyTent.rotation.y=2.62;scene.add(tinyTent);
 const extCanvasMat=new THREE.MeshStandardMaterial({map:tentCanvasTex,color:0xe5d6b2,roughness:.9,side:THREE.DoubleSide,flatShading:true});
 const extWoodMat=new THREE.MeshStandardMaterial({color:0x5e4126,roughness:.88,flatShading:true});
 const extGlowMat=new THREE.MeshBasicMaterial({color:0xffcf77,side:THREE.DoubleSide});
@@ -7159,8 +7169,8 @@ function leaveWizardTent(){
   if(!inTent)return;
   inTent=false;tentCooldown=performance.now()+1100;
   flashTent();playChime(523.25);
-  position.set(tentOutsidePos.x+1.1,tentOutsidePos.y,tentOutsidePos.z+2.2);
-  yaw=facing=0;onCanopy=false;view('Walk');
+  position.set(tentOutsidePos.x+1.9,tentOutsidePos.y,tentOutsidePos.z-2.6);
+  yaw=facing=-2.55;onCanopy=false;view('Walk');
   courseNotice.textContent='Stepped back out onto the village meadow.';
 }
 tentButton.onclick=()=>{if(inTent)leaveWizardTent();else enterWizardTent();tentButton.blur()};
@@ -7799,10 +7809,10 @@ function frame(now){
     // Tiny Meadow Tent swaying lantern + auto-enter portal + Cozy Wizard Parlor animations.
     extLanternPivot.rotation.z=.09*Math.sin(elapsed*1.9);
     extLanternPivot.rotation.x=.06*Math.cos(elapsed*1.5);
-    const tentDoorDist=Math.hypot(position.x-(tentOutsidePos.x+.42),position.z-(tentOutsidePos.z+1.15));
-    const closeTent=walking&&!swimming&&!piloting&&!inTent&&position.y>-1&&position.y<4&&tentDoorDist<3.6;
+    const tentDoorDist=Math.hypot(position.x-(tentOutsidePos.x+.62),position.z-(tentOutsidePos.z-1.08));
+    const closeTent=walking&&!swimming&&!piloting&&!inTent&&position.y>-1&&position.y<4&&tentDoorDist<4.2;
     if(closeTent!==nearTent){nearTent=closeTent;hud()}
-    if(closeTent && tentDoorDist<1.25 && now>tentCooldown)enterWizardTent();
+    if(closeTent && tentDoorDist<1.35 && now>tentCooldown)enterWizardTent();
     if(inTent){
       for(let i=0;i<chandeliers.length;i++)chandeliers[i].rotation.z=.045*Math.sin(elapsed*1.2+i*1.7);
       for(let i=0;i<hFlames.length;i++){
