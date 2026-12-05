@@ -434,6 +434,7 @@ function makeWaterfall(){
   return {
     streamAt,
     shrinePos,
+    waterRoute:route,
     animate:time=>{
       clock.value=time;
       shrineFlower.rotation.y=time*1.35;
@@ -447,7 +448,7 @@ function makeWaterfall(){
   };
 }
 
-const {animate:animateFalls,streamAt,shrinePos}=makeWaterfall();
+const {animate:animateFalls,streamAt,shrinePos,waterRoute}=makeWaterfall();
 // UTC time keeps sunset and lantern flights in sync for everyone in the room.
 const skyClock=document.createElement('small');skyClock.className='sky-clock';document.querySelector('header').append(skyClock);
 const ambient=scene.children.find(light=>light.isHemisphereLight);
@@ -6240,11 +6241,13 @@ swimButton.onclick=()=>{
 };
 const perch=new THREE.Vector3(10,99,-14);
 let broomClaim=0, remoteBroom='', personalBalloon=false;
-let networkChanged=()=>{},sendEmote=()=>{},saveFlower=async()=>({saved:false}),saveFlowerNote=async()=>({saved:false}),getMyName=()=>'Traveler',networkReady=location.protocol==='file:';
+let networkChanged=()=>{},sendEmote=()=>{},saveFlower=async()=>({saved:false}),saveFlowerNote=async()=>({saved:false}),saveBottle=async()=>({saved:false}),getMyName=()=>'Traveler',networkReady=location.protocol==='file:';
 const broomButton=document.createElement('button'),topButton=document.createElement('button');
 const plantButton=document.createElement('button');plantButton.textContent='Plant flower';
 const goldenButton=document.createElement('button');goldenButton.textContent='Plant Golden Flower';goldenButton.hidden=true;
-topButton.textContent='Oak crown';nav.append(topButton);ride.after(broomButton,plantButton,goldenButton);
+const bottleButton=document.createElement('button');bottleButton.textContent='Release bottle';
+const pickupBottleButton=document.createElement('button');pickupBottleButton.textContent='Pick up bottle';pickupBottleButton.hidden=true;
+topButton.textContent='Oak crown';nav.append(topButton);ride.after(broomButton,plantButton,goldenButton,bottleButton,pickupBottleButton);
 const flowerKey='magical-treehouse.my-flower',goldenFlowerKey='magical-treehouse.my-golden-flower';
 const flowerPalette=[
   {label:'Lotus',petal:0xf48fb1,center:0xffd54f},
@@ -6437,17 +6440,156 @@ async function doPlant(isGolden){
 }
 plantButton.onclick=()=>{doPlant(false);plantButton.blur()};
 goldenButton.onclick=()=>{doPlant(true);goldenButton.blur()};
+const bottleGroup=new THREE.Group();bottleGroup.name='Drifting message bottles';scene.add(bottleGroup);
+const activeBottles=new Map();
+const bottleHues=[0x64f5e0,0xffcf66,0xff8fa3,0x7ce8a4,0xc49bff,0x7cc8ff];
+const bottleBodyGeo=new THREE.CylinderGeometry(.13,.14,.38,10);
+const bottleNeckGeo=new THREE.CylinderGeometry(.055,.09,.15,10);
+const bottleCorkGeo=new THREE.CylinderGeometry(.048,.044,.08,8);
+const bottleScrollGeo=new THREE.CylinderGeometry(.052,.052,.24,8);
+const bottleHitGeo=new THREE.SphereGeometry(.58,8,6);
+const bottleGlassMats=bottleHues.map(c=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.55,transparent:true,opacity:.78,roughness:.18,metalness:.1,flatShading:true}));
+const bottleCorkMat=new THREE.MeshStandardMaterial({color:0xa87442,roughness:.9,flatShading:true});
+const bottleScrollMat=new THREE.MeshStandardMaterial({color:0xfff3cf,emissive:0xffde8a,emissiveIntensity:.45,roughness:.8});
+const bottleTmp=new THREE.Vector3();
+let nearbyBottleId=null;
+function formatBottleTime(iso){
+  const ms=Date.now()-Date.parse(iso||'');
+  if(!Number.isFinite(ms)||ms<60000)return 'just now';
+  const m=Math.floor(ms/60000);if(m<60)return m+'m ago';
+  const h=Math.floor(m/60);if(h<24)return h+'h ago';
+  return Math.floor(h/24)+'d ago';
+}
+const bottleCard=document.createElement('div');
+bottleCard.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:11;width:min(340px,90vw);background:#fff7e8fa;border:1px solid #b9ab8c;border-radius:14px;padding:14px 16px;box-shadow:0 12px 32px rgba(24,34,42,.32);color:#2f2a20;font:14px/1.45 system-ui;display:none';
+bottleCard.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+  <strong data-btitle style="font-size:15px">✨ Message in a Bottle</strong>
+  <button type="button" data-bclose aria-label="Close" style="border:none;background:none;font-size:20px;line-height:1;cursor:pointer;color:#5a5240;padding:0 4px">×</button>
+</div>
+<div data-bread style="display:none">
+  <div data-bmsg style="background:#f5ecd8;border-radius:9px;padding:10px 12px;margin:6px 0 8px;font-size:15px;line-height:1.5"></div>
+  <div data-bmeta style="font-size:12px;color:#5a5240"></div>
+</div>
+<form data-bform style="display:none;flex-direction:column;gap:8px">
+  <label style="font-size:12px;color:#4a4334">Write a message to send down the stream & waterfall
+    <textarea rows="3" maxlength="160" placeholder="Leave a wish or hello for swimmers in the lake…" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:8px 9px;border:1px solid #b9ab8c;border-radius:8px;font:inherit;background:#fffdf7;resize:none"></textarea>
+  </label>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+    <small data-bstatus style="color:#5a5240"></small>
+    <button type="submit" style="border:1px solid #3c7c7a;background:#2f6d6b;color:#fff7e8;border-radius:8px;padding:6px 12px;font:600 13px system-ui;cursor:pointer">Release into stream</button>
+  </div>
+</form>`;
+document.body.append(bottleCard);
+const bcTitle=bottleCard.querySelector('[data-btitle]'),bcRead=bottleCard.querySelector('[data-bread]');
+const bcMsg=bottleCard.querySelector('[data-bmsg]'),bcMeta=bottleCard.querySelector('[data-bmeta]');
+const bcForm=bottleCard.querySelector('[data-bform]'),bcText=bcForm.querySelector('textarea'),bcStatus=bottleCard.querySelector('[data-bstatus]');
+bottleCard.querySelector('[data-bclose]').onclick=()=>{bottleCard.style.display='none'};
+function openBottleRead(id){
+  const entry=activeBottles.get(id);if(!entry)return;
+  const r=entry.record;
+  bcTitle.textContent='✨ Message in a Bottle';
+  bcRead.style.display='block';bcForm.style.display='none';
+  bcMsg.textContent='“'+r.message+'”';
+  bcMeta.textContent='— Sent down the stream by '+(r.sender_name||'Traveler')+' · '+formatBottleTime(r.created_at);
+  bottleCard.style.display='block';
+  playChime(783.99);
+}
+bottleButton.onclick=()=>{
+  bcTitle.textContent='🍾 Release a Glowing Bottle';
+  bcRead.style.display='none';bcForm.style.display='flex';
+  bcText.value='';bcStatus.textContent='Signing as '+getMyName();
+  bottleCard.style.display='block';bcText.focus();bottleButton.blur();
+};
+pickupBottleButton.onclick=()=>{
+  if(nearbyBottleId)openBottleRead(nearbyBottleId);
+  pickupBottleButton.blur();
+};
+bcForm.onsubmit=async e=>{
+  e.preventDefault();
+  const message=bcText.value.trim().replace(/\s+/g,' ').slice(0,160);
+  if(!message){bcStatus.textContent='Write a short message first!';return}
+  const angle=Math.random()*Math.PI*2,rad=12+Math.random()*30;
+  const land_x=Math.max(-55,Math.min(55,+(12+Math.cos(angle)*rad).toFixed(2)));
+  const land_z=Math.max(-30,Math.min(92,+(42+Math.sin(angle)*rad).toFixed(2)));
+  const hue=Math.floor(Math.random()*bottleHues.length);
+  const record={
+    id:crypto.randomUUID(),sender_id:appearance,sender_name:getMyName(),
+    message,hue,land_x,land_z,created_at:new Date().toISOString()
+  };
+  addBottleMesh(record,true);
+  bottleCard.style.display='none';
+  playChime(659.25);
+  courseNotice.textContent='🍾 Your glowing bottle is drifting down the stream toward the waterfall!';
+  const res=await saveBottle(record);
+  if(res?.saved)courseNotice.textContent='🍾 Bottle released & saved! Swimmers in the lake can pick it up.';
+};
+function addBottleMesh(record,isLive=false){
+  if(!record||!record.id||!record.message||activeBottles.has(record.id))return;
+  const hue=((Number(record.hue)||0)%bottleHues.length+bottleHues.length)%bottleHues.length;
+  const g=new THREE.Group();g.name='Bottle · '+(record.sender_name||'Traveler');
+  const body=new THREE.Mesh(bottleBodyGeo,bottleGlassMats[hue]);
+  const neck=new THREE.Mesh(bottleNeckGeo,bottleGlassMats[hue]);neck.position.y=.25;
+  const cork=new THREE.Mesh(bottleCorkGeo,bottleCorkMat);cork.position.y=.34;
+  const scroll=new THREE.Mesh(bottleScrollGeo,bottleScrollMat);scroll.rotation.z=.15;
+  const hit=new THREE.Mesh(bottleHitGeo,flowerHitMat);hit.userData.bottleId=record.id;
+  g.add(body,neck,cork,scroll,hit);
+  bottleGroup.add(g);
+  const createdMs=isLive?Date.now():(Date.parse(record.created_at)||0);
+  const seed=(parseInt(String(record.id).replace(/-/g,'').slice(0,6),16)||1)%1000/1000;
+  activeBottles.set(record.id,{mesh:g,record,createdMs,seed,splashed:!isLive});
+  updateBottles(atmos.time.value);draw();
+}
+function updateBottles(elapsed){
+  const nowMs=Date.now();
+  let closestId=null,closestD=3.6;
+  for(const [id,b] of activeBottles){
+    const age=Math.max(0,(nowMs-b.createdMs)/1000);
+    const r=b.record;
+    if(age<10){
+      const u=.06+.44*(age/10);
+      waterRoute.getPointAt(u,bottleTmp);
+      b.mesh.position.set(bottleTmp.x+.35*Math.sin(elapsed*2+b.seed*12),bottleTmp.y+.03,bottleTmp.z);
+      b.mesh.rotation.set(.75+.2*Math.sin(elapsed*3+b.seed*8),elapsed*1.4+b.seed*6,.4*Math.cos(elapsed*2.5));
+    }else if(age<13.5){
+      const k=(age-10)/3.5,u=.50+.50*(k*k);
+      waterRoute.getPointAt(Math.min(1,u),bottleTmp);
+      b.mesh.position.copy(bottleTmp);
+      b.mesh.rotation.set(elapsed*4.5,elapsed*2.8,elapsed*3.2);
+    }else if(age<27){
+      if(!b.splashed){
+        b.splashed=true;
+        if(position.distanceTo(b.mesh.position)<45)playSplash(.55);
+      }
+      const k=THREE.MathUtils.smoothstep(age,13.5,27);
+      const x=THREE.MathUtils.lerp(25.8,r.land_x,k),z=THREE.MathUtils.lerp(35.7,r.land_z,k);
+      b.mesh.position.set(x,lakeY-.02+.07*Math.sin(elapsed*2.3+b.seed*15),z);
+      b.mesh.rotation.set(1.12+.14*Math.sin(elapsed*1.9+b.seed*9),elapsed*.35+b.seed*6,.18*Math.cos(elapsed*1.6+b.seed*7));
+    }else{
+      const a=elapsed*.18+b.seed*6.283;
+      const x=r.land_x+1.1*Math.cos(a),z=r.land_z+1.1*Math.sin(a);
+      b.mesh.position.set(x,lakeY-.02+.07*Math.sin(elapsed*2.2+b.seed*15),z);
+      b.mesh.rotation.set(1.15+.14*Math.sin(elapsed*1.8+b.seed*9),a+1.5,.16*Math.cos(elapsed*1.5+b.seed*7));
+    }
+    if(swimming&&walking){
+      const d=Math.hypot(position.x-b.mesh.position.x,position.z-b.mesh.position.z);
+      if(d<closestD && Math.abs(position.y-lakeY)<2.5){closestD=d;closestId=id}
+    }
+  }
+  if(closestId!==nearbyBottleId){nearbyBottleId=closestId;hud()}
+}
 const flowerRay=new THREE.Raycaster(),flowerPointer=new THREE.Vector2();
 let clickStart=null;
 canvas.addEventListener('pointerdown',e=>{if(e.isPrimary)clickStart={x:e.clientX,y:e.clientY}});
 canvas.addEventListener('pointerup',e=>{
   if(!e.isPrimary||!clickStart)return;
   const moved=Math.hypot(e.clientX-clickStart.x,e.clientY-clickStart.y);clickStart=null;
-  if(moved>7||!flowerGroup.children.length)return;
+  if(moved>7||(!flowerGroup.children.length&&!bottleGroup.children.length))return;
   const rect=canvas.getBoundingClientRect();
   flowerPointer.set(((e.clientX-rect.left)/rect.width)*2-1,-((e.clientY-rect.top)/rect.height)*2+1);
   flowerRay.setFromCamera(flowerPointer,cam);
-  const hit=flowerRay.intersectObjects(flowerGroup.children,true).find(h=>h.object.userData?.flowerId);
+  const bHit=bottleGroup.children.length?flowerRay.intersectObjects(bottleGroup.children,true).find(h=>h.object.userData?.bottleId):null;
+  if(bHit){openBottleRead(bHit.object.userData.bottleId);return}
+  const hit=flowerGroup.children.length?flowerRay.intersectObjects(flowerGroup.children,true).find(h=>h.object.userData?.flowerId):null;
   if(hit)renderFlowerCard(hit.object.userData.flowerId);
 });
 function atPerch(){return position.distanceTo(perch)<3.35}
@@ -6525,6 +6667,9 @@ function hud(){
   goldenButton.hidden=!walking||piloting||!goldenUnlocked;
   goldenButton.disabled=airborne||swimming;
   goldenButton.textContent=plantedFlowers.has(goldenId)?'Move Golden Flower':'Plant Golden Flower';
+  bottleButton.hidden=!walking||piloting||swimming;
+  bottleButton.disabled=airborne;
+  pickupBottleButton.hidden=!walking||!swimming||!nearbyBottleId;
   pad.hidden=!walking;
   for(const control of pad.querySelectorAll('[data-flight]'))control.hidden=!(piloting||swimming);
   hint.textContent=phoneLayout.matches ? (!walking?'Drag to orbit · Pinch to zoom':
@@ -6698,16 +6843,18 @@ function placeAvatarNames(){
 let multiplayer;
 if(location.protocol==='http:' || location.protocol==='https:'){
   const status=document.createElement('small');hint.after(status);
-  import('./multiplayer.js?v=flowers2').then(module=>module.startMultiplayer({
+  import('./multiplayer.js?v=bottles1').then(module=>module.startMultiplayer({
     scene,position,visitorId,appearance,createVisitor,meetVisitor,player,setAvatarName,heading:()=>facing,riding:()=>piloting,shuttle,draw,status,broomState,visitorBalloons,visitorBodies,
     onFlower:(record,live)=>upsertFlowerMesh(record,live),
     onFlowerNote:(id,note,author)=>updateFlowerNoteLocal(id,note,author),
+    onBottle:(record,live)=>addBottleMesh(record,live),
     extras:()=>({jump:airborne?+verticalSpeed.toFixed(1):null,style:style(),claim:broomClaim,balloon:personalBalloon?basket.toArray().map(n=>+n.toFixed(2)):null}),
-    networkHooks:(track,emote,online,plant,plantNote,nameFn)=>{
+    networkHooks:(track,emote,online,plant,plantNote,nameFn,bottleFn)=>{
       networkChanged=track;sendEmote=emote;networkReady=online;
       if(plant)saveFlower=plant;
       if(plantNote)saveFlowerNote=plantNote;
       if(nameFn)getMyName=nameFn;
+      if(bottleFn)saveBottle=bottleFn;
       if(!online&&broomClaim){broomClaim=0;piloting=false;position.copy(perch);onCanopy=true;broomHome()}
       hud();draw();
     }
@@ -6926,6 +7073,8 @@ function frame(now){
       flowerCenterMats[i].emissiveIntensity=nightGlow*.45;
     }
     goldPetalMat.emissiveIntensity=.42+.35*nightGlow+.12*Math.sin(elapsed*2.5);
+    for(const m of bottleGlassMats)m.emissiveIntensity=.48+.65*nightGlow+.15*Math.sin(elapsed*2.4);
+    updateBottles(elapsed);
     for(const entry of plantedFlowers.values()){
       const targetScale=entry.isGolden?1.18:1;
       if(entry.pop<1){entry.pop=Math.min(1,entry.pop+.11);entry.mesh.scale.setScalar(entry.pop*targetScale)}
