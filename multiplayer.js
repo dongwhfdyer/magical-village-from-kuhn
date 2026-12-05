@@ -114,7 +114,9 @@ export function joinVillage(client, { scene, position, heading, riding, visitorI
     }
   }
   async function saveFlowerNote(flowerId,rawNote){
-    if(typeof flowerId!=='string'||!/^[a-f0-9-]{36}$/i.test(flowerId))return {saved:false};
+    const last=parseInt(appearance.slice(-1),16);
+    const myGoldenId=appearance.slice(0,-1)+((Number.isFinite(last)?last^15:0).toString(16));
+    if(typeof flowerId!=='string'||(flowerId!==appearance&&flowerId!==myGoldenId))return {saved:false};
     const words=(typeof rawNote==='string'?rawNote.trim().replace(/\s+/g,' '):'').split(' ').filter(Boolean).slice(0,10);
     const note=words.join(' ').slice(0,140);
     const note_author=people.name;

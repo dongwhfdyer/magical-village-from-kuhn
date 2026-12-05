@@ -6430,6 +6430,7 @@ fcInput.oninput=()=>{
 function renderFlowerCard(id){
   const entry=plantedFlowers.get(id);if(!entry){flowerCard.style.display='none';activeFlowerId=null;return}
   activeFlowerId=id;const rec=entry.record;
+  const isOwner=id===appearance||id===goldenId;
   const label=rec.is_golden?'✨ Golden Flower':'🌸 '+flowerPalette[rec.kind].label;
   fcTitle.textContent=label;
   fcPlanter.textContent='Planted by '+(rec.name||'Traveler');
@@ -6437,18 +6438,26 @@ function renderFlowerCard(id){
   if(rec.note){
     const q=document.createElement('div');q.style.fontWeight='500';q.textContent='“'+rec.note+'”';
     const by=document.createElement('div');by.style.cssText='font-size:12px;color:#5a5240;margin-top:3px';
-    by.textContent='— written by '+(rec.note_author||'Traveler');
+    by.textContent='— written by '+(rec.note_author||rec.name||'Traveler');
     fcNoteBox.append(q,by);
   }else{
-    const empty=document.createElement('span');empty.style.color='#6e6450';empty.textContent='No note yet — leave a little 10-word message!';
+    const empty=document.createElement('span');empty.style.color='#6e6450';
+    empty.textContent=isOwner?'No note yet — leave a little 10-word message on your flower!':'No message left on this flower yet.';
     fcNoteBox.append(empty);
   }
-  fcInput.value=rec.note||'';fcInput.oninput();
-  fcStatus.textContent='Writing as '+getMyName();
+  if(isOwner){
+    fcForm.style.display='flex';
+    fcInput.value=rec.note||'';fcInput.oninput();
+    fcStatus.textContent='Your flower · Writing as '+getMyName();
+  }else{
+    fcForm.style.display='none';
+    fcStatus.textContent='Only '+(rec.name||'the planter')+' can edit this flower’s message.';
+  }
   flowerCard.style.display='block';
 }
 fcForm.onsubmit=async e=>{
   e.preventDefault();if(!activeFlowerId)return;
+  if(activeFlowerId!==appearance&&activeFlowerId!==goldenId){fcStatus.textContent='Only the flower’s owner can edit this message.';return}
   const words=cleanWords(fcInput.value);
   if(!words.length){fcStatus.textContent='Type a short note first.';return}
   if(words.length>10){fcStatus.textContent='Please keep your note to 10 words or fewer.';return}
@@ -7552,7 +7561,7 @@ function placeAvatarNames(){
 let multiplayer;
 if(location.protocol==='http:' || location.protocol==='https:'){
   const status=document.createElement('small');hint.after(status);
-  import('./multiplayer.js?v=magic1').then(module=>module.startMultiplayer({
+  import('./multiplayer.js?v=magic2').then(module=>module.startMultiplayer({
     scene,position,visitorId,appearance,createVisitor,meetVisitor,player,setAvatarName,heading:()=>facing,riding:()=>piloting,shuttle,draw,status,broomState,visitorBalloons,visitorBodies,
     onFlower:(record,live)=>upsertFlowerMesh(record,live),
     onFlowerNote:(id,note,author)=>updateFlowerNoteLocal(id,note,author),
