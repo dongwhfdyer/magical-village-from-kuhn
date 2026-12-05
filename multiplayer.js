@@ -1,6 +1,6 @@
 import {villageName,nameTag,peoplePanel} from './village-people.js?v=crown1';
 // One public, ephemeral village. Each tab owns its avatar and its balloon trip.
-export function joinVillage(client, { scene, position, heading, riding, visitorId, appearance=visitorId, createVisitor, meetVisitor, player, setAvatarName, shuttle, draw, status, extras=()=>({}), broomState=()=>{}, networkHooks=()=>{}, onFlower=()=>{}, onFlowerNote=()=>{}, onBottle=()=>{}, onNotice=()=>{}, visitorBalloons, visitorBodies }) {
+export function joinVillage(client, { scene, position, heading, riding, visitorId, appearance=visitorId, createVisitor, meetVisitor, player, setAvatarName, shuttle, draw, status, extras=()=>({}), broomState=()=>{}, networkHooks=()=>{}, onFlower=()=>{}, onFlowerNote=()=>{}, onBottle=()=>{}, onNotice=()=>{}, onPatronus=()=>{}, visitorBalloons, visitorBodies }) {
   const id = visitorId || crypto.randomUUID();
   const peers = new Map();
   const clothes = [0x498184, 0xa76442, 0x68794b, 0x815976, 0xb18139];
@@ -12,6 +12,9 @@ export function joinVillage(client, { scene, position, heading, riding, visitorI
   }
   function gesture(kind){
     if(ready)channel.send({type:'broadcast',event:'gesture',payload:{id,kind}});
+  }
+  function castPatronus(kind){
+    if(ready)channel.send({type:'broadcast',event:'patronus',payload:{id,kind:Number(kind)||0}});
   }
   function validFlower(f){
     return f && typeof f.visitor_id==='string' && /^[a-f0-9-]{36}$/i.test(f.visitor_id) &&
@@ -207,6 +210,12 @@ export function joinVillage(client, { scene, position, heading, riding, visitorI
     if(claim!==peer.claim){peer.claim=claim;selectBroom()}
     const styleKey=JSON.stringify(p.style);
     if(styleKey!==peer.styleKey){peer.styleKey=styleKey;peer.body.userData.style?.(p.style)}
+    if(p.lumos && !peer.lumosOrb){
+      const orb=new THREE.Mesh(new THREE.SphereGeometry(.12,8,6),new THREE.MeshBasicMaterial({color:0xfff9e2}));
+      orb.position.set(.42,1.68,-.60);peer.body.add(orb);peer.lumosOrb=orb;
+    }else if(!p.lumos && peer.lumosOrb){
+      peer.body.remove(peer.lumosOrb);peer.lumosOrb.geometry.dispose();peer.lumosOrb.material.dispose();peer.lumosOrb=null;
+    }
     const at=Array.isArray(p.balloon)&&p.balloon.length===3&&p.balloon.every(n=>Number.isFinite(n)&&Math.abs(n)<=155)
       ?p.balloon:(!p.claim && p.riding?[p.x,p.y,p.z]:null);
     if(at && !peer.balloon){
@@ -288,11 +297,17 @@ export function joinVillage(client, { scene, position, heading, riding, visitorI
         people.notice('📰 '+villageName(payload.author_name,payload.author_id)+' pinned news to the Village Prophet');
       }
     });
+    room.on('broadcast',{event:'patronus'},({payload})=>{
+      const peer=peers.get(payload?.id);
+      if(channel!==room||!peer)return;
+      onPatronus(peer.body,payload.kind);
+      people.notice('✨ '+peer.name+' summoned a Patronus!');
+    });
     function reconnect(){
       if(channel!==room||disposed)return;
       channel=null;ready=false;previous='';
       for(const key of peers.keys())remove(key);
-      broomOwner='';networkHooks(markChanged,gesture,false,plantFlower,saveFlowerNote,()=>people.name,releaseBottle,postNotice);broomState('');people.refresh(peers,false);
+      broomOwner='';networkHooks(markChanged,gesture,false,plantFlower,saveFlowerNote,()=>people.name,releaseBottle,postNotice,castPatronus);broomState('');people.refresh(peers,false);
       status.textContent='Reconnecting to village…';draw();
       client.removeChannel(room).finally(()=>{if(!disposed)timer=setTimeout(connect,2500)});
     }
@@ -300,7 +315,7 @@ export function joinVillage(client, { scene, position, heading, riding, visitorI
       if(channel!==room)return;
       if(state==='SUBSCRIBED'){
         if(await room.track({...pose(),name:people.name,appearance})!=='ok'){reconnect();return}
-        if(channel===room){ready=true;previous='';networkHooks(markChanged,gesture,true,plantFlower,saveFlowerNote,()=>people.name,releaseBottle,postNotice);people.refresh(peers,true)}
+        if(channel===room){ready=true;previous='';networkHooks(markChanged,gesture,true,plantFlower,saveFlowerNote,()=>people.name,releaseBottle,postNotice,castPatronus);people.refresh(peers,true)}
       }else if(['CLOSED','TIMED_OUT','CHANNEL_ERROR'].includes(state))reconnect();
     });
   }

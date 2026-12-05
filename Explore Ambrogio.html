@@ -6248,7 +6248,9 @@ const goldenButton=document.createElement('button');goldenButton.textContent='Pl
 const bottleButton=document.createElement('button');bottleButton.textContent='Release bottle';
 const pickupBottleButton=document.createElement('button');pickupBottleButton.textContent='Pick up bottle';pickupBottleButton.hidden=true;
 const noticeButton=document.createElement('button');noticeButton.textContent='Noticeboard';noticeButton.hidden=true;
-topButton.textContent='Oak crown';nav.append(topButton);ride.after(broomButton,plantButton,goldenButton,bottleButton,pickupBottleButton,noticeButton);
+const lumosButton=document.createElement('button');lumosButton.textContent='Lumos';
+const patronusButton=document.createElement('button');patronusButton.textContent='Patronus';
+topButton.textContent='Oak crown';nav.append(topButton);ride.after(broomButton,plantButton,goldenButton,bottleButton,pickupBottleButton,noticeButton,lumosButton,patronusButton);
 const flowerKey='magical-treehouse.my-flower',goldenFlowerKey='magical-treehouse.my-golden-flower';
 const flowerPalette=[
   {label:'Lotus',petal:0xf48fb1,center:0xffd54f},
@@ -6703,6 +6705,133 @@ nmForm.onsubmit=async e=>{
   nmStatus.textContent=res?.saved?'Pinned & saved for all visitors!':'Pinned live in room.';
   playChime(783.99);
 };
+// Narnia Snow Lamp-Post hidden deep in the western pine forest.
+const narniaPos=new THREE.Vector3(-23.5,.06,-15.5);
+const narniaGroup=new THREE.Group();narniaGroup.name='Narnia Snow Lamp-Post';
+narniaGroup.position.copy(narniaPos);scene.add(narniaGroup);
+const ironMat=new THREE.MeshStandardMaterial({color:0x23272c,metalness:.55,roughness:.5,flatShading:true});
+const lampGlassMat=new THREE.MeshStandardMaterial({color:0xfff1c9,emissive:0xffb84d,emissiveIntensity:1.5,transparent:true,opacity:.88,roughness:.2});
+const snowGroundMat=new THREE.MeshStandardMaterial({color:0xf0f6ff,roughness:.92,transparent:true,opacity:.85,depthWrite:false});
+const nBase=new THREE.Mesh(new THREE.CylinderGeometry(.16,.28,.55,8),ironMat);nBase.position.y=.27;nBase.castShadow=true;narniaGroup.add(nBase);
+const nPole=new THREE.Mesh(new THREE.CylinderGeometry(.06,.09,2.85,8),ironMat);nPole.position.y=1.72;nPole.castShadow=true;narniaGroup.add(nPole);
+const nCross=new THREE.Mesh(new THREE.BoxGeometry(.72,.06,.06),ironMat);nCross.position.y=2.88;narniaGroup.add(nCross);
+const nCage=new THREE.Mesh(new THREE.CylinderGeometry(.24,.15,.46,6),lampGlassMat);nCage.position.y=3.32;narniaGroup.add(nCage);
+const nCap=new THREE.Mesh(new THREE.ConeGeometry(.29,.28,6),ironMat);nCap.position.y=3.68;narniaGroup.add(nCap);
+const nSnowPad=new THREE.Mesh(new THREE.CircleGeometry(2.6,18),snowGroundMat);nSnowPad.rotation.x=-Math.PI/2;nSnowPad.position.y=.04;narniaGroup.add(nSnowPad);
+const narniaLight=new THREE.PointLight(0xffcb78,3.6,14);narniaLight.position.set(0,3.32,0);narniaGroup.add(narniaLight);
+const snowCount=180,snowPos=new Float32Array(snowCount*3),snowSeed=new Float32Array(snowCount*3);
+for(let i=0;i<snowCount;i++){
+  const a=i*2.39996,rad=Math.sqrt((i+.5)/snowCount)*6.8;
+  snowPos[i*3]=Math.cos(a)*rad;snowPos[i*3+1]=(i*13%60)/10;snowPos[i*3+2]=Math.sin(a)*rad;
+  snowSeed[i*3]=(i*.618034)%1;snowSeed[i*3+1]=(i*.754878)%1;snowSeed[i*3+2]=(i*.56984)%1;
+}
+const snowGeo=new THREE.BufferGeometry();
+snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPos,3));
+snowGeo.setAttribute('aSeed',new THREE.BufferAttribute(snowSeed,3));
+const snowUniforms={uTime:atmos.time,uIntensity:{value:0},uPixelHeight:atmos.pixelHeight};
+const narniaSnow=new THREE.Points(snowGeo,new THREE.ShaderMaterial({
+  transparent:true,depthWrite:false,
+  uniforms:snowUniforms,
+  vertexShader:`attribute vec3 aSeed;uniform float uTime,uIntensity,uPixelHeight;varying float vAlpha;
+  void main(){
+    float fall=mod(position.y-uTime*(.72+aSeed.x*.48)+aSeed.y*6.0,6.2);
+    vec3 p=vec3(position.x+sin(uTime*(.9+aSeed.z)+aSeed.x*12.0)*.42,fall,position.z+cos(uTime*(.8+aSeed.y)+aSeed.z*11.0)*.42);
+    vec4 mv=modelViewMatrix*vec4(p,1.0);
+    vAlpha=smoothstep(0.0,.6,fall)*(1.0-smoothstep(5.4,6.2,fall))*uIntensity;
+    gl_PointSize=clamp((.18+aSeed.z*.16)*uPixelHeight*projectionMatrix[1][1]/max(1.0,-mv.z),1.5,14.0);
+    gl_Position=projectionMatrix*mv;
+  }`,
+  fragmentShader:`varying float vAlpha;void main(){
+    float r=length(gl_PointCoord-.5)*2.0;
+    float a=smoothstep(1.0,.15,r)*vAlpha;
+    if(a<.01)discard;
+    gl_FragColor=vec4(.94,.97,1.0,a*.92);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`
+}));narniaSnow.frustumCulled=false;narniaGroup.add(narniaSnow);
+let inNarniaZone=false,narniaSnowMix=0,narniaFound=false;
+
+// Lumos & Patronus (Spirit Animal) magic system.
+let lumosOn=false,sendPatronus=()=>{};
+const lumosGroup=new THREE.Group();lumosGroup.name='Lumos light orb';lumosGroup.visible=false;scene.add(lumosGroup);
+const lumosOrbMat=new THREE.MeshBasicMaterial({color:0xfff9e2});
+const lumosOrb=new THREE.Mesh(new THREE.SphereGeometry(.12,10,8),lumosOrbMat);
+const lumosHalo=new THREE.Mesh(new THREE.SphereGeometry(.26,10,8),new THREE.MeshBasicMaterial({color:0xc9ebff,transparent:true,opacity:.35,blending:THREE.AdditiveBlending,depthWrite:false}));
+const lumosLight=new THREE.PointLight(0xeef6ff,4.8,26);
+lumosGroup.add(lumosOrb,lumosHalo,lumosLight);
+lumosButton.onclick=()=>{
+  lumosOn=!lumosOn;lumosGroup.visible=lumosOn;
+  lumosButton.setAttribute('aria-pressed',String(lumosOn));
+  if(lumosOn)playChime(987.77);
+  networkChanged();hud();draw();lumosButton.blur();
+};
+
+const patronusNames=['Stag','Fox','Owl','Swallow'];
+const myPatronusKind=parseInt(appearance.slice(4,8),16)%4;
+const patronusMat=new THREE.MeshStandardMaterial({
+  color:0xb5f2ff,emissive:0x66d8ff,emissiveIntensity:1.35,transparent:true,opacity:.72,
+  roughness:.15,metalness:.1,flatShading:true,blending:THREE.AdditiveBlending,depthWrite:false
+});
+const patronusInstances=[];
+function buildSpiritAnimal(kind){
+  const g=new THREE.Group();
+  const part=(geo,x,y,z,rx=0,ry=0,rz=0)=>{
+    const m=new THREE.Mesh(geo,patronusMat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);g.add(m);return m;
+  };
+  const wings=[],legs=[];
+  if(kind===0){ // Stag
+    part(new THREE.BoxGeometry(.38,.42,.95),0,.88,0);
+    part(new THREE.CylinderGeometry(.11,.15,.46,6),0,1.26,-.42,.38,0,0);
+    part(new THREE.BoxGeometry(.22,.22,.34),0,1.52,-.56);
+    for(const s of [-1,1]){
+      part(new THREE.CylinderGeometry(.022,.03,.52,5),s*.16,1.82,-.50,.1,0,-s*.42);
+      part(new THREE.CylinderGeometry(.016,.022,.26,5),s*.28,1.94,-.56,-.35,0,-s*.65);
+      legs.push(part(new THREE.CylinderGeometry(.045,.035,.68,5),s*.14,.36,-.34));
+      legs.push(part(new THREE.CylinderGeometry(.045,.035,.68,5),s*.14,.36,.34));
+    }
+  }else if(kind===1){ // Fox
+    part(new THREE.BoxGeometry(.30,.26,.68),0,.48,0);
+    part(new THREE.ConeGeometry(.16,.34,6),0,.66,-.44,-Math.PI/2,0,0);
+    for(const s of [-1,1]){
+      part(new THREE.ConeGeometry(.05,.14,4),s*.09,.78,-.32,0,0,-s*.2);
+      legs.push(part(new THREE.CylinderGeometry(.035,.028,.36,5),s*.11,.20,-.24));
+      legs.push(part(new THREE.CylinderGeometry(.035,.028,.36,5),s*.11,.20,.24));
+    }
+    const tail=part(new THREE.ConeGeometry(.13,.56,6),0,.54,.55,1.25,0,0);
+    wings.push(tail);
+  }else if(kind===2){ // Owl
+    part(new THREE.SphereGeometry(.22,8,6),0,0,0);
+    part(new THREE.SphereGeometry(.16,8,6),0,.24,-.06);
+    for(const s of [-1,1]){
+      const w=part(new THREE.BoxGeometry(.62,.05,.28),s*.38,.05,.04,0,0,0);
+      wings.push(w);
+    }
+  }else{ // Swallow
+    part(new THREE.ConeGeometry(.11,.46,6),0,0,0,-Math.PI/2,0,0);
+    for(const s of [-1,1]){
+      const w=part(new THREE.BoxGeometry(.48,.03,.18),s*.28,.02,-.02,0,-s*.25,0);
+      wings.push(w);
+      part(new THREE.ConeGeometry(.035,.26,4),s*.06,0,.32,Math.PI/2,s*.24,0);
+    }
+  }
+  const light=new THREE.PointLight(0x7be0ff,2.6,12);light.position.set(0,.6,0);g.add(light);
+  return {group:g,wings,legs,flying:kind>=2};
+}
+function spawnPatronus(ownerBody,kind,duration=9500){
+  const k=((Number(kind)||0)%4+4)%4;
+  const spirit=buildSpiritAnimal(k);
+  scene.add(spirit.group);
+  const start=performance.now();
+  patronusInstances.push({owner:ownerBody,kind:k,spirit,start,until:start+duration});
+  playChime(880);
+}
+patronusButton.onclick=()=>{
+  spawnPatronus(player,myPatronusKind,9500);
+  sendPatronus(myPatronusKind);
+  courseNotice.textContent='✨ Expecto Patronum! Your '+patronusNames[myPatronusKind]+' Patronus walks beside you.';
+  patronusButton.blur();
+};
 const flowerRay=new THREE.Raycaster(),flowerPointer=new THREE.Vector2();
 let clickStart=null;
 canvas.addEventListener('pointerdown',e=>{if(e.isPrimary)clickStart={x:e.clientX,y:e.clientY}});
@@ -6799,6 +6928,10 @@ function hud(){
   bottleButton.disabled=airborne;
   pickupBottleButton.hidden=!walking||!swimming||!nearbyBottleId;
   noticeButton.hidden=!walking||piloting||swimming||!nearNoticeboard;
+  lumosButton.hidden=!walking;
+  lumosButton.textContent=lumosOn?'Lumos: On':'Lumos';
+  patronusButton.hidden=!walking||piloting;
+  patronusButton.textContent='Patronus ('+patronusNames[myPatronusKind]+')';
   pad.hidden=!walking;
   for(const control of pad.querySelectorAll('[data-flight]'))control.hidden=!(piloting||swimming);
   hint.textContent=phoneLayout.matches ? (!walking?'Drag to orbit · Pinch to zoom':
@@ -6972,20 +7105,22 @@ function placeAvatarNames(){
 let multiplayer;
 if(location.protocol==='http:' || location.protocol==='https:'){
   const status=document.createElement('small');hint.after(status);
-  import('./multiplayer.js?v=prophet1').then(module=>module.startMultiplayer({
+  import('./multiplayer.js?v=magic1').then(module=>module.startMultiplayer({
     scene,position,visitorId,appearance,createVisitor,meetVisitor,player,setAvatarName,heading:()=>facing,riding:()=>piloting,shuttle,draw,status,broomState,visitorBalloons,visitorBodies,
     onFlower:(record,live)=>upsertFlowerMesh(record,live),
     onFlowerNote:(id,note,author)=>updateFlowerNoteLocal(id,note,author),
     onBottle:(record,live)=>addBottleMesh(record,live),
     onNotice:(record,live)=>addNoticeLocal(record,live),
-    extras:()=>({jump:airborne?+verticalSpeed.toFixed(1):null,style:style(),claim:broomClaim,balloon:personalBalloon?basket.toArray().map(n=>+n.toFixed(2)):null}),
-    networkHooks:(track,emote,online,plant,plantNote,nameFn,bottleFn,noticeFn)=>{
+    onPatronus:(peerBody,kind)=>spawnPatronus(peerBody,kind,9500),
+    extras:()=>({jump:airborne?+verticalSpeed.toFixed(1):null,lumos:lumosOn,style:style(),claim:broomClaim,balloon:personalBalloon?basket.toArray().map(n=>+n.toFixed(2)):null}),
+    networkHooks:(track,emote,online,plant,plantNote,nameFn,bottleFn,noticeFn,patronusFn)=>{
       networkChanged=track;sendEmote=emote;networkReady=online;
       if(plant)saveFlower=plant;
       if(plantNote)saveFlowerNote=plantNote;
       if(nameFn)getMyName=nameFn;
       if(bottleFn)saveBottle=bottleFn;
       if(noticeFn)saveNotice=noticeFn;
+      if(patronusFn)sendPatronus=patronusFn;
       if(!online&&broomClaim){broomClaim=0;piloting=false;position.copy(perch);onCanopy=true;broomHome()}
       hud();draw();
     }
@@ -7209,6 +7344,60 @@ function frame(now){
     boardFace.material.emissiveIntensity=.22*nightGlow;
     const closeToBoard=walking&&!swimming&&!piloting&&position.distanceTo(noticePos)<4.6;
     if(closeToBoard!==nearNoticeboard){nearNoticeboard=closeToBoard;hud()}
+    // Narnia Lamp-Post localized magical snowfall within 5 meters (even in bright daylight).
+    const distNarnia=Math.hypot(position.x-narniaPos.x,position.z-narniaPos.z);
+    const inSnow=walking&&!swimming&&position.y>-2&&position.y<8&&distNarnia<=5.0;
+    if(inSnow&&!inNarniaZone){
+      inNarniaZone=true;
+      if(!narniaFound){
+        narniaFound=true;playChime(1046.5);
+        courseNotice.textContent='❄️ You found the Narnia Lamp-Post… gentle magic snow begins to fall.';
+      }
+    }else if(!inSnow&&inNarniaZone){inNarniaZone=false}
+    narniaSnowMix=THREE.MathUtils.damp(narniaSnowMix,inSnow?1:0,3.2,dt||.033);
+    snowUniforms.uIntensity.value=narniaSnowMix;
+    narniaLight.intensity=3.2+.45*Math.sin(elapsed*6.2)+1.1*nightGlow;
+    // Lumos floating orb beside the player.
+    if(lumosOn){
+      lumosGroup.visible=true;
+      const fx=-Math.sin(facing),fz=-Math.cos(facing),rx=Math.cos(facing),rz=-Math.sin(facing);
+      lumosGroup.position.set(
+        position.x+fx*.62+rx*.42,
+        position.y+(swimming?1.15:1.68)+.10*Math.sin(elapsed*3.2),
+        position.z+fz*.62+rz*.42
+      );
+      lumosHalo.scale.setScalar(1+.14*Math.sin(elapsed*5.0));
+    }
+    // Animate active Patronus spirit animals (local + multiplayer friends).
+    for(let i=patronusInstances.length-1;i>=0;i--){
+      const p=patronusInstances[i];
+      if(now>=p.until||!p.owner||!p.owner.parent){
+        scene.remove(p.spirit.group);patronusInstances.splice(i,1);continue;
+      }
+      const life=(now-p.start)/(p.until-p.start);
+      const fade=Math.min(1,life*9,(1-life)*5);
+      const oy=p.owner.rotation.y,fx=-Math.sin(oy),fz=-Math.cos(oy),rx=Math.cos(oy),rz=-Math.sin(oy);
+      const side=p.spirit.flying?1.45*Math.sin(elapsed*1.8):1.35;
+      const ahead=p.spirit.flying?1.15*Math.cos(elapsed*1.8):1.35+.25*Math.sin(elapsed*2.5);
+      const hoverY=p.spirit.flying?2.25+.38*Math.sin(elapsed*3.4):.08*Math.abs(Math.sin(elapsed*6.5));
+      p.spirit.group.position.set(
+        p.owner.position.x+fx*ahead+rx*side,
+        p.owner.position.y+hoverY,
+        p.owner.position.z+fz*ahead+rz*side
+      );
+      p.spirit.group.rotation.y=p.spirit.flying?oy+elapsed*1.8+Math.PI/2:oy;
+      p.spirit.group.scale.setScalar(.01+.99*fade);
+      if(p.spirit.flying){
+        const flap=.65*Math.sin(elapsed*(p.kind===3?11:6.5));
+        if(p.spirit.wings[0])p.spirit.wings[0].rotation.z=flap;
+        if(p.spirit.wings[1])p.spirit.wings[1].rotation.z=-flap;
+      }else{
+        for(let l=0;l<p.spirit.legs.length;l++){
+          p.spirit.legs[l].rotation.x=.42*Math.sin(elapsed*7.5+(l%2?Math.PI:0));
+        }
+        if(p.spirit.wings[0])p.spirit.wings[0].rotation.y=.35*Math.sin(elapsed*6);
+      }
+    }
     updateBottles(elapsed);
     for(const entry of plantedFlowers.values()){
       const targetScale=entry.isGolden?1.18:1;
