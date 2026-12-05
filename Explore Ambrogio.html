@@ -5458,18 +5458,21 @@ function createVisitor(id){
     if(wasSeated){wasSeated=false;resetPose()}
     if(swimSpeed!==null){
       if(!wasSwimming){resetPose();action='';wasSwimming=true;wasJumping=false}
-      const t=now/1000,pace=THREE.MathUtils.smoothstep(swimSpeed,.1,3.2),rate=3.2+4.2*pace;
+      const t=now/1000,pace=THREE.MathUtils.smoothstep(swimSpeed,.1,3.0),rate=3.0+4.6*pace;
       mixer.setTime(t%idleClip.duration);
-      model.rotation.set(.18+.66*pace,Math.PI,.08*Math.sin(t*rate)*pace);
-      model.position.set(0,.07*Math.sin(t*2.4)-.12*pace,0);
-      const stroke=Math.sin(t*rate),kick=Math.sin(t*(rate*1.5));
-      upper.rotateZ(-.65-.55*pace+.55*stroke*pace);upper.rotateX(-.45*pace+.55*Math.cos(t*rate)*pace);
+      // Negative X pitch tilts the character belly-down, head-first toward -Z (forward).
+      model.rotation.set(-(.14+1.04*pace),Math.PI,.10*Math.sin(t*rate)*pace);
+      model.position.set(0,.05*Math.sin(t*2.5)+.72*pace,.42*pace);
+      const stroke=Math.sin(t*rate),kick=Math.sin(t*(rate*1.6));
+      const head=model.getObjectByName('head');
+      if(head)head.rotateX(-.65*pace);
+      upper.rotateZ(-.45-.35*pace+.30*stroke*pace);upper.rotateX(1.35*pace+.75*Math.cos(t*rate)*pace);
       const ual=model.getObjectByName('upperarml');
-      ual.rotateZ(.65+.55*pace+.55*stroke*pace);ual.rotateX(-.45*pace-.55*Math.cos(t*rate)*pace);
-      model.getObjectByName('upperlegl').rotateX(.18+.35*kick*(.35+.65*pace));
-      model.getObjectByName('upperlegr').rotateX(.18-.35*kick*(.35+.65*pace));
-      model.getObjectByName('lowerlegl').rotateX(-.25-.20*pace);
-      model.getObjectByName('lowerlegr').rotateX(-.25-.20*pace);
+      ual.rotateZ(.45+.35*pace+.30*stroke*pace);ual.rotateX(1.35*pace-.75*Math.cos(t*rate)*pace);
+      model.getObjectByName('upperlegl').rotateX(.15+.36*kick*(.35+.65*pace));
+      model.getObjectByName('upperlegr').rotateX(.15-.36*kick*(.35+.65*pace));
+      model.getObjectByName('lowerlegl').rotateX(-.22-.18*pace);
+      model.getObjectByName('lowerlegr').rotateX(-.22-.18*pace);
       return true;
     }
     if(wasSwimming){wasSwimming=false;resetPose()}
@@ -6002,7 +6005,7 @@ const rewardKey='magical-treehouse.lantern-twirl';
 let twirlUnlocked=false;
 try{twirlUnlocked=localStorage.getItem(rewardKey)==='earned'}catch{}
 let airborne=false,verticalSpeed=0,jumpHeld=false,liftTime=0,launchPad=-1,courseStep=-1;
-const lakeY=-47.0,swimY=-48.12,lakeBedY=-52.55;
+const lakeY=-47.0,swimY=-47.95,lakeBedY=-52.55;
 let swimming=false,swimMoveSpeed=0,swimVy=0,wadingStream=null;
 function inReservoir(x,z){return ((x/71.2)**2+((z-32)/97.2)**2)<=1}
 const goldenKey='magical-treehouse.golden-flower';
