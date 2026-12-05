@@ -5545,7 +5545,7 @@ function bringVillageToLife(){
     const points=new THREE.Points(geo,material);points.frustumCulled=false;parent.add(points);return data;
   }
   const steam=motes(stove,21,0xffeed0,.53,.42,false);
-  const teacherMagic=motes(garden,34,0xacecfd,.14,.94);
+  const teacherMagic=motes(garden,18,0xb8f0ff,.065,.68);
   const glints=motes(garden,58,0xffdb72,.19,.96);
   const flock=[];
   function wing(parent,side){
@@ -5712,8 +5712,9 @@ function bringVillageToLife(){
       glints.setXYZ(i,-3+Math.sin(a)*r+.4*Math.sin(t*.67+i),1+i%6+.53*Math.sin(t+i),8+Math.cos(a)*r+.5*Math.cos(t*.61+i));
     }glints.needsUpdate=true;
     for(let i=0;i<teacherMagic.count;i++){
-      const f=(t*.52+i/teacherMagic.count)%1,a=f*7+t;
-      teacherMagic.setXYZ(i,3.2+1.7*f+.23*Math.cos(a),1.24+1.45*Math.sin(f*Math.PI),9+.65*f+.25*Math.sin(a));
+      const seed=(i*.618034)%1,f=(t*.34+seed)%1,a=f*5.5+t*1.1+i*2.399;
+      const spread=(.06+.14*Math.sin(f*Math.PI))*(.5+.5*Math.sin(i*3.7));
+      teacherMagic.setXYZ(i,3.45+1.48*f+spread*Math.cos(a),1.15+.44*Math.sin(f*Math.PI)+.08*Math.sin(a*1.7),9.15+.52*f+spread*Math.sin(a));
     }teacherMagic.needsUpdate=true;
     for(let i=0;i<iron.count;i++){
       const age=(t*.71)%hammerCycle-.60-i*.003,f=age/.25,a=i*2.4;
