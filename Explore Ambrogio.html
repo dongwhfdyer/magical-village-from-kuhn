@@ -7499,6 +7499,50 @@ const wbFace=new THREE.Mesh(new THREE.PlaneGeometry(4.78,2.68),new THREE.MeshSta
 wbFace.position.set(0,2.42,.10);welcomeBoardGroup.add(wbFace);
 const welcomeBoardHit=new THREE.Mesh(new THREE.BoxGeometry(5.1,3.6,.85),flowerHitMat);
 welcomeBoardHit.position.set(0,2.3,0);welcomeBoardHit.userData.welcomeBoard=true;welcomeBoardGroup.add(welcomeBoardHit);
+
+// Grand Creator Billboard celebrating Kuhn beside the bridge & meadow overlook (6.8m x 3.8m).
+const kuhnBoardPos=new THREE.Vector3(6.2,.08,22.4);
+const kuhnBoardGroup=new THREE.Group();kuhnBoardGroup.name='Creator Billboard · Built by Kuhn';
+kuhnBoardGroup.position.copy(kuhnBoardPos);kuhnBoardGroup.rotation.y=-2.62;scene.add(kuhnBoardGroup);
+for(const sx of [-1,1]){
+  const post=new THREE.Mesh(new THREE.BoxGeometry(.28,4.95,.28),darkWoodMat);
+  post.position.set(sx*3.15,2.47,0);post.castShadow=post.receiveShadow=true;kuhnBoardGroup.add(post);
+  const fin=new THREE.Mesh(new THREE.SphereGeometry(.18,8,6),brassMat);
+  fin.position.set(sx*3.15,5.08,0);kuhnBoardGroup.add(fin);
+  const lan=new THREE.Mesh(new THREE.OctahedronGeometry(.18,0),boardLanternMat);
+  lan.position.set(sx*3.15,4.78,.42);kuhnBoardGroup.add(lan);
+}
+const kbFrame=new THREE.Mesh(new THREE.BoxGeometry(6.85,3.85,.22),darkWoodMat);
+kbFrame.position.set(0,3.05,0);kbFrame.castShadow=kbFrame.receiveShadow=true;kuhnBoardGroup.add(kbFrame);
+const kbRoof=new THREE.Mesh(new THREE.BoxGeometry(7.35,.20,.92),boardRoofMat);
+kbRoof.position.set(0,5.06,.10);kbRoof.rotation.x=.22;kbRoof.castShadow=true;kuhnBoardGroup.add(kbRoof);
+const kbCanvas=document.createElement('canvas');kbCanvas.width=1280;kbCanvas.height=700;
+const kbCtx=kbCanvas.getContext('2d');
+const kbGrad=kbCtx.createLinearGradient(0,0,0,700);
+kbGrad.addColorStop(0,'#17253d');kbGrad.addColorStop(1,'#243957');
+kbCtx.fillStyle=kbGrad;kbCtx.fillRect(0,0,1280,700);
+kbCtx.strokeStyle='#e0b24d';kbCtx.lineWidth=18;kbCtx.strokeRect(14,14,1252,672);
+kbCtx.strokeStyle='#fff0ba';kbCtx.lineWidth=4;kbCtx.strokeRect(34,34,1212,632);
+kbCtx.textAlign='center';
+kbCtx.fillStyle='#ffe28a';kbCtx.font='700 32px Georgia, serif';
+kbCtx.fillText('✦   MAGICAL TREEHOUSE VILLAGE   ✦',640,124);
+kbCtx.fillStyle='#c99838';kbCtx.fillRect(260,152,760,4);
+kbCtx.fillStyle='#fff8df';kbCtx.font='600 34px system-ui';
+kbCtx.fillText('WHO IS BUILDING THIS VILLAGE?',640,224);
+kbCtx.fillStyle='#ffd65a';kbCtx.font='900 124px Georgia, serif';
+kbCtx.fillText('KUHN',640,382);
+kbCtx.fillStyle='#e8effa';kbCtx.font='600 32px system-ui';
+kbCtx.fillText('Created & built by Kuhn — welcome to our shared magical world!',640,462);
+kbCtx.fillStyle='#c89736';kbCtx.fillRect(110,514,1060,104);
+kbCtx.fillStyle='#17253d';kbCtx.font='800 30px system-ui';
+kbCtx.fillText('github.com/dongwhfdyer/magical-village-from-kuhn',640,560);
+kbCtx.font='700 22px system-ui';
+kbCtx.fillText('★ Click this billboard to open the GitHub repository →',640,598);
+const kbTex=new THREE.CanvasTexture(kbCanvas);kbTex.colorSpace=THREE.SRGBColorSpace;
+const kbFace=new THREE.Mesh(new THREE.PlaneGeometry(6.52,3.56),new THREE.MeshStandardMaterial({map:kbTex,roughness:.82,emissive:0xffeec4,emissiveMap:kbTex,emissiveIntensity:0}));
+kbFace.position.set(0,3.05,.12);kuhnBoardGroup.add(kbFace);
+const kuhnBoardHit=new THREE.Mesh(new THREE.BoxGeometry(6.9,4.2,.9),flowerHitMat);
+kuhnBoardHit.position.set(0,3.0,0);kuhnBoardHit.userData.kuhnBoard=true;kuhnBoardGroup.add(kuhnBoardHit);
 const flowerRay=new THREE.Raycaster(),flowerPointer=new THREE.Vector2();
 let clickStart=null;
 canvas.addEventListener('pointerdown',e=>{if(e.isPrimary)clickStart={x:e.clientX,y:e.clientY}});
@@ -7509,9 +7553,11 @@ canvas.addEventListener('pointerup',e=>{
   const rect=canvas.getBoundingClientRect();
   flowerPointer.set(((e.clientX-rect.left)/rect.width)*2-1,-((e.clientY-rect.top)/rect.height)*2+1);
   flowerRay.setFromCamera(flowerPointer,cam);
-  const nHit=flowerRay.intersectObjects([boardHit,tentHit,teacherBoardHit,welcomeBoardHit],false);
+  const nHit=flowerRay.intersectObjects([boardHit,tentHit,teacherBoardHit,welcomeBoardHit,kuhnBoardHit],false);
   if(nHit.length){
-    if(nHit[0].object.userData?.welcomeBoard){
+    if(nHit[0].object.userData?.kuhnBoard){
+      window.open('https://github.com/dongwhfdyer/magical-village-from-kuhn','_blank','noopener,noreferrer');
+    }else if(nHit[0].object.userData?.welcomeBoard){
       if(plantedFlowers.has(appearance))renderFlowerCard(appearance);
       else{courseNotice.textContent='🌸 Click “Plant flower” below to introduce yourself and leave a note!';plantButton.focus()}
     }else if(nHit[0].object.userData?.teacherBoard)openTeacherModal();
@@ -8042,6 +8088,7 @@ function frame(now){
     boardFace.material.emissiveIntensity=.22*nightGlow;
     tbFace.material.emissiveIntensity=.28*nightGlow;
     wbFace.material.emissiveIntensity=.28*nightGlow;
+    kbFace.material.emissiveIntensity=.38*nightGlow;
     const closeTeacher=walking&&!swimming&&!piloting&&!inTent&&position.distanceTo(teacherBoardPos)<6.2;
     if(closeTeacher!==nearTeacherBoard){nearTeacherBoard=closeTeacher;hud()}
     const closeToBoard=walking&&!swimming&&!piloting&&!inTent&&position.distanceTo(noticePos)<4.6;
