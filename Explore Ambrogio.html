@@ -69,9 +69,9 @@ const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(36,1,.25,1100),r=n
 const atmos={
   time:{value:0},night:{value:0},twilight:{value:0},
   sunDir:{value:new THREE.Vector3(-50,105,55).normalize()},
-  skyTop:{value:new THREE.Color(0x7ca7cf)},
-  skyMid:{value:new THREE.Color(0xc5d5cf)},
-  skyHorizon:{value:new THREE.Color(0xeee5cc)},
+  skyTop:{value:new THREE.Color(0x5c93c8)},
+  skyMid:{value:new THREE.Color(0xb6d4de)},
+  skyHorizon:{value:new THREE.Color(0xf2e7ce)},
   fogColor:{value:new THREE.Color(0xe7d9b7)},
   fogDensity:{value:.0029},
   pixelHeight:{value:500}
@@ -85,9 +85,9 @@ const skyDome=new THREE.Mesh(new THREE.SphereGeometry(900,32,20),new THREE.Shade
   vertexShader:`varying vec3 vDir;void main(){vDir=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
   fragmentShader:`uniform float uTime,uNight,uTwilight;uniform vec3 uSunDir,uTop,uMid,uHorizon;varying vec3 vDir;
   float hash21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-  float noise2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
+  float skyNoise2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
     return mix(mix(hash21(i),hash21(i+vec2(1,0)),f.x),mix(hash21(i+vec2(0,1)),hash21(i+vec2(1,1)),f.x),f.y);}
-  float fbm(vec2 p){float v=0.0,a=0.52;for(int i=0;i<3;i++){v+=a*noise2(p);p=p*2.03+vec2(17.1,9.3);a*=0.48;}return v;}
+  float fbm(vec2 p){float v=0.0,a=0.52;for(int i=0;i<3;i++){v+=a*skyNoise2(p);p=p*2.03+vec2(17.1,9.3);a*=0.48;}return v;}
   void main(){
     vec3 d=normalize(vDir);
     float h=clamp(d.y,0.0,1.0);
@@ -98,15 +98,17 @@ const skyDome=new THREE.Mesh(new THREE.SphereGeometry(900,32,20),new THREE.Shade
     col+=glowCol*(pow(sunDot,7.0)*mix(.26,.42,uTwilight)*mix(1.0,.45,uNight)+pow(sunDot,90.0)*mix(.65,.95,uTwilight)*mix(1.0,.55,uNight));
     float disc=smoothstep(.9988,.9995,sunDot);
     col=mix(col,mix(vec3(1.0,.97,.88),vec3(.92,.96,1.0),uNight)*1.35,disc*smoothstep(-.02,.08,d.y));
-    if(d.y>0.02){
-      vec2 cuv=d.xz/(d.y+0.24)*1.35+vec2(uTime*.0065,-uTime*.0032);
+    if(d.y>-.065){
+      vec2 cuv=d.xz/(d.y+0.38)*1.82+vec2(uTime*.0065,-uTime*.0032);
       float c=fbm(cuv)*0.65+fbm(cuv*2.1-vec2(uTime*.004,0.0))*0.35;
-      float cloud=smoothstep(0.50,0.78,c)*smoothstep(0.02,0.22,d.y)*(1.0-smoothstep(0.78,0.98,d.y));
-      vec3 cloudDay=mix(vec3(.96,.94,.88),vec3(1.0,.98,.94),smoothstep(0.55,0.82,c));
+      float plume=fbm(cuv*1.57+vec2(3.2,7.4)-vec2(.009*uTime,0.0));
+      c=max(c,plume*.89+.055)+.065*(1.0-smoothstep(.04,.34,h));
+      float cloud=smoothstep(.48,.585,c)*smoothstep(-.065,.085,d.y)*(1.0-smoothstep(0.78,0.98,d.y));
+      vec3 cloudDay=mix(vec3(.49,.64,.78),vec3(1.39,1.31,1.12),smoothstep(.48,.655,c+.06*d.y));
       vec3 cloudDusk=mix(vec3(.88,.54,.44),vec3(1.0,.82,.56),pow(sunDot,2.0));
       vec3 cloudNight=vec3(.19,.27,.42);
       vec3 cloudCol=mix(mix(cloudDay,cloudDusk,uTwilight*.88),cloudNight,uNight);
-      col=mix(col,cloudCol,cloud*mix(.52,.28,uNight));
+      col=mix(col,cloudCol,cloud*mix(.91,.30,uNight));
     }
     float starFade=smoothstep(.15,.95,uNight+uTwilight*.32)*smoothstep(.04,.28,d.y);
     if(starFade>0.005){
@@ -377,6 +379,69 @@ function makeWaterfall(){
   grotto.add(seabed);
   // 2. Sunken ancient temple colonnade & broken ruins.
   const archMat=new THREE.MeshStandardMaterial({color:0x3c595c,flatShading:true,roughness:.88});
+  // Project a moving interference pattern onto the actual dunes and masonry.
+  for(const mat of [seabed.material,archMat]){
+    mat.onBeforeCompile=shader=>{
+      shader.uniforms.tide=clock;
+      shader.vertexShader='varying vec3 reefPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nreefPoint=(modelMatrix*vec4(position,1.0)).xyz;');
+      shader.fragmentShader='varying vec3 reefPoint; uniform float tide;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        vec2 wave=reefPoint.xz*1.65+vec2(.26,.39)*(reefPoint.y+73.8);
+        wave+=.72*sin(wave.yx*1.12+tide*.52)+.34*cos(wave*.87-tide*.69);
+        // The difference between the nearest two wave centres traces a network of focused light.
+        vec2 cell=floor(wave*.24),localUV=fract(wave*.24);
+        float nearest=8.0,second=8.0;
+        for(int row=-1;row<=1;row++)for(int col=-1;col<=1;col++){
+          vec2 offset=vec2(float(col),float(row));
+          vec2 phase=mat2(32.61,17.18,71.23,23.74)*(cell+offset);
+          vec2 delta=offset+.5+.36*sin(phase+tide*.59)-localUV;
+          float dist2=dot(delta,delta);
+          second=min(second,max(nearest,dist2));
+          nearest=min(nearest,dist2);
+        }
+        float web=exp(-24.0*(second-nearest))+.23*exp(-6.0*(second-nearest));
+        totalEmissiveRadiance+=vec3(.065,.51,.49)*web*(.72+.28*cos(wave.y*.34+tide*.47));`);
+    };
+  }
+  // Each ray has a continuous, swept wing membrane, paired cephalic fins and a whip tail.
+  const rays=[];
+  const raySkin=new THREE.MeshStandardMaterial({color:0x187c99,emissive:0x086380,transparent:true,opacity:.86,
+    flatShading:true,side:THREE.DoubleSide,roughness:.43});
+  const freckles=new THREE.MeshBasicMaterial({color:0x99fff4});
+  for(let i=0;i<3;i++){
+    const ray=new THREE.Group();ray.visible=false;grotto.add(ray);ray.scale.setScalar(1.1-i*.14);
+    const wing=new THREE.PlaneGeometry(2,1,32,8),p=wing.attributes.position;
+    for(let j=0;j<p.count;j++){
+      const u=p.getX(j),a=Math.abs(u),v=p.getY(j)+.5;
+      p.setXYZ(j,u*4.6,0,(v-.5)*3.95*(1-.985*a)**1.38+.81*a*a);
+    }
+    craftMesh(ray,wing,raySkin,0,0,0);
+    craftOval(ray,raySkin,0,0,-.25,.86,.32,1.65);
+    for(const s of [-1,1]){
+      craftOval(ray,raySkin,.48*s,.025,-1.93,.156,.138,.57).rotation.y=-s*.26;
+      craftOval(ray,freckles,.65*s,.135,-1.12,.078,.06,.107);
+    }
+    const tail=new THREE.CatmullRomCurve3([[0,0,1],[0,.08,2],[.28,.26,3.8],[.16,.52,5.4]].map(v=>new THREE.Vector3(...v)));
+    craftMesh(ray,new THREE.TubeGeometry(tail,18,.042,6),raySkin,0,0,0);
+    const spots=new THREE.InstancedMesh(new THREE.SphereGeometry(.06,6,4),freckles,48);ray.add(spots);
+    rays.push({ray,wing,p,spots});
+  }
+  function glide(time){
+    rays.forEach(({ray,wing,p,spots},i)=>{
+      const a=time*(.067+i*.009)+i*2.094,r=14+4*i,beat=time*1.36+i*2;
+      ray.position.set(4+r*Math.cos(a),-56-2.5*i+.7*Math.sin(beat*.5),34+r*Math.sin(a));
+      ray.rotation.set(.045*Math.sin(beat),Math.PI-a,.09,'YXZ');
+      const lift=(x,z)=>.057*x*x*Math.sin(beat-.48*Math.abs(x)-z*.45)+.18*Math.cos(z*1.6)*(1-Math.abs(x)/4.6);
+      for(let j=0;j<p.count;j++)p.setY(j,lift(p.getX(j),p.getZ(j)));
+      p.needsUpdate=true;wing.computeVertexNormals();
+      for(let j=0;j<48;j++){
+        const x=(j%2?1:-1)*(1.01+(j%24)*.13),z=.81*(x/4.6)**2+(j<24?-.68:.43)*(1-Math.abs(x)/4.6)**1.38;
+        spots.setMatrixAt(j,rDummy.matrix.makeTranslation(x,lift(x,z),z));
+      }
+      spots.instanceMatrix.needsUpdate=true;
+    });
+  }
   const crystalMat=new THREE.MeshStandardMaterial({color:0x4ff5e6,emissive:0x22d9cc,emissiveIntensity:1.25,flatShading:true,roughness:.22});
   for(let i=0;i<14;i++){
     const a=i*Math.PI*2/14,rad=27+(i%3)*4;
@@ -534,7 +599,9 @@ function makeWaterfall(){
     animate:time=>{
       clock.value=time;
       pearls.visible=cam.position.y<-46;
+      for(const {ray} of rays)ray.visible=pearls.visible;
       if(pearls.visible){
+        glide(time);
         for(let i=0;i<pearls.count;i++){
           const v=vents[Math.floor(i/6)],f=(i*.618+time*.19)%1,a=i*2.4+time*.7;
           rDummy.position.set(v.x+.48*Math.sin(a),v.y+4*f,v.z+.48*Math.cos(a));
@@ -665,9 +732,9 @@ const fireflies=new THREE.Points(moteGeo,new THREE.ShaderMaterial({
     #include <colorspace_fragment>
   }`
 }));fireflies.name='Village fireflies and sun motes';fireflies.frustumCulled=false;scene.add(fireflies);
-const skyTopDay=new THREE.Color(0x7ca7cf),skyTopDusk=new THREE.Color(0x31436a),skyTopNight=new THREE.Color(0x0b1630);
-const skyMidDay=new THREE.Color(0xc7d6ce),skyMidDusk=new THREE.Color(0xd77d62),skyMidNight=new THREE.Color(0x162748);
-const skyHorDay=new THREE.Color(0xeee5cc),skyHorDusk=new THREE.Color(0xffbe7b),skyHorNight=new THREE.Color(0x24385c);
+const skyTopDay=new THREE.Color(0x4286cc),skyTopDusk=new THREE.Color(0x31436a),skyTopNight=new THREE.Color(0x0b1630);
+const skyMidDay=new THREE.Color(0x98c9e4),skyMidDusk=new THREE.Color(0xd77d62),skyMidNight=new THREE.Color(0x162748);
+const skyHorDay=new THREE.Color(0xf4ecd6),skyHorDusk=new THREE.Color(0xffbe7b),skyHorNight=new THREE.Color(0x24385c);
 const sunDayPos=new THREE.Vector3(-50,105,55),sunDuskPos=new THREE.Vector3(-96,34,46),sunNightPos=new THREE.Vector3(44,94,-48);
 const rimDayCol=new THREE.Color(0xcfe0ff),rimDuskCol=new THREE.Color(0xffb58a),rimNightCol=new THREE.Color(0x5d7bb8);
 const windows=materials.find(m=>m.map?.image===textures[g.images.findIndex(i=>i.name==='window')]?.image);
@@ -6085,21 +6152,157 @@ const mahavira=new THREE.Group();mahavira.name='Mahavira Hall · 大雄宝殿';
 mahavira.position.set(-13.0,0,-4.4);scene.add(mahavira);
 const tileCanvas=document.createElement('canvas');tileCanvas.width=256;tileCanvas.height=256;
 const tlCtx=tileCanvas.getContext('2d');
-tlCtx.fillStyle='#c98b1e';tlCtx.fillRect(0,0,256,256);
+const glaze=tlCtx.createLinearGradient(0,0,0,256);
+['#9b4913','#f6ae31','#ffe39a','#dc7614','#aa4b0a'].forEach((v,i)=>glaze.addColorStop(i/4,v));
+tlCtx.fillStyle=glaze;tlCtx.fillRect(0,0,256,256);
 for(let x=0;x<256;x+=16){
-  tlCtx.fillStyle='#e8b43c';tlCtx.fillRect(x+2,0,10,256);
+  tlCtx.fillStyle='#ffe88ca6';tlCtx.fillRect(x+2,0,4,256);
+  tlCtx.fillStyle='#9d391245';tlCtx.fillRect(x+10,0,4,256);
   tlCtx.fillStyle='#8c570c';tlCtx.fillRect(x+14,0,2,256);
 }
 for(let y=0;y<256;y+=24){tlCtx.fillStyle='#78480a55';tlCtx.fillRect(0,y+21,256,3)}
 const glazeTileTex=new THREE.CanvasTexture(tileCanvas);glazeTileTex.colorSpace=THREE.SRGBColorSpace;
 glazeTileTex.wrapS=glazeTileTex.wrapT=THREE.RepeatWrapping;glazeTileTex.repeat.set(5,3);
 
-const marbleMat=new THREE.MeshStandardMaterial({color:0xeee7d8,roughness:.85,flatShading:true});
-const vermilionMat=new THREE.MeshStandardMaterial({color:0x9b1c1a,roughness:.62,flatShading:true});
-const templeGoldMat=new THREE.MeshStandardMaterial({color:0xffcf48,emissive:0xc98310,emissiveIntensity:.32,metalness:.68,roughness:.26,flatShading:true});
+// Painted surfaces use a shared palette of cinnabar, aged gold and kingfisher blue.
+function villagePaint(paint,rx=1,ry=1){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=512;
+  paint(canvas.getContext('2d'));
+  const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(rx,ry);map.anisotropy=4;
+  return map;
+}
+function craftMesh(parent,geo,mat,x,y,z){
+  const mesh=new THREE.Mesh(geo,mat);mesh.position.set(x,y,z);parent.add(mesh);return mesh;
+}
+function craftBox(parent,mat,x,y,z,w,h,d){
+  return craftMesh(parent,new THREE.BoxGeometry(w,h,d),mat,x,y,z);
+}
+function craftOval(parent,mat,x,y,z,w,h,d){
+  const m=craftMesh(parent,new THREE.SphereGeometry(1,24,16),mat,x,y,z);m.scale.set(w,h,d);return m;
+}
+function craftInstances(parent,geo,mat,count,place){
+  const mesh=new THREE.InstancedMesh(geo,mat,count);
+  for(let i=0;i<count;i++){
+    const o=new THREE.Object3D();place(o,i,mesh);o.updateMatrix();mesh.setMatrixAt(i,o.matrix);
+  }
+  parent.add(mesh);return mesh;
+}
+const mistDisc=villagePaint(c=>{
+  const g=c.createRadialGradient(256,256,0,256,256,256);
+  for(const [r,a] of [[0,1],[.2,.43],[.55,.11],[1,0]])g.addColorStop(r,'rgba(255,255,255,'+a+')');
+  c.fillStyle=g;c.fillRect(0,0,512,512);
+});
+function craftGlow(parent,x,y,z,size,mat){
+  const sprite=new THREE.Sprite(mat);sprite.position.set(x,y,z);sprite.scale.setScalar(size);parent.add(sprite);
+}
+const silkMotions=[],votiveFlames=[];
+const wovenGold=villagePaint(c=>{
+  c.fillStyle='#85152a';c.fillRect(0,0,512,512);
+  for(let x=0;x<512;x+=64){
+    c.fillStyle='#17605d';c.fillRect(x,16,64,480);
+    c.fillStyle='#e9ae51';c.fill(new Path2D('M'+x+' 256l32 -210 32 210 -32 210Z'));
+    c.fillStyle='#882031';c.fillRect(x+24,190,16,132);
+  }
+},2,1);
+{
+const gilt='#ffda82',ink='#35171b',jade='#11616a';
+function wash(c,...colors){
+  const g=c.createLinearGradient(0,0,512,0);
+  colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));c.fillStyle=g;c.fillRect(0,0,512,512);
+}
+function grain(c,length=3){
+  for(let i=0;i<27000;i++){
+    c.fillStyle=i%2?'#fff4bd16':'#2d101016';c.fillRect(Math.random()*512,Math.random()*512,1,Math.random()*length);
+  }
+}
+function ring(c,r,color,width){
+  c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.strokeStyle=color;c.lineWidth=width;c.stroke();
+}
+function rosette(c,x,y,r,n,color){
+  c.save();c.translate(x,y);c.scale(r/100,r/100);
+  for(let i=0;i<n;i++){
+    c.rotate(2*Math.PI/n);
+    c.fillStyle=i%2?color:'#d88735';c.strokeStyle=gilt;c.lineWidth=2;
+    const p=new Path2D('M0 0 Q-29 -58 0 -100 Q29 -58 0 0 M0 -26 L0 -88');
+    c.fill(p);c.stroke(p);
+  }
+  ring(c,12,gilt,15);c.restore();
+}
+function scroll(c,x,y,s){
+  c.save();c.translate(x,y);c.scale(s,s);c.strokeStyle=gilt;c.lineWidth=3;
+  c.stroke(new Path2D('M-64 12 Q-22 11 -23 -5 C-23 -26 10 -28 10 -8 C10 4 -6 5 -5 -6 M-49 19 Q-8 19 5 10 C18 2 29 14 38 3 Q53 -14 62 4 M-20 26 Q6 13 30 24'));
+  c.restore();
+}
+const marbleFloorTex=villagePaint(c=>{
+  c.fillStyle='#655e50';c.fillRect(0,0,512,512);
+  for(let x=0;x<512;x+=256)for(let y=0;y<512;y+=256){
+    c.fillStyle='#fff2cf';c.fillRect(x+2,y+2,252,252);
+    c.fillStyle=x===y?'#e3d6bb':'#c5cebc';c.fillRect(x+5,y+5,248,248);
+    c.strokeStyle='#89795588';c.lineWidth=2;c.strokeRect(x+13,y+13,230,230);
+    for(let i=0;i<12;i++){
+      c.strokeStyle='#786f5910';c.lineWidth=Math.random()*7;c.beginPath();c.moveTo(x+4,y+Math.random()*240);
+      c.bezierCurveTo(x+112,y+80,x+103,y+180,x+249,y+Math.random()*245);c.stroke();
+    }
+    c.globalAlpha=.38;rosette(c,x+128,y+128,29,8,'#708d80');c.globalAlpha=1;
+  }
+  grain(c);
+},5,6);
+const templeWallTex=villagePaint(c=>{
+  wash(c,'#461116','#9b2119','#c84224','#9f201a','#74101a','#461116');
+  grain(c,22);
+  for(const y of [0,365,495]){
+    c.fillStyle=ink;c.fillRect(0,y,512,18);c.fillStyle='#c98739';c.fillRect(0,y+4,512,3);
+  }
+  for(let x=0;x<512;x+=128){
+    c.fillStyle='#4a1b19';c.fillRect(x,380,128,115);
+    c.strokeStyle='#ae6230';c.lineWidth=5;c.strokeRect(x+8,386,112,102);rosette(c,x+64,437,39,8,jade);
+  }
+  c.strokeStyle='#e6a346';c.lineWidth=3;c.strokeRect(20,25,472,328);
+  for(const sx of [-1,1])for(const sy of [-1,1]){
+    c.save();c.translate(sx<0?492:20,sy<0?353:25);c.scale(sx,sy);
+    c.stroke(new Path2D('M0 86 H16 V16 H78 V53 H40 V32 H61 M0 68 H93 V0 M110 0 V18 H155'));c.restore();
+  }
+},3,1);
+const brocade=villagePaint(c=>{
+  wash(c,'#47102a','#a31b2b','#761129','#a62126','#47102a');
+  for(let y=0;y<512;y+=32)for(let x=0;x<512;x+=32){
+    c.strokeStyle='#fcb75333';c.stroke(new Path2D('M'+x+' '+y+'l16 16 -16 16 -16 -16Z'));
+  }
+  for(const x of [8,24,67,445,488,504]){
+    c.fillStyle=gilt;c.fillRect(x-3,0,6,512);
+  }
+  for(let y=32;y<512;y+=64)for(const x of [45,467])rosette(c,x,y,19,6,jade);
+  for(const y of [54,458])for(const x of [150,256,362])scroll(c,x,y,.76);
+  c.save();c.translate(256,256);ring(c,148,gilt,5);ring(c,136,jade,12);ring(c,126,gilt,3);c.restore();
+  rosette(c,256,256,118,16,'#eea04f');rosette(c,256,256,74,12,jade);grain(c);
+});
+function painted(map,light=.12){
+  return new THREE.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:light,roughness:.54});
+}
+const marbleMat=painted(marbleFloorTex),vermilionMat=painted(templeWallTex);
+const carvedStone=painted(villagePaint(c=>{
+  wash(c,'#a7ad9c','#ece2ca','#d6d5b9','#ebdec2','#9ca999');grain(c,6);
+  c.strokeStyle='#a69772';c.lineWidth=9;c.strokeRect(16,16,480,480);
+  c.globalAlpha=.53;rosette(c,256,256,196,12,'#818873');
+}),.08);
+const pillarMat=painted(villagePaint(c=>{
+  wash(c,'#50101a','#9b1715','#ba311a','#87120e','#61101b');grain(c,26);
+  for(const y of [46,456])for(const x of [64,192,320,448])scroll(c,x,y,.84);
+}));
+const beamTex=villagePaint(c=>{wash(c,'#241319','#784028','#37191a','#63311e','#271116');grain(c,48)});
+const timber=painted(beamTex),silk=painted(brocade,.24);
+const enamel=painted(villagePaint(c=>{
+  wash(c,'#08373e','#12706c','#143e46');grain(c);
+  for(let i=0;i<4;i++){scroll(c,64+i*128,80,1);scroll(c,64+i*128,432,1)}
+  rosette(c,256,256,155,12,'#459b92');
+  c.strokeStyle=gilt;c.lineWidth=13;c.strokeRect(12,12,488,488);
+},5,1),.22);
+const templeGoldMat=painted(villagePaint(c=>{wash(c,'#ad5816','#ffde81','#e6982b','#ffcf58','#ab5314');grain(c)}),.27);
+templeGoldMat.metalness=.35;templeGoldMat.roughness=.34;
 const roofTileMat=new THREE.MeshStandardMaterial({map:glazeTileTex,color:0xf5c84c,roughness:.42,metalness:.25,flatShading:false,side:THREE.DoubleSide});
-const eaveUnderMat=new THREE.MeshStandardMaterial({color:0x1b4d3e,roughness:.75,flatShading:true});
-const palaceLanternMat=new THREE.MeshStandardMaterial({color:0xe82c24,emissive:0xff5a22,emissiveIntensity:1.1,roughness:.35});
+const eaveUnderMat=enamel;
+
 const mSolid=[];
 const addM=(geo,mat,x,y,z,solid=false,rx=0,ry=0,rz=0)=>{
   const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);
@@ -6111,25 +6314,85 @@ addM(new THREE.BoxGeometry(9.6,.34,10.8),marbleMat,0,.51,0,true);
 for(let s=0;s<4;s++)addM(new THREE.BoxGeometry(3.8,.17,.36),marbleMat,0,.085+s*.17,6.35-s*.34,true);
 // Marble front balustrades flanking the stairs.
 for(const sx of [-1,1]){
-  addM(new THREE.BoxGeometry(2.8,.62,.16),marbleMat,sx*3.3,1.0,5.28,true);
-  for(const pz of [5.28,2.2,-1.2,-4.6])addM(new THREE.BoxGeometry(.22,.82,.22),marbleMat,sx*4.68,1.08,pz,true);
-  addM(new THREE.BoxGeometry(.16,.62,10.4),marbleMat,sx*4.68,1.0,0,true);
+  addM(new THREE.BoxGeometry(2.8,.62,.16),carvedStone,sx*3.3,1.0,5.28,true);
+  for(const pz of [5.28,2.2,-1.2,-4.6])addM(new THREE.BoxGeometry(.22,.82,.22),carvedStone,sx*4.68,1.08,pz,true);
+  addM(new THREE.BoxGeometry(.16,.62,10.4),carvedStone,sx*4.68,1.0,0,true);
 }
 // 2. 12 towering vermilion lacquer pillars + stone plinths + dougong eaves brackets.
 for(const px of [-3.9,-1.5,1.5,3.9])for(const pz of [3.8,-3.8]){
-  addM(new THREE.CylinderGeometry(.32,.36,.16,8),marbleMat,px,.76,pz,false);
-  addM(new THREE.CylinderGeometry(.22,.25,4.4,10),vermilionMat,px,2.98,pz,true);
+  addM(new THREE.CylinderGeometry(.32,.36,.16,8),carvedStone,px,.76,pz,false);
+  addM(new THREE.CylinderGeometry(.22,.25,4.4,20),pillarMat,px,2.98,pz,true);
 }
 for(const px of [-3.9,3.9])for(const pz of [1.25,-1.25]){
-  addM(new THREE.CylinderGeometry(.32,.36,.16,8),marbleMat,px,.76,pz,false);
-  addM(new THREE.CylinderGeometry(.22,.25,4.4,10),vermilionMat,px,2.98,pz,true);
+  addM(new THREE.CylinderGeometry(.32,.36,.16,8),carvedStone,px,.76,pz,false);
+  addM(new THREE.CylinderGeometry(.22,.25,4.4,20),pillarMat,px,2.98,pz,true);
 }
 // Vermilion hall walls (East, West, North) with golden lattice windows + open grand triple-bay entrance.
 addM(new THREE.BoxGeometry(.28,4.3,7.6),vermilionMat,-3.9,2.85,0,true);
 addM(new THREE.BoxGeometry(.28,4.3,7.6),vermilionMat,3.9,2.85,0,true);
 addM(new THREE.BoxGeometry(8.0,4.3,.32),vermilionMat,0,2.85,-3.85,true);
-const latWinMat=new THREE.MeshStandardMaterial({color:0xffe49e,emissive:0xffaa38,emissiveIntensity:.35,roughness:.4});
-for(const sx of [-1,1])for(const wz of [-1.8,1.8])addM(new THREE.BoxGeometry(.34,1.65,1.45),latWinMat,sx*3.9,2.65,wz,false);
+// Paper and stepped lattice are painted together so the fine bars stay legible at a distance.
+const latWinMat=painted(villagePaint(c=>{
+  wash(c,'#c27034','#ffde91','#fff1bf','#ffdf94','#ca7532');grain(c,12);
+  for(let x=0;x<512;x+=128)for(let y=0;y<512;y+=128){
+    c.save();c.translate(x,y);
+    const bars=new Path2D('M0 0H128V128H0Z M0 34H34V0 M94 0V34H128 M0 94H34V128 M94 128V94H128 M34 34H94V94H34Z M64 34V94 M34 64H94');
+    c.strokeStyle='#ac612c';c.lineWidth=12;c.stroke(bars);c.strokeStyle='#291419';c.lineWidth=8;c.stroke(bars);c.restore();
+  }
+}),.84);
+for(const sx of [-1,1])for(const z of [-2.51,0,2.51]){
+  addM(new THREE.BoxGeometry(.36,1.94,1.54),latWinMat,sx*3.9,2.72,z);
+  for(const side of [-1,1]){
+    craftBox(mahavira,timber,sx*3.9,2.72,z+side*.84,.5,2.2,.14);
+    craftBox(mahavira,enamel,sx*3.9,2.72+side*1.04,z,.56,.15,1.93);
+    craftBox(mahavira,templeGoldMat,sx*3.9,2.72+side*.96,z,.41,.034,1.6);
+  }
+  craftBox(mahavira,timber,sx*3.9,2.72,z,.43,1.94,.052);
+}
+const runner=brocade.clone();runner.repeat.y=2.5;
+craftBox(mahavira,painted(runner),0,.689,3.02,1.97,.016,4.78);
+const pillarBands=[];
+for(const x of [-3.9,-1.5,1.5,3.9])for(const z of Math.abs(x)>2?[-3.8,-1.25,1.25,3.8]:[-3.8,3.8]){
+  for(const y of [.91,1.11,4.18,4.34])pillarBands.push([x,y,z]);
+}
+craftInstances(mahavira,new THREE.CylinderGeometry(.25,.26,.067,20),templeGoldMat,pillarBands.length,(o,i)=>{
+  o.position.fromArray(pillarBands[i]);if(o.position.y<2)o.scale.set(1.08,1,1.08);
+});
+// Recessed lotus caisson, with cloud scrolls over a star of overlapping petals.
+function sacredWheel(flames){
+  return villagePaint(c=>{
+    c.translate(256,256);
+    const g=c.createRadialGradient(0,0,15,0,0,253);
+    ['#fff7ad','#ffd459','#f38924','#be3721','#164355','#092938'].forEach((color,i)=>g.addColorStop(i/5,color));
+    c.fillStyle=g;c.beginPath();c.arc(0,0,flames?208:256,0,7);c.fill();
+    for(let i=0;i<48;i++){
+      c.rotate(Math.PI/24);
+      c.fillStyle=i%2?'#ffbd3d':'#ad3118';c.strokeStyle=gilt;c.lineWidth=2;
+      if(flames){
+        const fire=new Path2D('M-14 -197 Q-23 -216 -4 -230 Q6 -238 0 -254 Q21 -238 12 -215 Q24 -219 14 -197Z M-4 -201 Q-10 -210 5 -228');
+        c.fill(fire);c.stroke(fire);
+      }
+      c.fillStyle='#fff6ac8c';c.fill(new Path2D('M0 0 L-5 -155 H5Z'));
+      if(i%3===0)scroll(c,0,-177,.54);
+    }
+    for(const r of [105,111,150,156,197,204])ring(c,r,gilt,r===204?6:2);
+    rosette(c,0,0,148,24,flames?'#f59b24':'#1d9391');
+    rosette(c,0,0,103,16,flames?'#ffdb60':'#176273');
+    rosette(c,0,0,60,12,'#ffed91');
+  });
+}
+const coffer=painted(villagePaint(c=>{
+  wash(c,'#0a242c','#165457','#0a242c');grain(c);
+  rosette(c,256,256,192,12,jade);c.strokeStyle='#dda453';c.lineWidth=12;c.strokeRect(28,28,456,456);
+},6,6),.34);
+craftBox(mahavira,coffer,0,4.709,0,7.8,.05,7.8);
+for(let i=-3;i<=3;i++)for(const a of [0,Math.PI/2]){
+  const beam=craftBox(mahavira,timber,a?i*1.3:0,4.61,a?0:i*1.3,7.8,.15,.098);beam.rotation.y=a;
+}
+for(const [r,y,m] of [[1.52,4.52,templeGoldMat],[1.45,4.48,enamel],[1.32,4.44,templeGoldMat]]){
+  craftMesh(mahavira,new THREE.CylinderGeometry(r,r,.08,8),m,0,y,.3).rotation.y=Math.PI/8;
+}
+craftMesh(mahavira,new THREE.CircleGeometry(1.22,64),painted(sacredWheel(false),.55),0,4.392,.3).rotation.x=Math.PI/2;
 // Ornate emerald-and-gold dougong frieze beam around the eaves.
 addM(new THREE.BoxGeometry(8.6,.48,8.4),eaveUnderMat,0,5.08,0,false);
 addM(new THREE.BoxGeometry(8.8,.16,8.6),templeGoldMat,0,4.82,0,false);
@@ -6185,60 +6448,157 @@ pqCtx.fillText('大 雄 宝 殿',256,102);
 const pqTex=new THREE.CanvasTexture(pqCanvas);pqTex.colorSpace=THREE.SRGBColorSpace;
 const plaque=new THREE.Mesh(new THREE.BoxGeometry(3.2,1.15,.16),new THREE.MeshStandardMaterial({map:pqTex,emissive:0xffd86b,emissiveMap:pqTex,emissiveIntensity:.35,roughness:.4}));
 plaque.position.set(0,4.45,5.32);plaque.rotation.x=.16;mahavira.add(plaque);
-// Twin glowing red palace lanterns flanking the grand entrance.
+const palaceLanternMat=painted(villagePaint(c=>{
+  wash(c,'#9d1023','#ed2814','#fb5521','#e52110','#9d1023');
+  for(const y of [116,396])for(let i=0;i<4;i++)scroll(c,64+128*i,y,.93);
+  c.fillStyle=gilt;c.font='bold 90px "Songti SC",serif';c.textAlign='center';
+  for(let i=0;i<4;i++)c.fillText('福',64+128*i,288);grain(c);
+}),.96);
+const amberMist=new THREE.SpriteMaterial({map:mistDisc,color:0xff9135,transparent:true,opacity:.48,blending:THREE.AdditiveBlending,depthWrite:false});
 for(const sx of [-1,1]){
-  const lg=new THREE.Group();lg.position.set(sx*1.95,4.15,4.05);
-  lg.add(new THREE.Mesh(new THREE.SphereGeometry(.34,10,8),palaceLanternMat));
-  const capT=new THREE.Mesh(new THREE.CylinderGeometry(.18,.22,.10,8),templeGoldMat);capT.position.y=.32;lg.add(capT);
-  const capB=new THREE.Mesh(new THREE.CylinderGeometry(.20,.16,.10,8),templeGoldMat);capB.position.y=-.32;lg.add(capB);
-  const tassel=new THREE.Mesh(new THREE.CylinderGeometry(.04,.07,.35,6),templeGoldMat);tassel.position.y=-.54;lg.add(tassel);
-  mahavira.add(lg);
+  const lg=new THREE.Group();lg.position.set(sx*2.05,4.74,4.08);mahavira.add(lg);silkMotions.push(lg);
+  craftOval(lg,palaceLanternMat,0,-.67,0,.39,.43,.39);
+  for(const y of [-.29,-1.05])craftMesh(lg,new THREE.CylinderGeometry(.21,.21,.09,16),templeGoldMat,0,y,0);
+  craftMesh(lg,new THREE.CylinderGeometry(.021,.021,.27),templeGoldMat,0,-.13,0);
+  craftMesh(lg,new THREE.CylinderGeometry(.04,.082,.36,12),silk,0,-1.27,0);
+  craftInstances(lg,new THREE.TorusGeometry(.395,.008,5,30),templeGoldMat,6,(o,i)=>{
+    o.position.y=-.67;o.scale.y=1.1;o.rotation.y=i*Math.PI/6;
+  });
+  craftGlow(lg,0,-.67,.24,1.72,amberMist);
 }
-// 4. Sacred Interior: Towering Golden Shakyamuni Buddha (金身大佛) + Lotus Throne + Halo + Cushions.
 const altar=new THREE.Group();altar.position.set(0,.68,-2.55);mahavira.add(altar);
-const throne=new THREE.Mesh(new THREE.CylinderGeometry(1.45,1.72,.82,12),templeGoldMat);throne.position.y=.41;altar.add(throne);
-const lotusBase=new THREE.Mesh(new THREE.CylinderGeometry(1.35,.95,.36,12),new THREE.MeshStandardMaterial({color:0xf4a0b5,emissive:0xd46a82,emissiveIntensity:.2,flatShading:true}));
-lotusBase.position.y=.98;altar.add(lotusBase);
-// Seated Golden Buddha figure.
-const bLegs=new THREE.Mesh(new THREE.SphereGeometry(.95,10,7),templeGoldMat);bLegs.scale.set(1.18,.45,.82);bLegs.position.y=1.35;altar.add(bLegs);
-const bTorso=new THREE.Mesh(new THREE.CylinderGeometry(.52,.72,1.25,10),templeGoldMat);bTorso.position.y=2.05;altar.add(bTorso);
-const bHead=new THREE.Mesh(new THREE.SphereGeometry(.44,10,8),templeGoldMat);bHead.position.y=2.98;altar.add(bHead);
-const bCrown=new THREE.Mesh(new THREE.SphereGeometry(.18,8,6),templeGoldMat);bCrown.position.y=3.44;altar.add(bCrown);
-// Radiant golden mandorla halo (背光).
-const haloRing=new THREE.Mesh(new THREE.TorusGeometry(1.42,.12,8,24),templeGoldMat);haloRing.position.set(0,2.55,-.38);altar.add(haloRing);
-const haloDisc=new THREE.Mesh(new THREE.CircleGeometry(1.36,24),new THREE.MeshBasicMaterial({color:0xffe488,transparent:true,opacity:.32,side:THREE.DoubleSide}));
-haloDisc.position.set(0,2.55,-.42);altar.add(haloDisc);
-const buddhaLight=new THREE.PointLight(0xffcf66,4.8,14);buddhaLight.position.set(0,2.8,1.5);altar.add(buddhaLight);
-// Interior focal architecture: a deep lacquered shrine wall makes the quiet strength visible.
-const shrineBackMat=new THREE.MeshStandardMaterial({color:0x5e1014,roughness:.72,flatShading:true});
-addM(new THREE.BoxGeometry(6.8,3.8,.22),shrineBackMat,0,3.0,-3.52,false);
-for(const sx of [-1,1]){
-  addM(new THREE.CylinderGeometry(.18,.24,3.9,10),templeGoldMat,sx*2.65,3.0,-3.35,false);
-  addM(new THREE.SphereGeometry(.28,10,8),templeGoldMat,sx*2.65,4.95,-3.35,false);
+const gold=templeGoldMat;
+function turned(parent,mat,profile,x=0,y=0,z=0){
+  const geo=new THREE.LatheGeometry(profile.map(([r,h])=>new THREE.Vector2(r,h)),48);
+  return craftMesh(parent,geo,mat,x,y,z);
 }
-for(let i=-2;i<=2;i++){
-  const beam=addM(new THREE.BoxGeometry(.12,3.25,.08),templeGoldMat,i*1.15,3.0,-3.38,false);
-  beam.rotation.z=(i%2)*.035;
+function cord(parent,mat,r,points){
+  const path=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+  return craftMesh(parent,new THREE.TubeGeometry(path,24,r,8),mat,0,0,0);
 }
-const shrineGlow=new THREE.PointLight(0xffd477,2.8,10);shrineGlow.position.set(0,4.35,-.85);mahavira.add(shrineGlow);
-// Symmetric lotus lamps and incense plinths add ceremonial depth around the central image.
-for(const sx of [-1,1]){
-  const lamp=new THREE.Group();lamp.position.set(sx*2.35,1.75,-1.45);mahavira.add(lamp);
-  lamp.add(new THREE.Mesh(new THREE.CylinderGeometry(.16,.23,.72,10),templeGoldMat));
-  const flame=new THREE.Mesh(new THREE.SphereGeometry(.18,8,6),palaceLanternMat);flame.position.y=.48;lamp.add(flame);
-  lamp.add(new THREE.Mesh(new THREE.CylinderGeometry(.38,.28,.12,10),templeGoldMat));
+const throne=turned(altar,gold,[[1.65,0],[1.65,.1],[1.53,.15],[1.54,.23],[1.28,.32],[1.28,.5],[1.54,.58],[1.54,.65],[0,.65]]);
+turned(altar,enamel,[[1.32,.29],[1.32,.51]]);
+const lotusBase=turned(altar,gold,[[1.18,.61],[1.37,.85],[1.25,1.02],[0,1.02]]);
+const petalMat=painted(villagePaint(c=>{
+  wash(c,'#ffdd75','#ad2341','#ef736c','#ffe7a3','#ef736c','#ad2341','#ffdd75');
+  for(let i=0;i<512;i+=24){c.strokeStyle='#ffed9c77';c.beginPath();c.moveTo(256,510);c.lineTo(i,0);c.stroke()}
+}),.34);petalMat.side=THREE.DoubleSide;
+function lotus(parent,x,y,z,r,count){
+  const geo=new THREE.PlaneGeometry(1,1,12,12),p=geo.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const u=p.getX(i)*2,t=p.getY(i)+.5;
+    p.setXYZ(i,u*Math.sin(Math.PI*t)**.69*3.85/count,t*.36+.09*u*u*Math.sin(Math.PI*t),.78+.25*Math.sin(t*2)-u*u*.08);
+  }
+  geo.computeVertexNormals();
+  craftInstances(parent,geo,petalMat,count*2,(o,i)=>{
+    o.position.set(x,y+(i>=count?.153*r:0),z);o.scale.setScalar(i>=count?.94*r:r);o.rotation.y=(i+(i>=count?.5:0))*Math.PI*2/count;
+  });
 }
-const incenseMat=new THREE.MeshStandardMaterial({color:0x211915,roughness:.9,flatShading:true});
-const incenseBowl=new THREE.Mesh(new THREE.CylinderGeometry(.38,.28,.22,12),incenseMat);incenseBowl.position.set(0,1.62,.25);mahavira.add(incenseBowl);
-// Offering table + 3 crimson meditation cushions (蒲团).
-const offerTbl=addM(new THREE.BoxGeometry(3.2,.88,.85),vermilionMat,0,1.12,-.55,true);
-for(const lx of [-1.2,1.2])addM(new THREE.SphereGeometry(.16,8,6),new THREE.MeshBasicMaterial({color:0xffe49c}),lx,1.72,-.55,false);
-for(const cx of [-1.25,0,1.25]){
-  const cush=new THREE.Mesh(new THREE.CylinderGeometry(.42,.46,.14,10),new THREE.MeshStandardMaterial({color:0x9e1e22,roughness:.9}));
-  cush.position.set(cx,.75,1.25);mahavira.add(cush);
+lotus(altar,0,.49,0,1.52,12);
+const mandorla=new THREE.MeshBasicMaterial({map:sacredWheel(true),transparent:true,depthWrite:false});
+craftMesh(altar,new THREE.PlaneGeometry(4.6,3.85),mandorla,0,1.99,-.89);
+craftMesh(altar,new THREE.PlaneGeometry(2.01,2.01),mandorla,0,2.83,-.65);
+craftGlow(altar,0,2.6,-.46,5.2,amberMist);
+const skin=painted(villagePaint(c=>wash(c,'#cf761d','#ffca58','#ffdc78','#ffca58','#cf761d')),.23);
+const kasaya=painted(villagePaint(c=>{
+  wash(c,'#982f0d','#ed8120','#ffb52e','#c75310','#9a320c');grain(c,10);
+}),.18);
+const bTorso=turned(altar,skin,[[.54,1.28],[.61,1.48],[.52,1.76],[.56,1.99],[.63,2.2],[.57,2.35],[.28,2.49],[0,2.5]]);
+bTorso.scale.z=.68;
+// Wrap the saffron mantle diagonally from the right waist to the left shoulder.
+const mantle=turned(altar,kasaya,[[.568,1.28],[.643,1.48],[.55,1.76],[.59,1.99],[.66,2.2],[.605,2.35],[.36,2.49]]);
+mantle.scale.z=.72;
+const mantlePos=mantle.geometry.attributes.position;
+for(let i=0;i<mantlePos.count;i++){
+  const y=mantlePos.getY(i),x=mantlePos.getX(i);
+  mantlePos.setY(i,Math.min(y,2.22+.52*x+.12*x*x));
+}
+mantle.geometry.computeVertexNormals();
+craftOval(altar,skin,0,2.32,.064,.49,.18,.29);
+turned(altar,skin,[[.26,2.38],[.21,2.55],[.24,2.73]]);
+for(const s of [-1,1]){
+  craftOval(altar,kasaya,s*.55,1.29,.19,.67,.28,.56).rotation.z=s*.07;
+  craftOval(altar,kasaya,s*.35,1.24,.57,.71,.205,.32).rotation.z=s*.14;
+  craftOval(altar,skin,s*.42,1.47,.63,.315,.095,.17).rotation.z=s*.23;
+  for(let k=0;k<4;k++)cord(altar,gold,.017,[[s*1.1,1.32,.49],[s*.89,1.29-k*.034,.69],[s*.6,1.22-k*.038,.84],[s*.14,1.25-k*.049,.88]]);
+  const sleeve=s===1?kasaya:skin;
+  craftOval(altar,sleeve,s*.59,2.009,.01,.225,.456,.27).rotation.z=s*.27;
+  cord(altar,skin,.139,[[s*.69,1.81,.04],[s*.7,1.69,.29],[s*.5,1.64,.54],[s*.22,1.62,.63]]);
+  craftOval(altar,skin,s*.094,1.62+s*.046,.66,.25,.073,.155);
+  for(let i=0;i<4;i++)craftOval(altar,skin,-s*.09,1.62+s*.046,.71+i*.029,.143-i*.012,.024,.025);
+  craftOval(altar,skin,s*.14,1.74,.775,.112,.036,.036).rotation.z=-s*.44;
+}
+for(let i=0;i<8;i++){
+  const h=i*.082;
+  cord(altar,i%3===0?gold:kasaya,.046,[[.63,2.36-h*.55,.17],[.4,2.4-h,.344],[.04,2.22-h,.447],[-.31,2.05-h,.366],[-.54,2.03-h,.19]]);
+}
+turned(altar,gold,[[.08,0],[.21,.09],[.218,.16],[0,.15]],0,1.692,.65);
+const wick=new THREE.MeshBasicMaterial({color:0xffef9b});
+craftOval(altar,wick,0,1.889,.65,.121,.121,.121);craftGlow(altar,0,1.9,.79,.86,amberMist);
+// The portrait is centred on the front meridian of a tapered jaw.
+const portrait=painted(villagePaint(c=>{
+  wash(c,'#a45213','#d47d21','#ffcf65','#ffd679','#ffcf65','#d47d21','#a45213');
+  for(const s of [-1,1]){
+    c.save();c.translate(256,0);c.scale(s,1);
+    c.fillStyle='#47201b';c.fill(new Path2D('M6 215 Q27 154 64 198 Q32 179 6 215'));
+    c.fillStyle='#d28830';c.fill(new Path2D('M10 255 Q27 204 52 243 Q30 228 10 255'));
+    c.fillStyle='#38171a';c.fill(new Path2D('M10 252 Q31 270 55 233 Q34 281 10 252'));
+    c.strokeStyle='#ae5b23';c.lineWidth=3;c.stroke(new Path2D('M14 270 Q30 280 43 263 M4 267 Q4 304 11 318 Q8 326 3 322'));c.restore();
+  }
+  c.fillStyle='#963d24';c.fill(new Path2D('M231 355 Q247 365 256 356 Q265 365 281 355 Q256 398 231 355'));
+  c.strokeStyle='#68271f';c.lineWidth=4;c.stroke(new Path2D('M231 354 Q256 377 281 354'));
+  c.fillStyle='#fff4b2';c.beginPath();c.ellipse(256,171,5,12,0,0,7);c.fill();
+}),.22);
+const head=turned(altar,portrait,[[.05,0],[.19,.095],[.29,.19],[.357,.285],[.38,.38],[.385,.475],[.385,.57],[.36,.665],[.28,.76],[0,.855]],0,2.531,.043);
+head.rotation.y=Math.PI;head.scale.z=.92;
+craftOval(altar,skin,0,2.924,.379,.034,.087,.039).rotation.x=-.26;
+for(const s of [-1,1]){
+  craftOval(altar,skin,s*.386,2.896,.062,.076,.211,.086).rotation.z=-s*.14;
+  cord(altar,gold,.019,[[s*.36,3,.128],[s*.44,3.03,.111],[s*.404,2.9,.139],[s*.368,2.74,.129]]);
+}
+const indigo=painted(villagePaint(c=>{wash(c,'#090e23','#263357','#0e1530');grain(c)}));
+craftOval(altar,indigo,0,3.135,.002,.414,.329,.39);
+craftInstances(altar,new THREE.SphereGeometry(.053,9,7),indigo,132,(o,i)=>{
+  const row=Math.floor(i/22),a=(i+row*.5)*Math.PI/11,r=.392*Math.sqrt(1-(row*.176)**2);
+  o.position.set(r*Math.sin(a),3.151+row*.057+.046*Math.cos(a),r*.96*Math.cos(a));
+});
+turned(altar,gold,[[.15,3.42],[.16,3.485],[.105,3.55],[.06,3.57],[0,3.68]]);
+const buddhaLight=new THREE.PointLight(0xffcb79,2.25,6);buddhaLight.position.set(-1.22,3.36,1.59);altar.add(buddhaLight);
+for(const s of [-1,1])for(const outer of [0,1]){
+  const pole=new THREE.Group();mahavira.add(pole);silkMotions.push(pole);
+  pole.position.set(s*(1.94+outer*.98),4.58,-2.17+outer*.85);
+  const length=2.36+outer*.49,map=brocade.clone();map.repeat.y=4+outer;
+  craftBox(pole,painted(map,.36),0,-length/2,0,.51,length,.028);
+  for(const y of [0,-length])craftBox(pole,gold,0,y,0,.63,.058,.075);
+  craftInstances(pole,new THREE.CylinderGeometry(.013,.025,.21,6),gold,7,(o,i)=>o.position.set((i-3)*.071,-length-.108,0));
+}
+const offerTbl=addM(new THREE.BoxGeometry(3.2,.88,.85),timber,0,1.12,-.55,true);
+const apron=brocade.clone();apron.repeat.x=4;
+craftBox(mahavira,painted(apron,.31),0,1.18,-.112,3.18,.76,.044);
+craftBox(mahavira,gold,0,1.551,-.55,3.26,.048,.91);
+for(const s of [-1,1]){
+  const x=s*1.32;
+  turned(mahavira,gold,[[.165,0],[.16,.055],[.038,.13],[.047,.33],[.152,.4],[0,.4]],x,1.57,-.51);
+  craftMesh(mahavira,new THREE.CylinderGeometry(.047,.056,.214,16),palaceLanternMat,x,2.071,-.51);
+  votiveFlames.push(craftOval(mahavira,wick,x,2.25,-.51,.041,.095,.041));
+  craftGlow(mahavira,x,2.25,-.51,.84,amberMist);
+  lotus(mahavira,s*.813,1.57,-.44,.228,8);
+  craftOval(mahavira,wick,s*.813,1.695,-.44,.077,.119,.077);
+  craftGlow(mahavira,s*.813,1.74,-.33,.66,amberMist);
+}
+turned(mahavira,gold,[[.13,0],[.085,.07],[.37,.15],[.38,.174],[0,.147]],0,1.57,-.48);
+const peach=painted(villagePaint(c=>{wash(c,'#aa1022','#ff6434','#ffb041','#e64227','#9f141c');grain(c)}));
+for(let i=0;i<6;i++){
+  const x=i===5?0:.21*Math.cos(i*1.257),y=i===5?1.965:1.813,z=-.48+.19*Math.sin(i*1.257);
+  craftOval(mahavira,peach,x,y,z,.112,.118,.112);
+  craftOval(mahavira,enamel,x+.045,y+.12,z,.072,.018,.032).rotation.z=.42;
+}
+for(const x of [-1.25,0,1.25]){
+  craftOval(mahavira,silk,x,.768,1.25,.465,.108,.44);
+  craftMesh(mahavira,new THREE.TorusGeometry(.448,.014,6,36),gold,x,.77,1.25).rotation.x=Math.PI/2;
 }
 // Quiet strength details: carved brackets, roof-edge ornaments, and guardian lions.
-const bracketMat=new THREE.MeshStandardMaterial({color:0x174737,roughness:.58,metalness:.18,flatShading:true});
+const bracketMat=enamel;
 for(const [x,z,y] of [[3.9,3.8,4.42],[3.28,3.2,6.96]]){
   for(const sz of [-1,1]){
     addM(new THREE.BoxGeometry(2*x+.5,.2,.25),bracketMat,0,y+.22,sz*z);
@@ -6255,19 +6615,28 @@ for(const [y,z] of [[5.1,6.15],[7.58,5.05]])for(let i=-3;i<=3;i++){
   bead.position.set(i*.72,y+.002*i*i,z);bead.scale.set(1,.7,1);mahavira.add(bead);
 }
 // Stone guardian lions hold the stair approach in a composed, watchful pose.
-const lionMat=new THREE.MeshStandardMaterial({color:0xd7d0bd,roughness:.78,flatShading:true});
+const lionMat=painted(villagePaint(c=>{wash(c,'#8f897b','#bbb6a3','#ded6b8','#b7b59c','#918678');grain(c,6)}));
 for(const sx of [-1,1]){
   const lion=new THREE.Group();lion.position.set(sx*3.25,.9,5.25);mahavira.add(lion);
   const body=new THREE.Mesh(new THREE.SphereGeometry(.52,10,8),lionMat);body.scale.set(.9,1.15,.85);lion.add(body);
   const head=new THREE.Mesh(new THREE.SphereGeometry(.34,10,8),lionMat);head.position.y=.62;lion.add(head);
   const mane=new THREE.Mesh(new THREE.TorusGeometry(.34,.09,6,12),lionMat);mane.rotation.x=Math.PI/2;mane.position.set(0,.63,.03);lion.add(mane);
-  const paw=new THREE.Mesh(new THREE.BoxGeometry(.72,.16,.62),lionMat);paw.position.set(0,.15,.12);lion.add(paw);
+  for(const side of [-1,1]){
+    craftOval(lion,lionMat,.23*side,.37,.37,.135,.34,.144);
+    craftOval(lion,lionMat,.23*side,.155,.46,.164,.11,.185);
+    craftOval(lion,timber,.141*side,.683,.319,.051,.05,.041);
+    craftOval(lion,lionMat,.155*side,.759,.308,.123,.046,.06).rotation.z=side*.33;
+  }
+  craftOval(lion,lionMat,0,.546,.328,.21,.125,.14);
+  craftOval(lion,timber,0,.61,.45,.089,.052,.043);
+  craftInstances(lion,new THREE.SphereGeometry(.111,9,7),lionMat,14,(o,i)=>o.position.set(.34*Math.sin(i*.449),.66+.34*Math.cos(i*.449),.082));
 }
 // A low, warm wash keeps the hall brilliant while preserving a contemplative mood.
 const hallWash=new THREE.PointLight(0xffb84d,2.2,18);hallWash.position.set(0,4.15,2.4);mahavira.add(hallWash);
 mSolid.push(throne,lotusBase,bTorso);
 mahavira.updateMatrixWorld(true);
 for(const m of mSolid)solidMeshes.push(m);
+}
 const lakeFloor=buildWorldCollision([seabed]);
 const scenery=buildWorldCollision(solidMeshes),balloonHull=buildWorldCollision(shuttle);
 const visitorBalloons=new Set(),visitorBodies=new Set(residents.values());
@@ -7247,7 +7616,17 @@ tinyTent.position.copy(tentOutsidePos);tinyTent.rotation.y=2.62;scene.add(tinyTe
 const extCanvasMat=new THREE.MeshStandardMaterial({map:tentCanvasTex,color:0xeadab5,roughness:.9,side:THREE.DoubleSide,flatShading:true});
 const extWoodMat=new THREE.MeshStandardMaterial({color:0x5e4126,roughness:.88,flatShading:true});
 const extRopeMat=new THREE.MeshStandardMaterial({color:0xb89c6a,roughness:.95});
-const extGlowMat=new THREE.MeshBasicMaterial({color:0xffcf77,side:THREE.DoubleSide});
+const doorwayLight=villagePaint(c=>{
+  const light=c.createRadialGradient(256,376,12,256,356,348);
+  ['#fff1af','#ffb347','#ae4923','#552539'].forEach((v,i)=>light.addColorStop(i/3,v));
+  c.fillStyle=light;c.fillRect(0,0,512,512);
+  for(let i=0;i<52;i++){
+    const x=i*123.54%512,y=i*65.42%512,r=2+i%5;
+    c.fillStyle='#ffeca1aa';c.fill(new Path2D('M'+x+' '+(y-r*2)+'l'+r+' '+r*2+' -'+r+' '+r*2+' -'+r+' -'+r*2+'Z'));
+  }
+  c.fillStyle='#753b29aa';c.fillRect(0,475,512,9);c.fillRect(0,493,512,19);
+});
+const extGlowMat=new THREE.MeshBasicMaterial({map:doorwayLight,side:THREE.DoubleSide});
 // Exact A-frame tent shell geometry (left slope, right slope, back gable triangle).
 const tW=1.35,tH=2.35,tL=1.65;
 const canvasSkirt=new THREE.Mesh(new THREE.BoxGeometry(tW*2,.18,tL*2),extWoodMat);
@@ -7279,6 +7658,7 @@ flapGeo.computeVertexNormals();
 const frontFlaps=new THREE.Mesh(flapGeo,extCanvasMat);frontFlaps.castShadow=true;tinyTent.add(frontFlaps);
 const doorGlowGeo=new THREE.BufferGeometry();
 doorGlowGeo.setAttribute('position',new THREE.Float32BufferAttribute([-.55,0,tL+.22, .55,0,tL+.22, 0,tH,tL],3));
+doorGlowGeo.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,.5,1],2));
 tinyTent.add(new THREE.Mesh(doorGlowGeo,extGlowMat));
 // Wooden ridge pole, front & back poles, and 4 guy-ropes pegged into the meadow.
 const ridgePole=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,tL*2+.55,6),extWoodMat);
@@ -7298,6 +7678,111 @@ extLanternGlass.position.y=-.40;extLanternPivot.add(extLanternGlass);
 const extLanternLight=new THREE.PointLight(0xffbe63,2.6,10);extLanternLight.position.y=-.40;extLanternPivot.add(extLanternLight);
 const tentHit=new THREE.Mesh(new THREE.BoxGeometry(3.0,2.6,3.6),flowerHitMat);tentHit.position.set(0,1.2,0);tentHit.userData.enterTent=true;tinyTent.add(tentHit);
 
+// Crossed clusters retain the silhouettes of individual flowers from either side of a path.
+const gardenGlass=new THREE.MeshStandardMaterial({color:0xffd480,emissive:0xff902e});
+const gardenMist=new THREE.SpriteMaterial({map:mistDisc,color:0xffae52,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
+const fallingLeaves=craftInstances(scene,new THREE.OctahedronGeometry(1),new THREE.MeshBasicMaterial({color:0xffdc79}),86,(o,i,m)=>{
+  m.setColorAt(i,new THREE.Color([0xffaf61,0xffebac,0xffeddc][i%3]));
+});
+fallingLeaves.frustumCulled=false;
+const leafPose=new THREE.Object3D();
+function animateCraft(t){
+  silkMotions.forEach((m,i)=>{m.rotation.z=.045*Math.sin(t*1.23+i);m.rotation.x=.045*Math.cos(t*.91+i)});
+  votiveFlames.forEach((m,i)=>{m.scale.y=.092+.018*Math.sin(t*13+i)+.012*Math.sin(t*22);m.rotation.z=.16*Math.cos(t*9+i)});
+  const light=Math.max(atmos.night.value,.61*atmos.twilight.value);
+  gardenMist.opacity=light*.86;gardenGlass.emissiveIntensity=.16+light*2.5;
+  fallingLeaves.visible=cam.position.y>-3&&atmos.night.value<.5&&!inTent;
+  if(!fallingLeaves.visible)return;
+  for(let i=0;i<fallingLeaves.count;i++){
+    const f=(i*.618+t*(.041+i%4*.008))%1,a=t*.83+i;
+    leafPose.position.set(-22+i*17.32%32+f*6+Math.sin(a),.2+(1-f)*11,-13+i*9.87%34+1.6*Math.cos(a*.8));
+    leafPose.scale.set(.038,.011,.087).multiplyScalar(Math.sin(f*Math.PI)**.35);
+    leafPose.rotation.set(a*.7,a*1.62,.7*Math.sin(2*a));leafPose.updateMatrix();fallingLeaves.setMatrixAt(i,leafPose.matrix);
+  }
+  fallingLeaves.instanceMatrix.needsUpdate=true;
+}
+{
+let gardenSeed=739;
+const rand=()=>((gardenSeed=gardenSeed*16807%2147483647)/2147483647);
+const beds=[];
+for(let i=0;i<64;i++){
+  const a=i*2.4,r=11.12+rand()*1.42;
+  beds.push([-8+r*Math.cos(a),9+r*Math.sin(a)]);
+  const p=waterRoute.getPointAt(.057+i*.0066);
+  beds.push([p.x+(i%2?1:-1)*(3.12+rand()*.57),p.z]);
+  beds.push([-34+rand()*39,-3-rand()*16]);
+  beds.push([10+(6.6+rand()*4)*Math.cos(a),-14+(7+rand()*5)*Math.sin(a)]);
+}
+for(let i=0;i<32;i++)beds.push([-13+(i%2?1:-1)*(2.32+rand()*3.18),1.49+rand()*1.55]);
+const tufts=beds.filter(([x,z])=>(x/39)**2+(z/28)**2<1&&!(Math.abs(x+13)<5.2&&z<1.4&&z>-10.2)&&!streamAt(x,z));
+const blade=new THREE.PlaneGeometry(1,.82);blade.translate(0,.41,0);
+for(const [k,color] of ['#fff1ce','#ffb836','#e190c1','#b6acff'].entries()){
+  const wild=villagePaint(c=>{
+    for(let i=0;i<35;i++){
+      const x=55+rand()*400,y=239+rand()*249;
+      c.strokeStyle=i%2?'#568338':'#88a943';c.lineWidth=6;c.beginPath();c.moveTo(256+(x-256)*.64,520);c.quadraticCurveTo(x,410,x,y);c.stroke();
+      for(let j=0;j<3;j++){
+        c.save();c.translate(x,y);c.rotate(j*2.094);c.fillStyle=['#4e883e','#78a846','#aec84e'][i%3];
+        c.beginPath();c.ellipse(0,-14,15,22,0,0,7);c.fill();c.restore();
+      }
+    }
+    for(let i=0;i<8;i++){
+      const x=60+rand()*392,y=54+rand()*240;
+      c.strokeStyle='#5b8033';c.lineWidth=6;c.beginPath();c.moveTo(256+(x-256)*.6,512);c.quadraticCurveTo(x+21,310,x,y);c.stroke();
+      c.save();c.translate(x,y);
+      for(let j=0;j<6;j++){
+        c.rotate(Math.PI/3);c.fillStyle=color;c.beginPath();c.ellipse(0,-17,10,17,0,0,7);c.fill();
+      }
+      c.fillStyle='#dc651b';c.beginPath();c.arc(0,0,10,0,7);c.fill();c.restore();
+    }
+  });
+  const locations=tufts.filter((_,i)=>i%4===k);
+  craftInstances(scene,blade,new THREE.MeshLambertMaterial({map:wild,alphaTest:.46,side:THREE.DoubleSide}),locations.length*2,(o,i)=>{
+    const j=i>>1,[x,z]=locations[j];o.position.set(x,.007,z);o.rotation.y=j*2.4+(i%2)*Math.PI/2;o.scale.setScalar(.53+rand()*.54);
+  });
+}
+const stone=new THREE.MeshStandardMaterial({color:0x869384,roughness:.94});
+const brass=new THREE.MeshStandardMaterial({color:0xe8ab4b,metalness:.36,roughness:.38});
+const posts=[[-15.52,2.38],[-10.5,2.4],[-18.34,9.33],[-14.02,14.77],[-7.43,17.52],[.6,12.8],[-5.54,23.68],[-.49,23.68]];
+for(const [x,z] of posts)craftGlow(scene,x,1.57,z,3.3,gardenMist);
+for(const [y,w,h,mat] of [[.14,.6,.28,stone],[.34,.47,.14,stone],[.82,.234,.92,extWoodMat],[1.18,.33,.09,brass],[1.29,.57,.13,extWoodMat],[1.59,.39,.5,gardenGlass],[1.9,.67,.115,extWoodMat]]){
+  craftInstances(scene,new THREE.BoxGeometry(w,h,w),mat,posts.length,(o,i)=>o.position.set(posts[i][0],y,posts[i][1]));
+}
+craftInstances(scene,new THREE.BoxGeometry(.057,.56,.057),extWoodMat,32,(o,i)=>{
+  const [x,z]=posts[i>>2];o.position.set(x+(i%2?.2:-.2),1.59,z+(i&2?.2:-.2));
+});
+craftInstances(scene,new THREE.ConeGeometry(.51,.38,4),stone,8,(o,i)=>{o.position.set(posts[i][0],2.13,posts[i][1]);o.rotation.y=Math.PI/4});
+craftInstances(scene,new THREE.OctahedronGeometry(.093),brass,8,(o,i)=>o.position.set(posts[i][0],2.32,posts[i][1]));
+// Scalloped braid follows the two sloping edges of the entrance.
+const braid=new THREE.MeshStandardMaterial({map:wovenGold,side:THREE.DoubleSide});
+for(const s of [-1,1]){
+  const trim=new THREE.Group();tinyTent.add(trim);trim.position.set(s*tW*.5,tH*.5,tL+.055);trim.rotation.z=-s*Math.atan2(tH,tW);
+  craftBox(trim,braid,0,0,0,Math.hypot(tW,tH),.15,.028);
+  craftInstances(trim,new THREE.CircleGeometry(.118,16,Math.PI,Math.PI),braid,11,(o,i)=>o.position.set((i-5)*.245,-.066,0));
+}
+craftBox(tinyTent,extWoodMat,-1.74,.99,2.14,.121,2.05,.121);
+craftBox(tinyTent,extWoodMat,-1.52,1.91,2.14,.86,.11,.133);
+craftBox(tinyTent,brass,-1.28,1.76,2.14,.032,.32,.032);
+craftBox(tinyTent,gardenGlass,-1.28,1.47,2.14,.245,.35,.245);
+for(const x of [-1.405,-1.155])for(const z of [2.015,2.265])craftBox(tinyTent,extWoodMat,x,1.47,z,.025,.37,.025);
+craftMesh(tinyTent,new THREE.ConeGeometry(.273,.185,4),extWoodMat,-1.28,1.78,2.14).rotation.y=Math.PI/4;
+for(const y of [1.28,1.66])craftBox(tinyTent,brass,-1.28,y,2.14,.33,.069,.33);
+craftGlow(tinyTent,-1.28,1.48,2.14,1.88,gardenMist);
+for(let i=0;i<2;i++){
+  const trunk=new THREE.Group();tinyTent.add(trunk);trunk.position.set(1.48,.19+i*.35,2.09);trunk.rotation.y=i*.29-.12;trunk.scale.setScalar(1-i*.21);
+  const hide=new THREE.MeshStandardMaterial({color:i?0x763120:0x334c4a,roughness:.71});
+  craftBox(trunk,hide,0,0,0,.97,.37,.55);
+  craftBox(trunk,extWoodMat,0,.079,0,.99,.036,.569);
+  for(const x of [-.32,.32]){
+    craftBox(trunk,extWoodMat,x,0,0,.093,.397,.581);
+    craftBox(trunk,brass,x,.045,.303,.103,.128,.024);
+    craftBox(trunk,hide,x,.045,.32,.058,.076,.019);
+  }
+  craftBox(trunk,brass,0,0,.308,.25,.047,.065);
+}
+for(const s of [-1,1])for(const z of [2.72,3.08])craftBox(tinyTent,extWoodMat,.98,.234,z,.056,.57,.06).rotation.z=s*.65;
+craftBox(tinyTent,braid,.98,.472,2.9,.52,.113,.49);
+}
 // 2. Pocket Dimension Interior: Richly detailed, candlelit Cozy Wizard Parlor (16m x 14m x 7.4m tall).
 const parlor=new THREE.Group();parlor.name='Wizard Tent Interior';
 parlor.position.copy(tentPocketCenter);scene.add(parlor);
@@ -7711,9 +8196,9 @@ teacherModal.querySelector('[data-tclose]').onclick=()=>{teacherModal.style.disp
 function openTeacherModal(){teacherModal.style.display='block';playChime(659.25)}
 teacherButton.onclick=()=>{openTeacherModal();teacherButton.blur()};
 // Big Welcome Billboard ("Who is Maple Bay? Who are you?") at the north edge of the square facing arrivals.
-const welcomeBoardPos=new THREE.Vector3(-7.5,.08,3);
+const welcomeBoardPos=new THREE.Vector3(-2.6,.08,3.2);
 const welcomeBoardGroup=new THREE.Group();welcomeBoardGroup.name='Welcome Billboard · Who is Maple Bay?';
-welcomeBoardGroup.position.copy(welcomeBoardPos);welcomeBoardGroup.rotation.y=.42;scene.add(welcomeBoardGroup);
+welcomeBoardGroup.position.copy(welcomeBoardPos);welcomeBoardGroup.rotation.y=.08;scene.add(welcomeBoardGroup);
 for(const sx of [-1,1]){
   const post=new THREE.Mesh(new THREE.BoxGeometry(.22,3.85,.22),boardWoodMat);
   post.position.set(sx*2.32,1.92,0);post.castShadow=post.receiveShadow=true;welcomeBoardGroup.add(post);
@@ -7831,6 +8316,11 @@ const foil=new THREE.Mesh(new THREE.BoxGeometry(.13,.026,.15),jossFoilMat);
 foil.position.set(0,.056,0);handPaper.add(foil);
 handPaper.position.set(0,1.02,-.44);handPaper.rotation.x=.12;player.add(handPaper);
 
+const softPuffCanvas=document.createElement('canvas');softPuffCanvas.width=softPuffCanvas.height=64;
+const spCtx=softPuffCanvas.getContext('2d'),spGrad=spCtx.createRadialGradient(32,32,2,32,32,32);
+spGrad.addColorStop(0,'rgba(255,255,255,.95)');spGrad.addColorStop(.38,'rgba(255,255,255,.45)');spGrad.addColorStop(1,'rgba(255,255,255,0)');
+spCtx.fillStyle=spGrad;spCtx.fillRect(0,0,64,64);
+const softPuffTex=new THREE.CanvasTexture(softPuffCanvas);
 // Build bronze incense burners (香炉) & joss paper braziers (烧纸炉) at all 3 temples.
 const templeShrines=[
   {name:'大雄宝殿 (Mahavira Hall)',center:new THREE.Vector3(-13.0,.68,-3.5),radius:8.2,censerPos:new THREE.Vector3(-13.0,.68,-2.0),brazierPos:new THREE.Vector3(-10.1,.68,.15)},
@@ -7860,7 +8350,7 @@ for(const sh of templeShrines){
   // Rising incense smoke particles.
   const sGeo=new THREE.BufferGeometry(),sArr=new Float32Array(22*3);
   sGeo.setAttribute('position',new THREE.BufferAttribute(sArr,3));
-  const smoke=new THREE.Points(sGeo,new THREE.PointsMaterial({color:0xe8ecf2,size:.20,transparent:true,opacity:.38,depthWrite:false}));
+  const smoke=new THREE.Points(sGeo,new THREE.PointsMaterial({color:0xf2f4f8,map:softPuffTex,size:.34,transparent:true,opacity:.36,depthWrite:false}));
   smoke.position.y=.72;cg.add(smoke);
   sh.smokeGeo=sGeo;sh.smokeArr=sArr;sh.smokeBoost=0;
   // Joss paper brazier (烧纸炉).
@@ -8447,7 +8937,7 @@ function frame(now){
   if(multiplayer)multiplayer(now,dt);
   if(!document.hidden && now-lastAmbient>=1000/30){
     const elapsed=(now/1000)%32768;atmos.time.value=elapsed;
-    lightVillage(Date.now());animateFalls(elapsed);animateVillage();updateAudio(now);
+    lightVillage(Date.now());animateFalls(elapsed);animateCraft(elapsed);animateVillage();updateAudio(now);
     const underwater=cam.position.y<lakeY-.05;
     if(inTent){
       sun.intensity=.18;rimLight.intensity=.12;ambient.intensity=.62;ambient.color.setHex(0xffd9a3);
