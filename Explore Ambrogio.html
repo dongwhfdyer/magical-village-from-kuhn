@@ -10,6 +10,18 @@
 .avatar-tag{position:absolute;top:0;left:0;white-space:pre;height:21px;line-height:19px;padding:0 8px;color:#fff9e9;background:#302c23ec;border:1px solid #c9b48b;border-radius:10px;font-size:13px;font-weight:600;box-shadow:0 1px 3px #251d1466}
 .wardrobe{display:inline-block;vertical-align:middle;margin:4px 8px 2px 0}.wardrobe summary{cursor:pointer;color:#3c492e;padding:5px}.wardrobe[open]{display:block}.wardrobe label{white-space:nowrap}.wardrobe button{margin:5px 2px 2px 0}.sky-clock{display:inline-block;background:#443825cf;border-radius:12px;color:#fff4d8;padding:2px 9px;margin-top:4px}.wardrobe[open] select{margin-top:1px}footer{max-height:55dvh;overflow:auto}.course-notice:not(:empty){display:block;color:#60431c;font-weight:600;margin-top:6px}header,footer{z-index:2}
 .explore-toggle{display:none}
+.actions{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.actions button{background:#405437;color:#fff8e9;margin:0}
+.explore-panel button{min-width:0;overflow-wrap:anywhere}
+@media (min-width:701px) and (pointer:fine), (min-width:701px) and (min-height:601px){
+  footer{left:2vw;bottom:2vh;max-width:96vw;max-height:30dvh;padding:8px 12px;overscroll-behavior:contain}
+  .explore-toggle{display:inline-block;margin-right:8px;background:#414e33;color:#fff8e9}
+  .explore-panel{display:contents}
+  .explore-toggle[aria-expanded=false]+.explore-panel nav{display:none}
+  .explore-panel nav{margin-top:6px;gap:4px}
+  .explore-panel small{font-size:13px;margin-top:3px}
+  footer:has(.wardrobe[open],.explore-toggle[aria-expanded=true]){max-height:55dvh}
+}
 @media (max-width:700px), (pointer:coarse) and (max-height:600px){
   :root{--edge-left:max(8px,env(safe-area-inset-left));--edge-right:max(8px,env(safe-area-inset-right));--edge-top:max(8px,env(safe-area-inset-top));--edge-bottom:max(8px,env(safe-area-inset-bottom))}
   header{left:var(--edge-left);top:calc(var(--edge-top) + 50px)}
@@ -21,7 +33,8 @@
   .explore-toggle[aria-expanded=true]::after{transform:rotate(180deg)}
   .explore-panel{display:none;left:var(--edge-left);top:calc(var(--edge-top) + 48px);width:min(320px,calc(100vw - var(--edge-left) - var(--edge-right)));max-height:calc(100dvh - var(--edge-top) - var(--edge-bottom) - 48px);overflow:auto;overscroll-behavior:contain;background:#fff6e9fa;border:1px solid #b5a484;border-radius:10px;padding:10px;box-shadow:0 3px 12px #2b241c40}
   .explore-toggle[aria-expanded=true]+.explore-panel{display:block;z-index:4}
-  .explore-panel nav{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  .explore-panel nav,.explore-panel .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+  .actions{padding-top:8px;border-top:1px solid #cbbda4}
   .explore-panel :is(button,summary,select),.village-people :is(button,summary,input){min-height:44px;font-size:15px}
   .explore-panel summary,.village-people summary{align-content:center}
   .explore-panel small{font-size:14px}.explore-panel>button{margin:3px 4px 0 0}
@@ -36,7 +49,7 @@
 }
 .load-status{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);padding:10px 16px;border-radius:10px;background:#fff7e9;color:#413821;z-index:5}
 [data-loading] footer{visibility:hidden}
-</style><p class="load-status" role="status">Loading the village…</p><header><h1>Magical Treehouse Village</h1></header><footer><button type="button" class="explore-toggle" aria-controls="explore-panel" aria-expanded="false">Explore</button><div class="explore-panel" id="explore-panel"><nav aria-label="Camera views"></nav><small>Drag to orbit · Scroll or pinch to zoom</small></div></footer><script>console.warn('Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation'),
+</style><p class="load-status" role="status">Loading the village…</p><header><h1>Magical Treehouse Village</h1></header><footer><button type="button" class="explore-toggle" aria-controls="explore-panel" aria-expanded="false">Explore</button><div class="explore-panel" id="explore-panel"><nav aria-label="Destinations and camera views"></nav><small>Drag to orbit · Scroll or pinch to zoom</small></div></footer><script>console.warn('Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation'),
 /**
  * @license
  * Copyright 2010-2023 Three.js Authors
@@ -207,7 +220,7 @@ function makeWaterfall(){
   const points=[],uv=[],indices=[],rows=150,cols=36;
   const totalLength=route.getLength();
   const streamSamples=[];
-  const bedPos=[],bedCol=[],bedIdx=[],bedCols=14;
+  const bedPos=[],bedCol=[],bedIdx=[],bedCols=40;
   let bedRows=0;
   for(let j=0;j<=rows;j++){
     const t=j/rows,c=route.getPointAt(t),dir=route.getTangentAt(t);
@@ -216,7 +229,7 @@ function makeWaterfall(){
     lateral.lerp(new THREE.Vector3(1,0,0),THREE.MathUtils.smoothstep(c.z,25,30)).normalize();
     c.z+=2.35*THREE.MathUtils.smoothstep(c.z,21,29)*(1-THREE.MathUtils.smoothstep(-c.y,4,30));
     const width=5.65+.35*Math.sin(t*19)+.75*THREE.MathUtils.smoothstep(-c.y,7,32);
-    const onPlateau=c.y>-.05 && c.z<28.4;
+    const onPlateau=c.y>-.05 && c.z<30.8;
     if(onPlateau){
       streamSamples.push({x:c.x,z:c.z,hw:width*.48,dx:dir.x,dz:dir.z});
       const bankW=width+2.2;
@@ -224,17 +237,10 @@ function makeWaterfall(){
       for(let i=0;i<=bedCols;i++){
         const u=i/bedCols,s=(u-.5)*2;
         const absS=Math.abs(s);
-        let yBed;
-        if(absS<.72){
-          const bowl=Math.cos((absS/.72)*Math.PI*.5);
-          yBed=-.08-.64*bowl*headPinch;
-        }else if(absS<.88){
-          const rim=(absS-.72)/.16;
-          yBed=-.08+.30*Math.sin(rim*Math.PI*.5)*headPinch;
-        }else{
-          const outer=(absS-.88)/.12;
-          yBed=(.22*(1-outer)-.08*outer)*headPinch;
-        }
+        const taper=headPinch*(1-THREE.MathUtils.smoothstep(c.z,27,30.8));
+        const bowl=1-THREE.MathUtils.smoothstep(absS,0,.74);
+        const rim=THREE.MathUtils.smoothstep(absS,.7,.86)*(1-THREE.MathUtils.smoothstep(absS,.86,1));
+        const yBed=-.04+(.21*rim-.64*bowl)*taper;
         const bp=c.clone().addScaledVector(lateral,s*bankW*.5);
         bedPos.push(bp.x,yBed,bp.z);
         if(absS<.58)bedCol.push(.11,.19,.18);
@@ -259,7 +265,7 @@ function makeWaterfall(){
   bedGeo.setAttribute('position',new THREE.Float32BufferAttribute(bedPos,3));
   bedGeo.setAttribute('color',new THREE.Float32BufferAttribute(bedCol,3));
   bedGeo.setIndex(bedIdx);bedGeo.computeVertexNormals();
-  const streamBed=new THREE.Mesh(bedGeo,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.92,side:THREE.DoubleSide}));
+  const streamBed=new THREE.Mesh(bedGeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,side:THREE.DoubleSide}));
   streamBed.name='Stream channel and banks';streamBed.receiveShadow=true;scene.add(streamBed);
   // Mossy river stones along the banks, spring head, and recessed riverbed.
   const pebbleGeo=new THREE.DodecahedronGeometry(1,0);
@@ -458,6 +464,15 @@ function makeWaterfall(){
   const shrineLight=new THREE.PointLight(0xffcb52,5.5,24);shrineLight.position.set(18,-70.8,18.2);grotto.add(shrineLight);
   grotto.add(shrineFlower);
   const sunkenLight=new THREE.PointLight(0x3ce6e6,6.0,65);sunkenLight.position.set(4,-61,34);grotto.add(sunkenLight);
+  // Small rising shoals trace the dive from the swim landing through the arch.
+  const passage=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(16,-53,46),new THREE.Vector3(4,-68,36),shrinePos
+  ]);
+  const vents=passage.getSpacedPoints(12);
+  const pearls=new THREE.InstancedMesh(new THREE.SphereGeometry(1,7,5),
+    new THREE.MeshBasicMaterial({transparent:true,opacity:.68,depthWrite:false}),vents.length*6);
+  for(let i=0;i<pearls.count;i++)pearls.setColorAt(i,new THREE.Color(0x85efff).lerp(new THREE.Color(0xffd46a),i/pearls.count));
+  pearls.frustumCulled=false;grotto.add(pearls);
   function streamAt(x,z){
     if(x<12||x>29||z<-26||z>30)return null;
     let best=null,bestD=Infinity;
@@ -467,7 +482,7 @@ function makeWaterfall(){
     }
     if(!best||bestD>best.hw)return null;
     const edge=1-bestD/best.hw;
-    const depth=.12+.56*Math.sqrt(edge);
+    const depth=.08+.60*THREE.MathUtils.smoothstep(edge,0,1)*THREE.MathUtils.smoothstep(z,-23.5,-19.5);
     const len=Math.hypot(best.dx,best.dz)||1;
     return {depth,flowX:best.dx/len,flowZ:best.dz/len,surfaceY:.07};
   }
@@ -514,10 +529,20 @@ function makeWaterfall(){
   spray.name='Waterfall spray';spray.frustumCulled=false;scene.add(spray);
   return {
     streamAt,
-    shrinePos,
+    seabed,shrinePos,
     waterRoute:route,
     animate:time=>{
       clock.value=time;
+      pearls.visible=cam.position.y<-46;
+      if(pearls.visible){
+        for(let i=0;i<pearls.count;i++){
+          const v=vents[Math.floor(i/6)],f=(i*.618+time*.19)%1,a=i*2.4+time*.7;
+          rDummy.position.set(v.x+.48*Math.sin(a),v.y+4*f,v.z+.48*Math.cos(a));
+          rDummy.scale.setScalar(.085*Math.sin(Math.PI*f));
+          rDummy.updateMatrix();pearls.setMatrixAt(i,rDummy.matrix);
+        }
+        pearls.instanceMatrix.needsUpdate=true;
+      }
       shrineFlower.rotation.y=time*1.35;
       shrineFlower.position.y=shrinePos.y+.18*Math.sin(time*2.2);
       crystalMat.emissiveIntensity=.95+.35*Math.sin(time*2.4);
@@ -553,7 +578,7 @@ function makeWaterfall(){
   };
 }
 
-const {animate:animateFalls,streamAt,shrinePos,waterRoute}=makeWaterfall();
+const {animate:animateFalls,streamAt,seabed,shrinePos,waterRoute}=makeWaterfall();
 // UTC time keeps sunset and lantern flights in sync for everyone in the room.
 const skyClock=document.createElement('small');skyClock.className='sky-clock';document.querySelector('header').append(skyClock);
 const ambient=scene.children.find(light=>light.isHemisphereLight);
@@ -713,7 +738,7 @@ const menuButton=document.querySelector('.explore-toggle'), menuPanel=document.q
 menuPanel.after(pad);
 function setMenu(open){
   menuButton.setAttribute('aria-expanded',String(open));
-  if(open){const people=document.querySelector('.village-people');if(people)people.open=false}
+  if(open){menuPanel.scrollTop=0;const people=document.querySelector('.village-people');if(people)people.open=false}
 }
 menuButton.onclick=()=>setMenu(menuButton.getAttribute('aria-expanded')!=='true');
 document.addEventListener('pointerdown',e=>{
@@ -724,7 +749,7 @@ document.addEventListener('keydown',e=>{
 });
 menuPanel.addEventListener('click',e=>{
   if(menuButton.getAttribute('aria-expanded')!=='true')return;
-  if(e.target.closest('nav button,.wardrobe button')||e.target===ride||e.target===broomButton){
+  if(e.target.closest('nav button,.wardrobe button,.actions button')){
     setMenu(false);menuButton.focus({preventScroll:true});
   }
 });
@@ -6072,7 +6097,7 @@ glazeTileTex.wrapS=glazeTileTex.wrapT=THREE.RepeatWrapping;glazeTileTex.repeat.s
 const marbleMat=new THREE.MeshStandardMaterial({color:0xeee7d8,roughness:.85,flatShading:true});
 const vermilionMat=new THREE.MeshStandardMaterial({color:0x9b1c1a,roughness:.62,flatShading:true});
 const templeGoldMat=new THREE.MeshStandardMaterial({color:0xffcf48,emissive:0xc98310,emissiveIntensity:.32,metalness:.68,roughness:.26,flatShading:true});
-const roofTileMat=new THREE.MeshStandardMaterial({map:glazeTileTex,color:0xf5c84c,roughness:.42,metalness:.25,flatShading:true,side:THREE.DoubleSide});
+const roofTileMat=new THREE.MeshStandardMaterial({map:glazeTileTex,color:0xf5c84c,roughness:.42,metalness:.25,flatShading:false,side:THREE.DoubleSide});
 const eaveUnderMat=new THREE.MeshStandardMaterial({color:0x1b4d3e,roughness:.75,flatShading:true});
 const palaceLanternMat=new THREE.MeshStandardMaterial({color:0xe82c24,emissive:0xff5a22,emissiveIntensity:1.1,roughness:.35});
 const mSolid=[];
@@ -6109,15 +6134,42 @@ for(const sx of [-1,1])for(const wz of [-1.8,1.8])addM(new THREE.BoxGeometry(.34
 addM(new THREE.BoxGeometry(8.6,.48,8.4),eaveUnderMat,0,5.08,0,false);
 addM(new THREE.BoxGeometry(8.8,.16,8.6),templeGoldMat,0,4.82,0,false);
 // 3. Magnificent Double-Eaved Sweeping Golden Roof (重檐歇山鎏金琉璃瓦顶).
-// Lower sweeping eaves skirt.
-const lowRoof=addM(new THREE.ConeGeometry(7.9,1.85,4),roofTileMat,0,5.95,0,false,0,Math.PI/4,0);
-lowRoof.scale.set(1.18,1,1.16);
+// Four tiled faces share the same curved hips. The upper pair converge on a short ridge.
+function sweptRoof(w,d,y,rise,ridge,topDepth){
+  const pos=[],uv=[],idx=[],hipPoints=[];
+  for(let side=0;side<4;side++){
+    const end=side%2,sign=side<2?1:-1;
+    for(let j=0;j<=10;j++)for(let i=0;i<=24;i++){
+      const t=j/10,u=i/12-1,k=pos.length/3;
+      const x=THREE.MathUtils.lerp(w,ridge,t),z=THREE.MathUtils.lerp(d,topDepth,t);
+      const height=y+rise*(.28*t+.72*t*t)+(.12*u*u+.68*u**6)*(1-t)**3;
+      pos.push(sign*x*(end?1:u),height,sign*z*(end?-u:1));
+      if(side===0&&i===24)hipPoints.push(new THREE.Vector3(x,height,z));
+      uv.push(i/24,t);
+      if(i<24&&j<10){
+        idx.push(k,k+1,k+25);
+        if(!end||topDepth||j<9)idx.push(k+1,k+26,k+25);
+      }
+    }
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.setIndex(idx);geo.computeVertexNormals();
+  addM(geo,roofTileMat,0,0,0,true);
+  const hip=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hipPoints),16,.085,6,false);
+  for(const sign of [-1,1]){
+    const trim=addM(hip,templeGoldMat,0,0,0);
+    trim.scale.x=sign;
+    const rear=trim.clone();rear.scale.z=-1;mahavira.add(rear);
+  }
+}
+sweptRoof(6.45,6.15,5.1,1.4,3.25,3.15);
 // Clerestory upper hall tier.
 addM(new THREE.BoxGeometry(6.8,1.55,6.6),vermilionMat,0,6.65,0,false);
 addM(new THREE.BoxGeometry(7.2,.36,7.0),eaveUnderMat,0,7.48,0,false);
 // Grand upper roof + golden ridge beam + chiwen finials + central treasure pearl.
-const upRoof=addM(new THREE.ConeGeometry(6.4,2.55,4),roofTileMat,0,8.85,0,false,0,Math.PI/4,0);
-upRoof.scale.set(1.22,1,1.14);
+sweptRoof(5.25,5.05,7.58,2.5,2.25,0);
 addM(new THREE.BoxGeometry(4.6,.34,.34),templeGoldMat,0,10.05,0,false);
 for(const sx of [-1,1])addM(new THREE.ConeGeometry(.26,.78,5),templeGoldMat,sx*2.35,10.42,0,false,0,0,-sx*.28);
 addM(new THREE.SphereGeometry(.32,10,8),templeGoldMat,0,10.48,0,false);
@@ -6132,7 +6184,7 @@ pqCtx.textAlign='center';pqCtx.textBaseline='middle';
 pqCtx.fillText('大 雄 宝 殿',256,102);
 const pqTex=new THREE.CanvasTexture(pqCanvas);pqTex.colorSpace=THREE.SRGBColorSpace;
 const plaque=new THREE.Mesh(new THREE.BoxGeometry(3.2,1.15,.16),new THREE.MeshStandardMaterial({map:pqTex,emissive:0xffd86b,emissiveMap:pqTex,emissiveIntensity:.35,roughness:.4}));
-plaque.position.set(0,5.65,4.92);plaque.rotation.x=.16;mahavira.add(plaque);
+plaque.position.set(0,4.45,5.32);plaque.rotation.x=.16;mahavira.add(plaque);
 // Twin glowing red palace lanterns flanking the grand entrance.
 for(const sx of [-1,1]){
   const lg=new THREE.Group();lg.position.set(sx*1.95,4.15,4.05);
@@ -6157,6 +6209,27 @@ const haloRing=new THREE.Mesh(new THREE.TorusGeometry(1.42,.12,8,24),templeGoldM
 const haloDisc=new THREE.Mesh(new THREE.CircleGeometry(1.36,24),new THREE.MeshBasicMaterial({color:0xffe488,transparent:true,opacity:.32,side:THREE.DoubleSide}));
 haloDisc.position.set(0,2.55,-.42);altar.add(haloDisc);
 const buddhaLight=new THREE.PointLight(0xffcf66,4.8,14);buddhaLight.position.set(0,2.8,1.5);altar.add(buddhaLight);
+// Interior focal architecture: a deep lacquered shrine wall makes the quiet strength visible.
+const shrineBackMat=new THREE.MeshStandardMaterial({color:0x5e1014,roughness:.72,flatShading:true});
+addM(new THREE.BoxGeometry(6.8,3.8,.22),shrineBackMat,0,3.0,-3.52,false);
+for(const sx of [-1,1]){
+  addM(new THREE.CylinderGeometry(.18,.24,3.9,10),templeGoldMat,sx*2.65,3.0,-3.35,false);
+  addM(new THREE.SphereGeometry(.28,10,8),templeGoldMat,sx*2.65,4.95,-3.35,false);
+}
+for(let i=-2;i<=2;i++){
+  const beam=addM(new THREE.BoxGeometry(.12,3.25,.08),templeGoldMat,i*1.15,3.0,-3.38,false);
+  beam.rotation.z=(i%2)*.035;
+}
+const shrineGlow=new THREE.PointLight(0xffd477,2.8,10);shrineGlow.position.set(0,4.35,-.85);mahavira.add(shrineGlow);
+// Symmetric lotus lamps and incense plinths add ceremonial depth around the central image.
+for(const sx of [-1,1]){
+  const lamp=new THREE.Group();lamp.position.set(sx*2.35,1.75,-1.45);mahavira.add(lamp);
+  lamp.add(new THREE.Mesh(new THREE.CylinderGeometry(.16,.23,.72,10),templeGoldMat));
+  const flame=new THREE.Mesh(new THREE.SphereGeometry(.18,8,6),palaceLanternMat);flame.position.y=.48;lamp.add(flame);
+  lamp.add(new THREE.Mesh(new THREE.CylinderGeometry(.38,.28,.12,10),templeGoldMat));
+}
+const incenseMat=new THREE.MeshStandardMaterial({color:0x211915,roughness:.9,flatShading:true});
+const incenseBowl=new THREE.Mesh(new THREE.CylinderGeometry(.38,.28,.22,12),incenseMat);incenseBowl.position.set(0,1.62,.25);mahavira.add(incenseBowl);
 // Offering table + 3 crimson meditation cushions (蒲团).
 const offerTbl=addM(new THREE.BoxGeometry(3.2,.88,.85),vermilionMat,0,1.12,-.55,true);
 for(const lx of [-1.2,1.2])addM(new THREE.SphereGeometry(.16,8,6),new THREE.MeshBasicMaterial({color:0xffe49c}),lx,1.72,-.55,false);
@@ -6164,8 +6237,38 @@ for(const cx of [-1.25,0,1.25]){
   const cush=new THREE.Mesh(new THREE.CylinderGeometry(.42,.46,.14,10),new THREE.MeshStandardMaterial({color:0x9e1e22,roughness:.9}));
   cush.position.set(cx,.75,1.25);mahavira.add(cush);
 }
+// Quiet strength details: carved brackets, roof-edge ornaments, and guardian lions.
+const bracketMat=new THREE.MeshStandardMaterial({color:0x174737,roughness:.58,metalness:.18,flatShading:true});
+for(const [x,z,y] of [[3.9,3.8,4.42],[3.28,3.2,6.96]]){
+  for(const sz of [-1,1]){
+    addM(new THREE.BoxGeometry(2*x+.5,.2,.25),bracketMat,0,y+.22,sz*z);
+    for(const px of [-x,-1.5,1.5,x]){
+      addM(new THREE.BoxGeometry(.5,.24,.65),bracketMat,px,y,sz*(z+.14));
+      addM(new THREE.BoxGeometry(.26,.21,1.65),eaveUnderMat,px,y+.29,sz*(z+.62),false,-sz*.28);
+      addM(new THREE.BoxGeometry(.94,.18,.24),bracketMat,px,y+.53,sz*(z+1.18));
+    }
+  }
+}
+// Gold studs follow the front fascia.
+for(const [y,z] of [[5.1,6.15],[7.58,5.05]])for(let i=-3;i<=3;i++){
+  const bead=new THREE.Mesh(new THREE.SphereGeometry(.13,8,6),templeGoldMat);
+  bead.position.set(i*.72,y+.002*i*i,z);bead.scale.set(1,.7,1);mahavira.add(bead);
+}
+// Stone guardian lions hold the stair approach in a composed, watchful pose.
+const lionMat=new THREE.MeshStandardMaterial({color:0xd7d0bd,roughness:.78,flatShading:true});
+for(const sx of [-1,1]){
+  const lion=new THREE.Group();lion.position.set(sx*3.25,.9,5.25);mahavira.add(lion);
+  const body=new THREE.Mesh(new THREE.SphereGeometry(.52,10,8),lionMat);body.scale.set(.9,1.15,.85);lion.add(body);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.34,10,8),lionMat);head.position.y=.62;lion.add(head);
+  const mane=new THREE.Mesh(new THREE.TorusGeometry(.34,.09,6,12),lionMat);mane.rotation.x=Math.PI/2;mane.position.set(0,.63,.03);lion.add(mane);
+  const paw=new THREE.Mesh(new THREE.BoxGeometry(.72,.16,.62),lionMat);paw.position.set(0,.15,.12);lion.add(paw);
+}
+// A low, warm wash keeps the hall brilliant while preserving a contemplative mood.
+const hallWash=new THREE.PointLight(0xffb84d,2.2,18);hallWash.position.set(0,4.15,2.4);mahavira.add(hallWash);
+mSolid.push(throne,lotusBase,bTorso);
 mahavira.updateMatrixWorld(true);
 for(const m of mSolid)solidMeshes.push(m);
+const lakeFloor=buildWorldCollision([seabed]);
 const scenery=buildWorldCollision(solidMeshes),balloonHull=buildWorldCollision(shuttle);
 const visitorBalloons=new Set(),visitorBodies=new Set(residents.values());
 const hullFrom=new THREE.Vector3(),hullCamera=new THREE.Vector3();
@@ -6187,7 +6290,7 @@ const worldCollision={
     return best;
   },
   blocked(from,x,y,z,r=.22,lower=.29,upper=1.36){
-    if(scenery.blocked(from,x,y,z,r,lower,upper))return true;
+    if(scenery.blocked(from,x,y,z,r,lower,upper)||fixtures.blocked(from,x,y,z,r,lower,upper))return true;
     for(const body of visitorBodies){
       const b=body.position,d=(x-b.x)**2+(z-b.z)**2;
       if(y+upper+r>b.y+.08&&y+lower-r<b.y+1.4*body.scale.y&&d<(r+.22*body.scale.x)**2&&
@@ -6199,7 +6302,8 @@ const worldCollision={
     });
   },
   cast(origin,dir,length){
-    let reach=scenery.cast(origin,dir,length);
+    if(inTent)return interior.cast(origin,dir,length);
+    let reach=fixtures.cast(origin,dir,scenery.cast(origin,dir,length));
     forNearbyBalloons(origin.x,origin.z,length,(dx,dy,dz)=>{
       hullCamera.set(origin.x-dx,origin.y-dy,origin.z-dz);
       reach=balloonHull.cast(hullCamera,dir,reach);
@@ -6328,7 +6432,7 @@ function airMove(dx,dz){
 }
 function advanceJump(dt,dx,dz){
   // Small sweeps keep thin balconies catchable even on a slow frame.
-  const steps=Math.max(1,Math.ceil(dt*90)),step=dt/steps;
+  const steps=Math.max(1,Math.ceil(dt*90),Math.ceil(Math.hypot(dx,dz)/.1)),step=dt/steps;
   for(let i=0;i<steps&&airborne;i++){
     airMove(dx/steps,0);airMove(0,dz/steps);
     const gravity=jumpHeld&&liftTime<.25&&verticalSpeed>0?7.5:20;
@@ -6350,7 +6454,7 @@ function advanceJump(dt,dx,dz){
       standOnPad(courseCheckpoint);courseProgress(courseCheckpoint);
       airborne=jumpHeld=false;verticalSpeed=0;launchPad=-1;hud();
     }else if(courseStep<0 && next <= swimY && inReservoir(position.x,position.z)){
-      swimming=true;position.y=swimY;onCanopy=false;
+      swimming=true;swimVy=0;position.y=swimY;onCanopy=false;
       airborne=jumpHeld=false;const impact=Math.min(1,Math.abs(verticalSpeed)/16);
       verticalSpeed=0;launchPad=-1;playSplash(Math.max(.35,impact));hud();
     }else if(next < -56){
@@ -6395,10 +6499,15 @@ function move(dx,dz){
   if(!dx&&!dz)return;
   const steps=Math.ceil(Math.hypot(dx,dz)/.10);
   if(inTent){
-    const nx=THREE.MathUtils.clamp(position.x+dx,tentPocketCenter.x-7.0,tentPocketCenter.x+7.0);
-    const nz=THREE.MathUtils.clamp(position.z+dz,tentPocketCenter.z-6.1,tentPocketCenter.z+6.45);
-    position.set(nx,tentPocketCenter.y,nz);
-    if(performance.now()>tentCooldown && nz>tentPocketCenter.z+6.05 && Math.abs(nx-tentPocketCenter.x)<1.6)leaveWizardTent();
+    for(let i=0;i<steps;i++){
+      const x=THREE.MathUtils.clamp(position.x+dx/steps,tentPocketCenter.x-7.5,tentPocketCenter.x+7.5);
+      const z=THREE.MathUtils.clamp(position.z+dz/steps,tentPocketCenter.z-6.1,tentPocketCenter.z+6.35);
+      if(clearAisle(x,position.z))position.x=x;
+      if(clearAisle(position.x,z))position.z=z;
+      if(dz>0&&performance.now()>tentCooldown&&position.z>tentPocketCenter.z+6&&Math.abs(position.x-tentPocketCenter.x)<.93){
+        leaveWizardTent();break;
+      }
+    }
     return;
   }
   if(swimming){
@@ -6422,7 +6531,9 @@ function move(dx,dz){
     let y=support??position.y;
     const st=y>-.8&&y<.5?streamAt(x,z):null;
     if(st)y=Math.min(y,st.surfaceY-st.depth*.85);
-    if(worldCollision.blocked(position,x,Math.max(position.y,y)+.12,z))return;
+    // Wading lowers the avatar into the channel, but the baked plateau still spans it.
+    const clearance=st?Math.max(0,y):y;
+    if(worldCollision.blocked(position,x,Math.max(position.y,clearance)+.12,z))return;
     if(support===null){leaveGround(false);position.x=x;position.z=z;return}
     position.set(x,y,z);
     const base=ground(x,z);onCanopy=base===null||Math.abs(y-base)>.65;
@@ -6451,13 +6562,14 @@ visitTemple.textContent='Visit Lotus Temple';nav.append(visitTemple);
 let returnPoint=null;
 visitTemple.onclick=()=>{
   if(piloting||airborne)return;
-  courseProgress(-1);swimming=false;inTent=false;
+  courseProgress(-1);
   if(returnPoint){
+    inTent=!!returnPoint.inTent;swimming=!!returnPoint.swimming;swimVy=0;
     position.copy(returnPoint.position);onCanopy=returnPoint.onCanopy;yaw=returnPoint.yaw;
     pitch=returnPoint.pitch;elevation=returnPoint.elevation;walkingCamera.value=returnPoint.camera;returnPoint=null;
   }else{
-    returnPoint={position:position.clone(),onCanopy,yaw,pitch,elevation,camera:walkingCamera.value};
-    position.set(-3,12,-4.65);onCanopy=true;yaw=0;pitch=.10;elevation=.30;walkingCamera.value='rear';
+    returnPoint={position:position.clone(),inTent,swimming,onCanopy,yaw,pitch,elevation,camera:walkingCamera.value};
+    swimming=inTent=false;position.set(-3,12,-4.65);onCanopy=true;yaw=0;pitch=.10;elevation=.30;walkingCamera.value='rear';
   }
   facing=yaw;view('Walk');
 };
@@ -6468,7 +6580,7 @@ swimButton.onclick=()=>{
   if(swimming){
     swimming=false;position.set(-3,.34,13);onCanopy=false;yaw=facing=0;view('Walk');return;
   }
-  position.set(16,swimY,46);swimming=true;onCanopy=false;yaw=facing=Math.PI*.85;
+  position.set(16,swimY,46);swimming=true;swimVy=0;onCanopy=false;yaw=facing=.7;elevation=.4;pitch=-.28;
   playSplash(.65);view('Walk');
 };
 const perch=new THREE.Vector3(10,99,-14);
@@ -6487,7 +6599,10 @@ const teacherButton=document.createElement('button');teacherButton.textContent='
 const incenseButton=document.createElement('button');incenseButton.textContent='Hold Incense (拿香)';incenseButton.hidden=true;
 const paperButton=document.createElement('button');paperButton.textContent='Hold Paper (拿纸)';paperButton.hidden=true;
 const prayButton=document.createElement('button');prayButton.textContent='Pray (祭拜)';prayButton.hidden=true;
-topButton.textContent='Oak crown';nav.append(topButton);ride.after(broomButton,plantButton,goldenButton,bottleButton,pickupBottleButton,noticeButton,lumosButton,patronusButton,tentButton,teacherButton,incenseButton,paperButton,prayButton);
+topButton.textContent='Oak crown';nav.append(topButton);
+const actions=document.createElement('div');actions.className='actions';
+ride.after(actions);
+actions.append(tentButton,noticeButton,teacherButton,incenseButton,paperButton,prayButton,pickupBottleButton,ride,broomButton,plantButton,goldenButton,bottleButton,lumosButton,patronusButton);
 const flowerKey='magical-treehouse.my-flower',goldenFlowerKey='magical-treehouse.my-golden-flower';
 const flowerPalette=[
   {label:'Lotus',petal:0xf48fb1,center:0xffd54f},
@@ -6828,7 +6943,7 @@ function updateBottles(elapsed){
 }
 const noticePos=new THREE.Vector3(-7.4,.08,11.2);
 const noticeBoardGroup=new THREE.Group();noticeBoardGroup.name='Daily Prophet Noticeboard';
-noticeBoardGroup.position.copy(noticePos);noticeBoardGroup.rotation.y=.52;scene.add(noticeBoardGroup);
+noticeBoardGroup.position.copy(noticePos);noticeBoardGroup.rotation.y=1.12;scene.add(noticeBoardGroup);
 const boardWoodMat=new THREE.MeshStandardMaterial({color:0x63442a,flatShading:true,roughness:.88});
 const boardRoofMat=new THREE.MeshStandardMaterial({color:0x8a4d2c,flatShading:true,roughness:.82});
 const boardLanternMat=new THREE.MeshStandardMaterial({color:0xffe49e,emissive:0xffaa33,emissiveIntensity:.35,flatShading:true,roughness:.35});
@@ -7081,6 +7196,7 @@ patronusButton.onclick=()=>{
 // Bigger-on-the-Inside Wizard Tent (Tiny Meadow Exterior + Pocket Dimension Parlor at 110,118,110).
 const tentOutsidePos=new THREE.Vector3(-11.5,.08,19.2);
 const tentPocketCenter=new THREE.Vector3(110,118,110);
+const furniture=[];
 let inTent=false,nearTent=false,tentCooldown=0;
 const tentNavButton=document.createElement('button');tentNavButton.textContent='Wizard Tent';nav.append(tentNavButton);
 tentNavButton.onclick=()=>{
@@ -7088,7 +7204,7 @@ tentNavButton.onclick=()=>{
   courseProgress(-1);swimming=false;
   if(inTent){leaveWizardTent();return}
   position.set(tentOutsidePos.x+1.9,tentOutsidePos.y,tentOutsidePos.z-2.6);
-  onCanopy=false;yaw=facing=-2.55;view('Walk');
+  onCanopy=false;yaw=facing=2.51;elevation=.24;pitch=-.08;view('Walk');
   courseNotice.textContent='Walk into the glowing tent flap (or click Enter tent) to step inside!';
   tentNavButton.blur();
 };
@@ -7134,6 +7250,8 @@ const extRopeMat=new THREE.MeshStandardMaterial({color:0xb89c6a,roughness:.95});
 const extGlowMat=new THREE.MeshBasicMaterial({color:0xffcf77,side:THREE.DoubleSide});
 // Exact A-frame tent shell geometry (left slope, right slope, back gable triangle).
 const tW=1.35,tH=2.35,tL=1.65;
+const canvasSkirt=new THREE.Mesh(new THREE.BoxGeometry(tW*2,.18,tL*2),extWoodMat);
+canvasSkirt.position.y=-.09;tinyTent.add(canvasSkirt);
 const tentShellGeo=new THREE.BufferGeometry();
 tentShellGeo.setAttribute('position',new THREE.Float32BufferAttribute([
   // Left slope
@@ -7160,7 +7278,7 @@ flapGeo.setAttribute('uv',new THREE.Float32BufferAttribute([0,0, .4,0, .5,1,  1,
 flapGeo.computeVertexNormals();
 const frontFlaps=new THREE.Mesh(flapGeo,extCanvasMat);frontFlaps.castShadow=true;tinyTent.add(frontFlaps);
 const doorGlowGeo=new THREE.BufferGeometry();
-doorGlowGeo.setAttribute('position',new THREE.Float32BufferAttribute([-tW*.78,0,tL-.05, tW*.78,0,tL-.05, 0,tH*.88,tL-.05],3));
+doorGlowGeo.setAttribute('position',new THREE.Float32BufferAttribute([-.55,0,tL+.22, .55,0,tL+.22, 0,tH,tL],3));
 tinyTent.add(new THREE.Mesh(doorGlowGeo,extGlowMat));
 // Wooden ridge pole, front & back poles, and 4 guy-ropes pegged into the meadow.
 const ridgePole=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,tL*2+.55,6),extWoodMat);
@@ -7248,6 +7366,7 @@ parlor.add(new THREE.Mesh(pRoofGeo,pWallMat));
 const pRidge=new THREE.Mesh(new THREE.BoxGeometry(16,.28,.28),darkWoodMat);pRidge.position.set(0,7.26,0);parlor.add(pRidge);
 for(const rx of [-7.85,-4,0,4,7.85]){
   for(const sz of [-6.85,6.85]){
+    if(rx===0&&sz>0)continue; // Clear the curtained exit.
     const post=new THREE.Mesh(new THREE.BoxGeometry(.26,4.25,.26),darkWoodMat);post.position.set(rx,2.12,sz);parlor.add(post);
   }
   const tie=new THREE.Mesh(new THREE.BoxGeometry(.22,.22,14),darkWoodMat);tie.position.set(rx,4.22,0);parlor.add(tie);
@@ -7260,7 +7379,7 @@ for(const rx of [-7.85,-4,0,4,7.85]){
 const velvetMat=new THREE.MeshStandardMaterial({color:0x7e1920,roughness:.86,flatShading:true});
 const brassMat=new THREE.MeshStandardMaterial({color:0xd8a846,metalness:.74,roughness:.26,flatShading:true});
 const exitGlow=new THREE.Mesh(new THREE.PlaneGeometry(2.1,2.65),new THREE.MeshBasicMaterial({color:0xffe2a8,side:THREE.DoubleSide}));
-exitGlow.position.set(0,1.32,6.92);parlor.add(exitGlow);
+exitGlow.position.set(0,1.33,6.87);parlor.add(exitGlow);
 const exitLintel=new THREE.Mesh(new THREE.BoxGeometry(2.8,.22,.26),darkWoodMat);exitLintel.position.set(0,2.74,6.84);parlor.add(exitLintel);
 for(const s of [-1,1]){
   const jamb=new THREE.Mesh(new THREE.BoxGeometry(.22,2.75,.24),darkWoodMat);jamb.position.set(s*1.28,1.38,6.84);parlor.add(jamb);
@@ -7357,7 +7476,7 @@ for(const [ax,az,ry] of [[-4.0,-1.75,-2.25],[-4.0,1.75,-.88]]){
     arm.rotation.x=Math.PI/2;arm.position.set(s*.52,.72,.04);ch.add(arm);
   }
   const pil=new THREE.Mesh(new THREE.SphereGeometry(.22,8,6),pillowMat);pil.scale.set(1.1,.85,.45);pil.position.set(0,.78,-.20);ch.add(pil);
-  parlor.add(ch);
+  parlor.add(ch);furniture.push(ch);
 }
 const cTable=new THREE.Group();cTable.position.set(-4.35,0,0);parlor.add(cTable);
 const ctTop=new THREE.Mesh(new THREE.CylinderGeometry(.68,.68,.08,14),warmWoodMat);ctTop.position.y=.52;cTable.add(ctTop);
@@ -7371,7 +7490,7 @@ const bookMats=bookCols.map(c=>new THREE.MeshStandardMaterial({color:c,roughness
 const potionCols=[0x4ff5e6,0xff6fa8,0x82ff7a,0xffcf54];
 const potionMats=potionCols.map(c=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:1.1,transparent:true,opacity:.85,roughness:.18}));
 for(const bx of [-1.2,1.6]){
-  const shelf=new THREE.Group();shelf.position.set(bx,0,-6.62);parlor.add(shelf);
+  const shelf=new THREE.Group();shelf.position.set(bx,0,-6.62);parlor.add(shelf);furniture.push(shelf);
   const backP=new THREE.Mesh(new THREE.BoxGeometry(2.35,3.4,.12),darkWoodMat);backP.position.set(0,1.7,-.18);shelf.add(backP);
   for(const sx of [-1.12,1.12]){const side=new THREE.Mesh(new THREE.BoxGeometry(.12,3.4,.44),warmWoodMat);side.position.set(sx,1.7,0);shelf.add(side)}
   for(let lvl=0;lvl<5;lvl++){
@@ -7469,12 +7588,18 @@ for(let i=0;i<4;i++){
   orrery.add(rg);orreryRings.push({g:rg,spd:.45+i*.28});
 }
 
+parlor.updateMatrixWorld(true);
+furniture.push(hearth,cTable,bunk,dTable,oPed);
+const furnitureBounds=furniture.map(item=>new THREE.Box3().setFromObject(item,true).expandByScalar(.24));
+function clearAisle(x,z){
+  return !furnitureBounds.some(b=>x>b.min.x&&x<b.max.x&&z>b.min.z&&z<b.max.z);
+}
 function enterWizardTent(){
   if(piloting||airborne||swimming||inTent)return;
   courseProgress(-1);inTent=true;tentCooldown=performance.now()+1100;
   flashTent();playChime(659.25);
-  position.set(tentPocketCenter.x,tentPocketCenter.y,tentPocketCenter.z+5.1);
-  yaw=facing=0;onCanopy=true;view('Walk');
+  position.set(tentPocketCenter.x,tentPocketCenter.y,tentPocketCenter.z+3.85);
+  yaw=facing=.37;elevation=.28;pitch=-.08;onCanopy=true;view('Walk');
   courseNotice.textContent='✨ Bigger on the inside! Welcome to the Cozy Wizard Parlor.';
 }
 function leaveWizardTent(){
@@ -7482,7 +7607,7 @@ function leaveWizardTent(){
   inTent=false;tentCooldown=performance.now()+1100;
   flashTent();playChime(523.25);
   position.set(tentOutsidePos.x+1.9,tentOutsidePos.y,tentOutsidePos.z-2.6);
-  yaw=facing=-2.55;onCanopy=false;view('Walk');
+  yaw=facing=-.65;elevation=.27;pitch=0;onCanopy=false;view('Walk');
   courseNotice.textContent='Stepped back out onto the village meadow.';
 }
 tentButton.onclick=()=>{if(inTent)leaveWizardTent();else enterWizardTent();tentButton.blur()};
@@ -7492,7 +7617,7 @@ const teacherTutorUrl='https://preply.com/en/tutor/8730375?adj_t=20yroq7d&adj_ca
 const teacherBoardPos=new THREE.Vector3(5.6,.08,14.6);
 let nearTeacherBoard=false;
 const teacherBoardGroup=new THREE.Group();teacherBoardGroup.name='Teacher Billboard · Christoffel D T.';
-teacherBoardGroup.position.copy(teacherBoardPos);teacherBoardGroup.rotation.y=-.58;scene.add(teacherBoardGroup);
+teacherBoardGroup.position.copy(teacherBoardPos);teacherBoardGroup.rotation.y=-1.69;scene.add(teacherBoardGroup);
 for(const sx of [-1,1]){
   const post=new THREE.Mesh(new THREE.BoxGeometry(.20,3.5,.20),boardWoodMat);
   post.position.set(sx*2.05,1.75,0);post.castShadow=post.receiveShadow=true;teacherBoardGroup.add(post);
@@ -7523,42 +7648,44 @@ function paintTeacherBillboard(portraitImg=null){
   if(portraitImg){
     c.drawImage(portraitImg,52,58,256,256);
   }else{
-    c.fillStyle='#5c4529';c.font='700 32px Georgia, serif';c.textAlign='center';c.fillText('Christoffel D T.',180,196);
+    c.fillStyle='#5c4529';c.font='700 32px Georgia, serif';c.textAlign='center';c.fillText('Christoffel D T.',180,196,272);
   }
   c.strokeStyle='#8c6230';c.lineWidth=6;c.strokeRect(52,58,256,256);
   c.fillStyle='#3b2716';c.font='700 22px system-ui';c.textAlign='center';
-  c.fillText('Super Tutor · South Africa',180,346);
+  c.fillText('Super Tutor · South Africa',180,346,272);
   c.fillStyle='#6b5134';c.font='600 18px system-ui';
-  c.fillText('English · IELTS · Coding · Web',180,376);
+  c.fillText('English · IELTS · Coding · Web',180,376,272);
   // Right bio & HUGE referral banner
   c.textAlign='left';
   c.fillStyle='#24180d';c.font='700 50px Georgia, serif';
-  c.fillText('Christoffel D T.',342,106);
+  c.fillText('Christoffel D T.',342,106,630);
   c.fillStyle='#4a3622';c.font='600 24px system-ui';
-  c.fillText('My brilliant English teacher & an innovative builder.',342,150);
-  c.fillText('We built this whole magic village together!',342,184);
+  c.fillText('My brilliant English teacher & an innovative builder.',342,150,630);
+  c.fillText('We built this whole magic village together!',342,184,630);
   // Prominent BIGGER referral box
   c.fillStyle='#b83227';c.fillRect(342,216,630,218);
   c.strokeStyle='#ffd666';c.lineWidth=6;c.strokeRect(342,216,630,218);
   c.fillStyle='#ffe89c';c.font='800 34px system-ui';
-  c.fillText('★ FIRST: CLICK MY REFERRAL LINK!',366,272);
+  c.fillText('★ FIRST: CLICK MY REFERRAL LINK!',366,272,582);
   c.fillStyle='#ffffff';c.font='800 29px system-ui';
-  c.fillText('PLEASE USE MY REFERRAL LINK FIRST',366,322);
-  c.fillText('BEFORE BOOKING WITH CHRISTOFFEL!',366,360);
+  c.fillText('PLEASE USE MY REFERRAL LINK FIRST',366,322,582);
+  c.fillText('BEFORE BOOKING WITH CHRISTOFFEL!',366,360,582);
   c.fillStyle='#ffefc2';c.font='600 22px system-ui';
-  c.fillText('Click this billboard to open both links →',366,408);
+  c.fillText('Click this billboard to open both links →',366,408,582);
   // Bottom tutor strip
   c.fillStyle='#2d5a4c';c.fillRect(52,462,920,104);
   c.fillStyle='#fff7e4';c.font='700 26px system-ui';
-  c.fillText('Step 1: Open My Preply Referral Link   |   Step 2: Visit Christoffel D T. on Preply',78,508);
+  c.fillText('Step 1: Open My Preply Referral Link   |   Step 2: Visit Christoffel D T. on Preply',78,508,868);
   c.fillStyle='#cceee0';c.font='600 20px system-ui';
-  c.fillText('Click anywhere on this billboard to view details & open links in a new tab',78,544);
+  c.fillText('Click anywhere on this billboard to view details & open links in a new tab',78,544,868);
   tbTex.needsUpdate=true;
 }
 paintTeacherBillboard(null);
 const tbImg=new Image();tbImg.crossOrigin='anonymous';
 tbImg.onload=()=>{paintTeacherBillboard(tbImg);draw()};
-tbImg.src='./teacher-christoffel.jpg';
+// A file:// image cannot be uploaded from a tainted billboard canvas in Chrome.
+const teacherPortrait=location.protocol==='file:'?'data:image/jpeg;base64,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':'./teacher-christoffel.jpg';
+tbImg.src=teacherPortrait;
 
 const teacherModal=document.createElement('div');
 teacherModal.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:13;width:min(440px,92vw);max-height:88vh;overflow:auto;background:#fff8e8fc;border:2px solid #8c6230;border-radius:16px;padding:18px 20px;box-shadow:0 18px 46px rgba(24,18,10,.42);color:#2a1d11;font:14px/1.5 system-ui;display:none';
@@ -7567,7 +7694,7 @@ teacherModal.innerHTML=`<div style="display:flex;justify-content:space-between;a
   <button type="button" data-tclose aria-label="Close" style="border:none;background:none;font-size:22px;line-height:1;cursor:pointer;color:#5a432b;padding:0 4px">×</button>
 </div>
 <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">
-  <img src="./teacher-christoffel.jpg" alt="Christoffel D T." style="width:86px;height:86px;object-fit:cover;border-radius:12px;border:2px solid #8c6230;flex-shrink:0" onerror="this.style.display='none'">
+  <img src="${teacherPortrait}" alt="Christoffel D T." style="width:86px;height:86px;object-fit:cover;border-radius:12px;border:2px solid #8c6230;flex-shrink:0" onerror="this.style.display='none'">
   <div>
     <div style="font-weight:700;font-size:15px">My brilliant English teacher & an innovative builder!</div>
     <div style="color:#5c4730;font-size:13px;margin-top:3px">We built this whole magic village together. Professional Super Tutor from South Africa teaching English, IELTS/OET, coding, websites & apps.</div>
@@ -7584,9 +7711,9 @@ teacherModal.querySelector('[data-tclose]').onclick=()=>{teacherModal.style.disp
 function openTeacherModal(){teacherModal.style.display='block';playChime(659.25)}
 teacherButton.onclick=()=>{openTeacherModal();teacherButton.blur()};
 // Big Welcome Billboard ("Who is Maple Bay? Who are you?") at the north edge of the square facing arrivals.
-const welcomeBoardPos=new THREE.Vector3(-3.2,.08,2.2);
+const welcomeBoardPos=new THREE.Vector3(-7.5,.08,3);
 const welcomeBoardGroup=new THREE.Group();welcomeBoardGroup.name='Welcome Billboard · Who is Maple Bay?';
-welcomeBoardGroup.position.copy(welcomeBoardPos);scene.add(welcomeBoardGroup);
+welcomeBoardGroup.position.copy(welcomeBoardPos);welcomeBoardGroup.rotation.y=.42;scene.add(welcomeBoardGroup);
 for(const sx of [-1,1]){
   const post=new THREE.Mesh(new THREE.BoxGeometry(.22,3.85,.22),boardWoodMat);
   post.position.set(sx*2.32,1.92,0);post.castShadow=post.receiveShadow=true;welcomeBoardGroup.add(post);
@@ -7627,7 +7754,7 @@ welcomeBoardHit.position.set(0,2.3,0);welcomeBoardHit.userData.welcomeBoard=true
 // Grand Creator Billboard celebrating Kuhn beside the bridge & meadow overlook (6.8m x 3.8m).
 const kuhnBoardPos=new THREE.Vector3(6.2,.08,22.4);
 const kuhnBoardGroup=new THREE.Group();kuhnBoardGroup.name='Creator Billboard · Built by Kuhn';
-kuhnBoardGroup.position.copy(kuhnBoardPos);kuhnBoardGroup.rotation.y=-2.62;scene.add(kuhnBoardGroup);
+kuhnBoardGroup.position.copy(kuhnBoardPos);kuhnBoardGroup.rotation.y=-2.36;scene.add(kuhnBoardGroup);
 for(const sx of [-1,1]){
   const post=new THREE.Mesh(new THREE.BoxGeometry(.28,4.95,.28),darkWoodMat);
   post.position.set(sx*3.15,2.47,0);post.castShadow=post.receiveShadow=true;kuhnBoardGroup.add(post);
@@ -7667,6 +7794,14 @@ const kbFace=new THREE.Mesh(new THREE.PlaneGeometry(6.52,3.56),new THREE.MeshSta
 kbFace.position.set(0,3.05,.12);kuhnBoardGroup.add(kbFace);
 const kuhnBoardHit=new THREE.Mesh(new THREE.BoxGeometry(6.9,4.2,.9),flowerHitMat);
 kuhnBoardHit.position.set(0,3.0,0);kuhnBoardHit.userData.kuhnBoard=true;kuhnBoardGroup.add(kuhnBoardHit);
+for(const face of [boardFace,tbFace,wbFace,kbFace]){
+  face.material.map.anisotropy=Math.min(8,r.capabilities.getMaxAnisotropy());
+}
+// Include the sign frames and tent in capsule sweeps and camera rays.
+const fixtures=buildWorldCollision([boardFrame,tbFrame,wbFrame,kbFrame,tentShell,frontFlaps]);
+const parlorMeshes=[];
+parlor.traverse(obj=>{if(obj.isMesh)parlorMeshes.push(obj)});
+const interior=buildWorldCollision(parlorMeshes);
 
 // Temple Incense (拿香), Joss Paper (拿纸) & Pray (祭拜) ritual system for Lotus Temple & Golden Island Sanctuary.
 let holdingIncense=false,holdingPaper=false,activeTemple=null;
@@ -7806,9 +7941,9 @@ function broomState(owner,at,angle){
 }
 topButton.onclick=()=>{
   if(piloting||airborne)return;
-  courseProgress(-1);swimming=false;inTent=false;
-  if(!returnPoint)returnPoint={position:position.clone(),onCanopy,yaw,pitch,elevation,camera:walkingCamera.value,crown:true};
-  position.copy(perch);position.x+=1.15;position.z+=2;onCanopy=true;yaw=facing=0;view('Walk');
+  courseProgress(-1);
+  if(!returnPoint)returnPoint={position:position.clone(),inTent,swimming,onCanopy,yaw,pitch,elevation,camera:walkingCamera.value,crown:true};
+  swimming=inTent=false;position.copy(perch);position.x+=1.15;position.z+=2;onCanopy=true;yaw=facing=0;view('Walk');
 };
 broomButton.onclick=()=>{
   if(broomClaim){board();return}
@@ -7846,7 +7981,8 @@ function hud(){
   visitTemple.hidden=topButton.hidden=courseButton.hidden=swimButton.hidden=piloting;
   visitTemple.disabled=topButton.disabled=swimButton.disabled=airborne;
   swimButton.textContent=swimming?'Return to village':'Swim in lake';
-  jumpButton.hidden=runButton.hidden=piloting;
+  runButton.hidden=piloting||swimming;
+  jumpButton.hidden=piloting||swimming||inTent;
   courseButton.textContent=courseStep>=0&&courseStep<course.length-1?'Restart Lantern Run':'Lantern Run';
   broomButton.hidden=!walking||(!broomClaim&&(piloting||!atPerch()));
   broomButton.disabled=airborne?true:broomClaim?!landingSpot():Boolean(remoteBroom)||!networkReady;
@@ -7858,7 +7994,7 @@ function hud(){
     pad.querySelector('[data-key="'+key+'"]').setAttribute('aria-label',followCamera?alt:label);
   }
   ride.hidden=!walking || Boolean(broomClaim) || inTent;
-  const inside=roomAt(position.x,position.z,position.y,onCanopy)?.floor!=null ||
+  const inside=(Math.abs(position.x+13)<5&&Math.abs(position.z+4.4)<5&&position.y<5)||roomAt(position.x,position.z,position.y,onCanopy)?.floor!=null ||
     (onCanopy&&Math.abs(position.x+3)<2.9&&Math.abs(position.z+12)<2.9&&position.y<16) ||
     (!onCanopy&&Math.abs(position.x+3)<5&&Math.abs(position.z-87)<5);
   ride.disabled=piloting?!landingSpot():inside||airborne;
@@ -7898,11 +8034,11 @@ function hud(){
     'WASD or arrows to walk · Shift to run · Hold Space to jump farther · Click any flower to leave a note';
 }
 function board(){
-  if(!walking||airborne)return;
+  if(!walking||airborne||inTent)return;
   if(piloting){
     const spot=landingSpot();if(!spot)return;
     position.set(spot.x,spot.y,spot.z);onCanopy=spot.onCanopy;swimming=Boolean(spot.swim);
-    if(swimming)playSplash(.65);
+    if(swimming){swimVy=0;playSplash(.65)}
     if(broomClaim){broomClaim=0;broomHome()}
   }else{
     if(ride.disabled)return;
@@ -7940,14 +8076,11 @@ function draw(){
     const radius=broomClaim?6.2:piloting?11.5:inTent?3.4:4.8;
     cameraFocus.copy(position);cameraFocus.y+=piloting&&!broomClaim?3.1:1.16;
     cameraArm.set(Math.sin(angle)*Math.cos(elevation),Math.sin(elevation),Math.cos(angle)*Math.cos(elevation));
-    const followDistance=Math.max(.035,worldCollision.cast(cameraFocus,cameraArm,radius)-.08);
+    let reach=worldCollision.cast(cameraFocus,cameraArm,radius);
+    if(swimming)reach=lakeFloor.cast(cameraFocus,cameraArm,reach);
+    const followDistance=Math.max(.035,reach-.16);
     if(followDistance<.82)player.visible=false;
     cam.position.copy(cameraFocus).addScaledVector(cameraArm,followDistance);
-    if(inTent){
-      cam.position.x=THREE.MathUtils.clamp(cam.position.x,tentPocketCenter.x-7.55,tentPocketCenter.x+7.55);
-      cam.position.y=THREE.MathUtils.clamp(cam.position.y,tentPocketCenter.y+.45,tentPocketCenter.y+6.6);
-      cam.position.z=THREE.MathUtils.clamp(cam.position.z,tentPocketCenter.z-6.55,tentPocketCenter.z+6.55);
-    }
     cam.rotation.set(-elevation,angle,0,'YXZ');
   }else{
     const d=dist*Math.max(1,.84/cam.aspect);
@@ -7987,12 +8120,14 @@ onkeydown=e=>{
   if(!walking||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.code==='Space'){
     if(e.target.closest?.('summary,button')&&e.target.matches(':focus-visible'))return;
-    e.preventDefault();if(!e.repeat)pressJump();return;
+    e.preventDefault();
+    if(swimming)keys.add(' ');
+    if(!e.repeat)pressJump();return;
   }
   const key=e.key.toLowerCase();
   if(key==='shift'&&!piloting)keys.add(key);
   if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key)){e.preventDefault();keys.add(key)}
-  if(piloting && ['r','f'].includes(key)){e.preventDefault();keys.add(key)}
+  if((piloting&&['r','f'].includes(key))||(swimming&&['r','f','c'].includes(key))){e.preventDefault();keys.add(key)}
   if(key==='e'&&!e.repeat){if(!broomButton.hidden)broomButton.click();else board()}
 };
 onkeyup=e=>{keys.delete(e.key.toLowerCase());if(e.code==='Space')releaseJump()};
@@ -8019,8 +8154,8 @@ function meetVisitor(peer,angle){
       const x=peer.x+radius*Math.sin(angle+offset),z=peer.z+radius*Math.cos(angle+offset);
       const floor=builtFloor(x,z,peer.y-.8,peer.y+.8);
       if(floor===null || Math.abs(floor-peer.y)>.8)continue;
-      if(!returnPoint)returnPoint={position:position.clone(),onCanopy,yaw,pitch,elevation,camera:walkingCamera.value,meetup:true};
-      courseProgress(-1);position.set(x,floor,z);onCanopy=upstairs;yaw=facing=angle;pitch=.08;
+      if(!returnPoint)returnPoint={position:position.clone(),inTent,swimming,onCanopy,yaw,pitch,elevation,camera:walkingCamera.value,meetup:true};
+      courseProgress(-1);swimming=inTent=false;position.set(x,floor,z);onCanopy=upstairs;yaw=facing=angle;pitch=.08;
       view('Walk');return true;
     }
   }
@@ -8096,7 +8231,7 @@ function persistVisit(){
   try{localStorage.setItem(visitKey,json);savedState=json}catch{}
 }
 function restoreVisit(){
-  const s=savedVisit,validPoint=a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite)&&Math.abs(a[0])<=150&&Math.abs(a[2])<=150&&a[1]>=-48&&a[1]<=155;
+  const s=savedVisit,validPoint=a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite)&&Math.abs(a[0])<=150&&Math.abs(a[2])<=150&&a[1]>=lakeBedY&&a[1]<=155;
   const angle=(value,fallback)=>Number.isFinite(value)?value:fallback;
   if(!validPoint(s.at)||s.piloting){
     const a=parseInt(visitorId.slice(0,4),16)*Math.PI/32768;
@@ -8268,7 +8403,7 @@ function frame(now){
     const dx=step*(side*Math.cos(yaw)-forward*Math.sin(yaw)),dz=step*(-side*Math.sin(yaw)-forward*Math.cos(yaw));
     if(piloting){
       fly(dx,dt*7*(Number(keys.has('r'))-Number(keys.has('f'))),dz);draw();
-    }else if(airborne){advanceJump(dt,dx,dz)}else{move(dx,0);if(!airborne)move(0,dz)}
+    }else if(airborne){advanceJump(dt,dx,dz)}else if(inTent){move(dx,dz)}else{move(dx,0);if(!airborne)move(0,dz)}
     hud();
   }
   if(walking && swimming){
@@ -8276,7 +8411,9 @@ function frame(now){
     const lookDive=(keys.has('w')||keys.has('arrowup'))&&elevation>.58?-(elevation-.58)*4.5:0;
     const targetVy=dive?dive*5.4:(lookDive||(position.y<swimY-.25?.16:0));
     swimVy=THREE.MathUtils.damp(swimVy,targetVy,6.0,dt);
-    const nextY=THREE.MathUtils.clamp(position.y+swimVy*dt,lakeBedY,swimY);
+    const bottom=Math.max(lakeBedY,(lakeFloor.floor(position.x,position.z,-80,-50,0)??-74)+.25);
+    const nextY=THREE.MathUtils.clamp(position.y+swimVy*dt,bottom,swimY);
+    if(nextY===swimY||nextY===bottom)swimVy=0;
     if(Math.abs(nextY-position.y)>.0005){position.y=nextY;draw()}
     if(!goldenUnlocked && position.distanceTo(shrinePos)<4.2){
       goldenUnlocked=true;
@@ -8315,7 +8452,12 @@ function frame(now){
     if(inTent){
       sun.intensity=.18;rimLight.intensity=.12;ambient.intensity=.62;ambient.color.setHex(0xffd9a3);
       scene.fog.color.setHex(0x2c1b10);scene.fog.density=.011;atmos.fogColor.value.setHex(0x2c1b10);atmos.fogDensity.value=.011;
-    }else if(underwater){scene.fog.color.setHex(0x073446);scene.fog.density=.017;atmos.fogColor.value.setHex(0x073446);atmos.fogDensity.value=.017}
+    }else if(underwater){
+      const depth=THREE.MathUtils.smoothstep(lakeY-cam.position.y,0,26);
+      scene.fog.color.setHex(0x146476).lerp(new THREE.Color(0x042339),depth);
+      atmos.fogColor.value.copy(scene.fog.color);
+      scene.fog.density=atmos.fogDensity.value=.014+.014*depth;
+    }
     else{scene.fog.density=.0029;atmos.fogDensity.value=.0029}
     const nightGlow=atmos.night.value;
     for(let i=0;i<flowerPetalMats.length;i++){
@@ -8325,10 +8467,7 @@ function frame(now){
     goldPetalMat.emissiveIntensity=.42+.35*nightGlow+.12*Math.sin(elapsed*2.5);
     for(const m of bottleGlassMats)m.emissiveIntensity=.48+.65*nightGlow+.15*Math.sin(elapsed*2.4);
     boardLanternMat.emissiveIntensity=.25+1.15*nightGlow;
-    boardFace.material.emissiveIntensity=.22*nightGlow;
-    tbFace.material.emissiveIntensity=.28*nightGlow;
-    wbFace.material.emissiveIntensity=.28*nightGlow;
-    kbFace.material.emissiveIntensity=.38*nightGlow;
+    for(const face of [boardFace,tbFace,wbFace,kbFace])face.material.emissiveIntensity=.055+.54*nightGlow;
     const closeTeacher=walking&&!swimming&&!piloting&&!inTent&&position.distanceTo(teacherBoardPos)<6.2;
     if(closeTeacher!==nearTeacherBoard){nearTeacherBoard=closeTeacher;hud()}
     // Detect proximity to Lotus Temple or Golden Island Sanctuary + animate incense smoke & brazier fire.

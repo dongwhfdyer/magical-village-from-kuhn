@@ -13,12 +13,17 @@ def test_world(tmp_path):
       pilot(x,y,z){piloting=true;broomClaim=1;position.set(x,y,z)},stopFlight(){piloting=false;broomClaim=0},
       step:()=>courseStep, airborne:()=>airborne, yaw:()=>yaw, camera:cam, facing:()=>facing,
       go(x,y,z,angle=0){airborne=false;onCanopy=false;position.set(x,y,z);yaw=facing=angle;view('Walk')},
+      enterWizardTent, inTent:()=>inTent, swimming:()=>swimming,
+      enableExit(){tentCooldown=0}, returnToVillage(){swimButton.onclick()},
       look:()=>cam.getWorldDirection(new THREE.Vector3()).toArray()};"""
     page_file = tmp_path / "village.html"
     page_file.write_text(html.replace("onresize=resize;resize();", hooks + "onresize=resize;resize();"))
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel="chrome", args=["--enable-unsafe-swiftshader"])
         page = browser.new_page(viewport={"width": 900, "height": 640})
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
         page.goto(page_file.as_uri())
         page.wait_for_function("!!window.testWorld")
         results = page.evaluate("""()=>{
@@ -80,7 +85,29 @@ def test_world(tmp_path):
         assert coverage["crossings"] == [True]*10
         assert coverage["route"] == list(range(1, 16)), coverage
 
-        page.evaluate("testWorld.go(-3,.34,13)")
+        checks = page.evaluate("""()=>{
+          const w=testWorld;
+          w.go(-13,.125,3);
+          w.move(0,-5);
+          const hall=Math.abs(w.position.y-.68)<.01 && w.position.z<-1.9 && !w.airborne();
+          w.enterWizardTent();
+          w.move(0,-6);
+          const table=w.inTent() && w.position.z>112 && w.position.z<112.4;
+          w.enableExit();w.move(0,5);
+          const exit=!w.inTent() && w.position.y<1;
+          w.go(23,0,24);
+          w.move(0,10);
+          for(let i=0;i<400&&w.airborne();i++)w.advanceJump(.01,0,.03);
+          return {hall,table,exit,splash:w.swimming()};
+        }""")
+        assert all(checks.values()), checks
+        page.keyboard.down("f")
+        page.wait_for_function("testWorld.position.y < -49")
+        page.keyboard.up("f")
+        page.keyboard.down("r")
+        page.wait_for_function("testWorld.position.y > -48")
+        page.keyboard.up("r")
+        page.evaluate("testWorld.returnToVillage();testWorld.go(-3,.34,13)")
         follow = page.get_by_role("button", name="Follow camera")
         follow.click()
         page.keyboard.down("d")
@@ -95,4 +122,5 @@ def test_world(tmp_path):
                 page.keyboard.up(key)
         page.reload()
         assert page.get_by_role("button", name="Follow camera").get_attribute("aria-pressed") == "true"
+        assert not errors, errors
         browser.close()
