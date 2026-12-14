@@ -195,6 +195,7 @@ for(const mesh of g.meshes){if(['Priest','Teacher','Pupil','Blacksmith'].include
  }
  if(mesh.name==='Reservoir bed'||mesh.name==='Chapel')continue;
  const part=new THREE.Mesh(geo,materials[primitive.material]);scene.add(part);if(mesh.name==='Reservoir water')part.name=mesh.name;
+ if(mesh.name==='Reservoir dam'){part.name=mesh.name;part.material=gorgeGranite()}
  if(mesh.name==='Bridge of lotus lanterns')part.material=lanternBridgeMaterial(part.material);
  if(mesh.name==='Gilded mountain ridges'){
    part.material=gildedMountainMaterial();part.name=mesh.name;part.geometry.computeBoundingBox();goldMeshes.push(part);
@@ -220,6 +221,182 @@ const softPuffTex=new THREE.CanvasTexture(softPuffCanvas);
 function halo(color,opacity=1){
   return new THREE.SpriteMaterial({map:softPuffTex,color,transparent:true,opacity,depthWrite:false,blending:THREE.AdditiveBlending});
 }
+// Shared world-space strata run continuously across the original crest and its outcrops.
+function gorgeGranite(){
+  const stone=new THREE.MeshStandardMaterial({roughness:.91,flatShading:true,side:THREE.DoubleSide});
+  stone.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 cliff;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vec4 rockPoint=vec4(position,1.);
+      #ifdef USE_INSTANCING
+        rockPoint=instanceMatrix*rockPoint;
+      #endif
+      cliff=(modelMatrix*rockPoint).xyz;`);
+    shader.fragmentShader=`varying vec3 cliff;
+      float grit(vec2 p){
+        vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
+        q+=dot(q,q.yzx+33.33);
+        return fract((q.x+q.y)*q.z);
+      }
+      float vein(vec2 p){
+        vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+        return mix(mix(grit(i),grit(i+vec2(1,0)),f.x),mix(grit(i+vec2(0,1)),grit(i+1.),f.x),f.y);
+      }
+    `+shader.fragmentShader.replace('#include <color_fragment>',`
+      vec2 st=cliff.xz+cliff.y*vec2(.53,-.81);
+      float patchiness=vein(st*.38)*.65+vein(st*2.3)*.35;
+      float grain=vein(st*13.);
+      float band=cliff.y+.09*cliff.x+.14*cliff.z+patchiness*.83;
+      float strata=vein(vec2(band*3.,st.x*.14));
+      vec3 slate=mix(vec3(.066,.092,.105),vec3(.35,.31,.24),.56*strata+.44*patchiness);
+      vec3 moss=mix(vec3(.046,.112,.054),vec3(.43,.48,.11),patchiness);
+      float up=normalize(cross(dFdx(cliff),dFdy(cliff))).y;
+      float turf=smoothstep(.66,1.14,patchiness+up*.78);
+      float dry=smoothstep(-47.5,-45.4,cliff.y+patchiness);
+      diffuseColor.rgb=mix(slate,moss,turf*dry)*(.68+.56*grain)*mix(.39,1.,dry);`);
+  };
+  return stone;
+}
+
+function makeGorge(){
+  let seed=6173;
+  const rand=()=>((seed=seed*16807%2147483647)/2147483647),tau=2*Math.PI;
+  const {sin,cos}=Math,pose=new THREE.Object3D();
+  function batch(name,geometry,material,count){
+    const mesh=new THREE.InstancedMesh(geometry,material,count);
+    mesh.name=name;mesh.count=0;mesh.receiveShadow=true;scene.add(mesh);
+    return mesh;
+  }
+  function place(mesh,x,y,z,w,h,d,yaw,color,lean=0){
+    pose.position.set(x,y,z);pose.scale.set(w,h,d);pose.rotation.set(0,yaw,lean,'YXZ');pose.updateMatrix();
+    mesh.setMatrixAt(mesh.count,pose.matrix);
+    if(color)mesh.setColorAt(mesh.count,color);
+    mesh.count++;
+  }
+  // Interpolate from the elliptical lake into the distant mountain silhouettes.
+  function slope(a,t){
+    const x=(74+106*t)*cos(a),z=32+(101+79*t)*sin(a);
+    const folds=10*sin(5*a+3*t)+7*cos(9*a-t)+5*sin(19*a+5*t)+2*cos(39*a);
+    const y=-48+Math.sqrt(t)*(46+folds)+4*sin(14*t+8*a)*sin(Math.PI*t);
+    return [x,y,z];
+  }
+  const terrain=new THREE.BufferGeometry(),points=[],colors=[],indices=[];
+  for(let j=0;j<=36;j++)for(let i=0;i<240;i++){
+    const a=tau*i/240,t=j/36,[x,y,z]=slope(a,t);
+    points.push(x,y,z);
+    const c=new THREE.Color(0x254842).lerp(new THREE.Color(0x939949),.46+.24*sin(x*.13+z*.09)+.2*rand());
+    c.lerp(new THREE.Color(0x817b6f),THREE.MathUtils.smoothstep(y,-23,9));
+    colors.push(c.r,c.g,c.b);
+    const k=j*240+i,n=j*240+(i+1)%240;
+    if(j<36)indices.push(k,n,k+240,n,n+240,k+240);
+  }
+  terrain.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+  terrain.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  terrain.setIndex(indices);terrain.computeVertexNormals();
+  const hills=new THREE.Mesh(terrain,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}));
+  hills.name='Alpine watershed';scene.add(hills);
+
+  // Tilted shelves with broken shoulders, broad feet and sloping turf caps.
+  const ledge=new THREE.BufferGeometry(),verts=[],faces=[];
+  for(const [y,r] of [[0,1],[.56,.94],[.62,1.02],[.88,.83],[1,.64]]){
+    for(let i=0;i<9;i++){
+      const a=tau*i/9,s=r*(.83+.28*rand());
+      verts.push(s*cos(a)+.18*y,y*(.9+.12*rand()+.06*cos(a)),s*sin(a));
+      const k=verts.length/3-1,n=i===8?k-8:k+1;
+      if(k>=9)faces.push(k-9,k,n,n,n-9,k-9);
+      if(k>=38)faces.push(36,k,k-1);
+    }
+  }
+  ledge.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));ledge.setIndex(faces);ledge.computeVertexNormals();
+  const granite=gorgeGranite(),crags=batch('Granite terraces',ledge,granite,480);
+  const stones=batch('Talus and shoals',new THREE.DodecahedronGeometry(1),granite,640);
+  const headland=a=>.5+.3*sin(7*a)+.2*cos(13*a);
+  for(let i=0;i<120;i++){
+    const a=tau*(i+rand()*.6)/120,lobe=headland(a);
+    const reach=1+8*lobe*lobe+rand()*1.8;
+    const x=(72-reach)*cos(a),z=32+(98-reach)*sin(a);
+    const gap=cos(a)>.99&&Math.abs(z-32)<8;
+    place(crags,x,-54,z,reach+1,gap?9.4:9+rand()*5+4*lobe,3+rand()*4,-a+.38*rand());
+    for(let j=0;j<3;j++){
+      const offset=6+j*10+rand()*4;
+      const height=12+j*6+lobe*(10+j*5)+rand()*8;
+      const width=gap?3:5+rand()*6;
+      place(crags,(72+offset)*cos(a),-55,32+(98+offset)*sin(a),width,height,4+6*rand(),-a+.5*rand());
+    }
+    for(let j=0;j<3;j++){
+      const s=.45+1.9*rand(),b=a+.05*rand();
+      place(stones,(69-reach)*cos(b),-47.5,32+(95-reach)*sin(b),s*1.5,s*.82,s,b);
+    }
+  }
+  const bark=batch('Fir trunks',new THREE.CylinderGeometry(.06,.12,1,5),new THREE.MeshStandardMaterial({color:0x50362a}),520);
+  const needles=batch('Alpine firs',new THREE.ConeGeometry(1,1,8),new THREE.MeshStandardMaterial({flatShading:true}),1560);
+  for(let i=0;i<130;i++){
+    const a=tau*rand(),t=.23+.59*rand();
+    for(let j=0;j<6;j++){
+      const [x,y,z]=slope(a+.13*rand(),t+.11*rand());
+      const h=4+rand()*9;
+      if(j>=4){
+        place(stones,x,y-.7,z,h*.38,h*.3,h*.24,a);
+        continue;
+      }
+      place(bark,x,y+h*.12,z,h*.28,h*.67,h*.28,a);
+      const tint=new THREE.Color(0x103b37).lerp(new THREE.Color(0x56763d),rand());
+      for(let k=0;k<3;k++){
+        const w=h*(.2-k*.038);
+        place(needles,x,y+h*(.38+k*.19),z,w,h*.49,w,a+k,tint.multiplyScalar(1.14));
+      }
+    }
+  }
+
+  const pads=batch('Water lilies',new THREE.CylinderGeometry(1,1,.045,14,1,false,0,5.94),new THREE.MeshStandardMaterial({color:0x589950}),240);
+  const petals=batch('Dawn lotus',new THREE.SphereGeometry(1,6,4),new THREE.MeshStandardMaterial({color:0xffb8bf,emissive:0xfd7651}),384);
+  const reeds=batch('Reed beds',new THREE.ConeGeometry(.045,1,4),new THREE.MeshStandardMaterial({color:0x97aa45}),960);
+  reeds.material.onBeforeCompile=shader=>{
+    shader.uniforms.breeze=atmos.time;
+    shader.vertexShader='uniform float breeze;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      transformed.x+=.19*(position.y+.5)*sin(breeze*1.8+instanceMatrix[3].x*.43+instanceMatrix[3].z*.25);`);
+  };
+  const mist=[];
+  function bank(x,y,z,size){
+    for(let j=0;j<4;j++){
+      const puff=new THREE.Sprite(new THREE.SpriteMaterial({map:softPuffTex,transparent:true,depthWrite:false}));
+      puff.renderOrder=2;scene.add(puff);
+      mist.push({puff,x:x+size*(rand()-.5),y:y+3*rand(),z:z+size*(rand()-.5),w:size*(.8+rand()),phase:tau*rand()});
+    }
+  }
+  for(let i=0;i<48;i++){
+    const a=tau*rand(),inlet=8*headland(a)**2;
+    const radius=61-inlet*1.6-rand()*6,x=radius*cos(a),z=32+(radius+26)*sin(a);
+    for(let j=0;j<5;j++){
+      const s=.32+.43*rand();
+      place(pads,x+1.46*sin(j*2.4)*Math.sqrt(j),-46.96,z+1.46*cos(j*2.4)*Math.sqrt(j),s,1,s,a+j);
+    }
+    for(let j=0;j<8;j++){
+      const b=tau*j/8;
+      place(petals,x+.21*cos(b),-46.78,z+.21*sin(b),.12,.26,.105,-b,null,-.92);
+    }
+    const glow=new THREE.Sprite(halo(0xffba76,.65));glow.position.set(x,-46.66,z);glow.scale.setScalar(2.5);glow.renderOrder=1;scene.add(glow);
+    const rx=(67-inlet*1.6)*cos(a),rz=32+(93-inlet*1.6)*sin(a);
+    place(stones,rx,-47.49,rz,2.1,.68,1.6,-a);
+    for(let j=0;j<20;j++){
+      const h=1.1+rand()*1.8;
+      place(reeds,rx+rand()*2-1,-47.4+h/2,rz+rand()*2-1,1,h,1,a+j,null,.28*rand());
+    }
+    if(i%2===0)bank(x,-45,z,22);
+    if(i%3===0)bank(24*cos(a),-27+4*sin(3*a),i%2?74+16*sin(a):21*sin(a),29);
+  }
+  return time=>{
+    for(const {puff,x,y,z,w,phase} of mist){
+      const u=time*.11+phase;
+      puff.position.set(x+5*sin(u),y+.8*cos(u*2),z+2*cos(u));
+      puff.scale.set(w,w*(.28+.05*sin(u)),1);
+      puff.material.color.copy(atmos.fogColor.value);
+      puff.material.opacity=.24+.07*sin(u);
+    }
+  };
+}
+const animateGorge=makeGorge();
 function makeWaterfall(){
   const clock={value:0};
   const route=new THREE.CatmullRomCurve3([
@@ -9299,7 +9476,7 @@ function frame(now){
     const elapsed=(now/1000)%32768;atmos.time.value=elapsed;
     const makerDt=Math.min(.2,(now-lastAmbient)/1000);
     dreamer.tick(makerDt,elapsed);builder.tick(makerDt,elapsed);
-    lightVillage(Date.now());animateFalls(elapsed);animateCraft(elapsed);animateVillage();updateAudio(now);
+    lightVillage(Date.now());animateFalls(elapsed);animateGorge(elapsed);animateCraft(elapsed);animateVillage();updateAudio(now);
     const underwater=cam.position.y<lakeY-.05;
     if(inTent){
       sun.intensity=.18;rimLight.intensity=.12;ambient.intensity=.62;ambient.color.setHex(0xffd9a3);
