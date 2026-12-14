@@ -1,0 +1,13 @@
+# Codex Weekly Usage & Quota Pacing Log
+
+## Weekly Quota Pacing Rule
+- **When it activates:** During the **final 12 hours** before the Codex weekly window resets (`0 < hours_until_weekly_reset <= 12`).
+- **Condition to run a pacing cycle:** Weekly remaining quota `> 5%` **and** 5-hour window remaining quota `>= 10%` (so work is paced gradually without hitting the 5-hour burst limit).
+- **Artistic independence:** Neither the Dreaming Artist nor the Master Constructor is ever told about quota, limits, or pacing — they work strictly at their own creative pace.
+- **Traceability:** After every Constructor run (`daily`, `pacer`, or `manual`), this ledger records the latest post-run remaining weekly window so you can trace usage and ensure no allowance goes to waste.
+
+## Constructor Run Ledger
+
+| Timestamp (+08:00) | Trigger | Commit | Weekly Remaining | Weekly Used | Weekly Resets (+08:00) | 5h Remaining | Work Summary |
+| :--- | :--- | :--- | :---: | :---: | :--- | :---: | :--- |
+| 2026-12-14 13:57 | `manual` | `97624fa` | **79.0%** | 21.0% | `2026-12-20 18:26:58` | 57.0% | Craft 6: Enchanted Alpine Gorge reservoir & 520 alpine fir foothills |
