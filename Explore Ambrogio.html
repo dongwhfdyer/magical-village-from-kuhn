@@ -8617,7 +8617,149 @@ const kbFace=new THREE.Mesh(new THREE.PlaneGeometry(6.52,3.56),new THREE.MeshSta
 kbFace.position.set(0,3.05,.12);kuhnBoardGroup.add(kbFace);
 const kuhnBoardHit=new THREE.Mesh(new THREE.BoxGeometry(6.9,4.2,.9),flowerHitMat);
 kuhnBoardHit.position.set(0,3.0,0);kuhnBoardHit.userData.kuhnBoard=true;kuhnBoardGroup.add(kuhnBoardHit);
-for(const face of [boardFace,tbFace,wbFace,kbFace]){
+
+// Dedicated 3D Billboard for The Dreaming Artist's Chronicle (notes, photos & commands to the Constructor).
+const artistBoardPos=new THREE.Vector3(-13.8,.08,10.6);
+const artistBoardGroup=new THREE.Group();artistBoardGroup.name='Artist Chronicle Billboard';
+artistBoardGroup.position.copy(artistBoardPos);artistBoardGroup.rotation.y=.85;scene.add(artistBoardGroup);
+for(const sx of [-1,1]){
+  const post=new THREE.Mesh(new THREE.BoxGeometry(.22,4.1,.22),darkWoodMat);
+  post.position.set(sx*2.42,2.05,0);post.castShadow=post.receiveShadow=true;artistBoardGroup.add(post);
+  const lan=new THREE.Mesh(new THREE.OctahedronGeometry(.15,0),boardLanternMat);
+  lan.position.set(sx*2.42,3.92,.36);artistBoardGroup.add(lan);
+}
+const abFrame=new THREE.Mesh(new THREE.BoxGeometry(5.25,3.2,.18),darkWoodMat);
+abFrame.position.set(0,2.52,0);abFrame.castShadow=abFrame.receiveShadow=true;artistBoardGroup.add(abFrame);
+const abRoof=new THREE.Mesh(new THREE.BoxGeometry(5.65,.16,.80),boardRoofMat);
+abRoof.position.set(0,4.20,.08);abRoof.rotation.x=.22;abRoof.castShadow=true;artistBoardGroup.add(abRoof);
+const abCanvas=document.createElement('canvas');abCanvas.width=1024;abCanvas.height=640;
+const abCtx=abCanvas.getContext('2d');
+const abTex=new THREE.CanvasTexture(abCanvas);abTex.colorSpace=THREE.SRGBColorSpace;
+const abFace=new THREE.Mesh(new THREE.PlaneGeometry(4.96,2.92),new THREE.MeshStandardMaterial({map:abTex,roughness:.84,emissive:0xfff3d4,emissiveMap:abTex,emissiveIntensity:0}));
+abFace.position.set(0,2.52,.10);artistBoardGroup.add(abFace);
+const artistBoardHit=new THREE.Mesh(new THREE.BoxGeometry(5.4,3.8,.9),flowerHitMat);
+artistBoardHit.position.set(0,2.45,0);artistBoardHit.userData.artistBoard=true;artistBoardGroup.add(artistBoardHit);
+
+let artistJournalEntries=[{
+  id:'entry-3',date:'2026-12-14',title:'From Concrete Pool to Enchanted Alpine Gorge',
+  photo:'./artist-photos/entry3-reservoir.jpg',
+  photoCaption:'The reservoir rim before transformation.',
+  notes:'Kuhn is right: the circular concrete dam ring made the Great Oak feel like it was sitting in a swimming pool.',
+  command:'Re-skin the dam into mossy granite crags, surround it with forested alpine foothills & firs, and float lotuses, reeds & drifting valley mist.',
+  built:'Craft 6 (97624fa): Mossy granite crags, 520 alpine firs, rocky shoals, glowing lotuses, reeds & valley mist.'
+}];
+function wrapText(ctx,text,x,y,maxW,lineH,maxLines){
+  const words=String(text||'').split(/\s+/);let line='',lines=0;
+  for(const w of words){
+    const test=line?line+' '+w:w;
+    if(ctx.measureText(test).width>maxW&&line){
+      ctx.fillText(line,x,y+lines*lineH);lines++;line=w;
+      if(lines>=maxLines-1)break;
+    }else line=test;
+  }
+  if(line&&lines<maxLines)ctx.fillText(line.length>56&&lines===maxLines-1?line.slice(0,55)+'…':line,x,y+lines*lineH);
+}
+function paintArtistBillboard(entry,photoImg=null){
+  const c=abCtx;
+  c.fillStyle='#fbf2dc';c.fillRect(0,0,1024,640);
+  c.strokeStyle='#7a2832';c.lineWidth=14;c.strokeRect(12,12,1000,616);
+  c.strokeStyle='#d4a64a';c.lineWidth=4;c.strokeRect(26,26,972,588);
+  c.fillStyle='#7a2832';c.fillRect(38,38,948,78);
+  c.fillStyle='#fff4d6';c.font='800 34px Georgia, serif';c.textAlign='left';
+  c.fillText('🎨  THE DREAMING ARTIST’S CHRONICLE',60,88);
+  c.fillStyle='#ffd978';c.font='700 20px system-ui';c.textAlign='right';
+  c.fillText((entry.date||'')+'  ·  '+artistJournalEntries.length+' Entries',964,86);
+  // Left pinned photo frame
+  c.textAlign='left';
+  c.fillStyle='#e4d3ae';c.fillRect(48,142,416,274);
+  if(photoImg){
+    c.drawImage(photoImg,56,150,400,258);
+  }else{
+    c.fillStyle='#5c4529';c.font='italic 22px Georgia, serif';c.fillText('Artist Tour Photo',172,286);
+  }
+  c.strokeStyle='#63442a';c.lineWidth=6;c.strokeRect(52,146,408,266);
+  c.fillStyle='#5c4730';c.font='italic 17px system-ui';
+  wrapText(c,entry.photoCaption||'Latest village tour photograph',52,442,408,22,2);
+  // Right: Title, Artistic Notes & Command to Constructor
+  c.fillStyle='#24180d';c.font='800 26px Georgia, serif';
+  wrapText(c,entry.title||'Latest Village Critique',492,168,482,30,2);
+  c.fillStyle='#7a2832';c.font='800 18px system-ui';
+  c.fillText('ARTIST’S NOTES',492,238);
+  c.fillStyle='#3b2d1e';c.font='500 19px system-ui';
+  wrapText(c,entry.notes,492,266,482,25,4);
+  c.fillStyle='#274c45';c.fillRect(488,376,490,146);
+  c.strokeStyle='#d4a64a';c.lineWidth=3;c.strokeRect(488,376,490,146);
+  c.fillStyle='#ffe28a';c.font='800 17px system-ui';
+  c.fillText('★ COMMAND TO CONSTRUCTOR (CODEX):',506,404);
+  c.fillStyle='#f7f3e8';c.font='500 18px system-ui';
+  wrapText(c,entry.command,506,430,456,23,4);
+  // Bottom ribbon
+  c.fillStyle='#c89736';c.fillRect(48,544,928,56);
+  c.fillStyle='#1f160d';c.font='800 22px system-ui';c.textAlign='center';
+  c.fillText('Click this billboard to open the full illustrated Artist’s Journal & all commands →',512,580);
+  abTex.needsUpdate=true;
+}
+function loadLatestArtistBoard(){
+  const latest=artistJournalEntries[0];if(!latest)return;
+  paintArtistBillboard(latest,null);
+  if(latest.photo&&(location.protocol==='http:'||location.protocol==='https:')){
+    const img=new Image();img.crossOrigin='anonymous';
+    img.onload=()=>{paintArtistBillboard(latest,img);draw()};
+    img.src=latest.photo;
+  }
+}
+loadLatestArtistBoard();
+if(location.protocol==='http:'||location.protocol==='https:'){
+  fetch('./artist-journal.json?v=1',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(rows=>{
+    if(Array.isArray(rows)&&rows.length){artistJournalEntries=rows;loadLatestArtistBoard()}
+  }).catch(()=>{});
+}
+
+const artistJournalModal=document.createElement('div');
+artistJournalModal.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:14;width:min(620px,94vw);max-height:86vh;overflow:auto;background:#fcf4e1fc;border:2px solid #7a2832;border-radius:16px;padding:18px 20px;box-shadow:0 20px 52px rgba(24,18,10,.45);color:#2a1d11;font:14px/1.5 system-ui;display:none';
+artistJournalModal.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #d4a64a;padding-bottom:8px;margin-bottom:12px">
+  <div><strong style="font:800 20px Georgia,serif;color:#7a2832">🎨 The Dreaming Artist’s Chronicle</strong><div style="font-size:12px;color:#634e36">Tour photos, artistic critiques & commands built by the Constructor (Codex)</div></div>
+  <button type="button" data-ajclose aria-label="Close" style="border:none;background:none;font-size:24px;line-height:1;cursor:pointer;color:#5a432b;padding:0 6px">×</button>
+</div>
+<div data-ajlist style="display:flex;flex-direction:column;gap:14px"></div>`;
+document.body.append(artistJournalModal);
+artistJournalModal.querySelector('[data-ajclose]').onclick=()=>{artistJournalModal.style.display='none'};
+const ajList=artistJournalModal.querySelector('[data-ajlist]');
+function openArtistJournal(){
+  ajList.textContent='';
+  for(const e of artistJournalEntries){
+    const card=document.createElement('article');
+    card.style.cssText='background:#fffaf0;border:1px solid #d6c096;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px';
+    const head=document.createElement('div');
+    head.style.cssText='display:flex;justify-content:space-between;align-items:baseline;gap:8px';
+    const title=document.createElement('strong');title.style.cssText='font:700 16px Georgia,serif;color:#24180d';title.textContent=e.title||'Village Note';
+    const dt=document.createElement('small');dt.style.color='#7a5c3c';dt.textContent=e.date||'';
+    head.append(title,dt);card.append(head);
+    if(e.photo){
+      const img=document.createElement('img');img.src=e.photo;img.alt=e.title||'Artist tour photo';
+      img.style.cssText='width:100%;max-height:240px;object-fit:cover;border-radius:9px;border:1px solid #c9b286';
+      img.onerror=()=>img.remove();
+      card.append(img);
+    }
+    if(e.photoCaption){
+      const cap=document.createElement('small');cap.style.cssText='color:#6b553b;font-style:italic';cap.textContent=e.photoCaption;card.append(cap);
+    }
+    const notes=document.createElement('div');
+    notes.innerHTML='<strong style="color:#7a2832">Artist’s Notes:</strong> ';notes.append(document.createTextNode(e.notes||''));
+    const cmd=document.createElement('div');
+    cmd.style.cssText='background:#eef5f2;border-left:4px solid #274c45;padding:8px 10px;border-radius:6px';
+    cmd.innerHTML='<strong style="color:#274c45">Command to Constructor:</strong> ';cmd.append(document.createTextNode(e.command||''));
+    card.append(notes,cmd);
+    if(e.built){
+      const built=document.createElement('div');built.style.cssText='font-size:12.5px;color:#4f5e36;font-weight:600';
+      built.textContent='✓ Built: '+e.built;card.append(built);
+    }
+    ajList.append(card);
+  }
+  artistJournalModal.style.display='block';
+  playChime(659.25);
+}
+for(const face of [boardFace,tbFace,wbFace,kbFace,abFace]){
   face.material.map.anisotropy=Math.min(8,r.capabilities.getMaxAnisotropy());
 }
 // Include the sign frames and tent in capsule sweeps and camera rays.
@@ -8870,8 +9012,9 @@ canvas.addEventListener('pointerup',e=>{
   const rect=canvas.getBoundingClientRect();
   flowerPointer.set(((e.clientX-rect.left)/rect.width)*2-1,-((e.clientY-rect.top)/rect.height)*2+1);
   flowerRay.setFromCamera(flowerPointer,cam);
-  const nHit=flowerRay.intersectObjects([artistHit,boardHit,tentHit,teacherBoardHit,welcomeBoardHit,kuhnBoardHit],false);
+  const nHit=flowerRay.intersectObjects([artistHit,artistBoardHit,boardHit,tentHit,teacherBoardHit,welcomeBoardHit,kuhnBoardHit],false);
   if(nHit.length){
+    if(nHit[0].object===artistBoardHit){openArtistJournal();return}
     if(nHit[0].object===artistHit){
       const note='🎨 Dreaming Artist · '+dreamer.thought();
       courseNotice.textContent=note;
@@ -9496,7 +9639,7 @@ function frame(now){
     goldPetalMat.emissiveIntensity=.42+.35*nightGlow+.12*Math.sin(elapsed*2.5);
     for(const m of bottleGlassMats)m.emissiveIntensity=.48+.65*nightGlow+.15*Math.sin(elapsed*2.4);
     boardLanternMat.emissiveIntensity=.25+1.15*nightGlow;
-    for(const face of [boardFace,tbFace,wbFace,kbFace])face.material.emissiveIntensity=.055+.54*nightGlow;
+    for(const face of [boardFace,tbFace,wbFace,kbFace,abFace])face.material.emissiveIntensity=.055+.54*nightGlow;
     const closeTeacher=walking&&!swimming&&!piloting&&!inTent&&position.distanceTo(teacherBoardPos)<6.2;
     if(closeTeacher!==nearTeacherBoard){nearTeacherBoard=closeTeacher;hud()}
     // Detect proximity to Lotus Temple or Golden Island Sanctuary + animate incense smoke & brazier fire.

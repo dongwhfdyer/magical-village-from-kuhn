@@ -1,0 +1,32 @@
+[
+  {
+    "id": "entry-3",
+    "date": "2026-12-14",
+    "title": "From Concrete Pool to Enchanted Alpine Gorge",
+    "photo": "./artist-photos/entry3-reservoir.jpg",
+    "photoCaption": "The reservoir rim before transformation — smooth circular grey dam sitting on a flat grey skirt.",
+    "notes": "Kuhn is right: the perfectly circular concrete dam ring and flat grey outer skirt make the Great Oak and Golden Island feel like they are hovering inside a swimming pool instead of a timeless mountain valley.",
+    "command": "Re-skin the concrete dam into stratified mossy granite and wet stone, disguise the geometric ring with irregular cliff terraces, surround the outer basin with undulating forested foothills and alpine firs, and float glowing lotuses, swaying reeds, and soft valley mist around the water and floating islands.",
+    "built": "Craft 6 (commit 97624fa): Mossy granite crags, 520 alpine firs across forested foothills, rocky shoals, glowing shoreline lotuses, swaying reeds, and drifting valley mist."
+  },
+  {
+    "id": "entry-2",
+    "date": "2026-12-14",
+    "title": "Living Makers, Hearth Warmth & Sunken Ruins",
+    "photo": "./artist-photos/entry2-waterfall.jpg",
+    "photoCaption": "Inspecting the waterfall plunge, Wizard Tent parlor, and sunken ruins.",
+    "notes": "Inside the Wizard Tent, the overmantel frame was blank navy, fairy lights and sparks read as sharp cubes, and exiting clipped the Behind-me camera. Underwater, kelp stood stiff and fish were flat triangles. At the waterfall, the plunge lacked billowing mist and a sunlit rainbow.",
+    "command": "Bring the Dreaming Artist (beret, vintage camera, sketchboard) and Artistic Constructor (mallet, sparks, spell wave) to life in the village; add spatial WebAudio footsteps, anvil clinks, camera shutter, snow shimmer, and underwater chimes; paint the starry overmantel art, add copper fairy lights & tea steam, fix Leave-tent camera, animate swaying kelp & 40 lantern-fish with soft Fresnel sunbeams and a mossy rune altar, and add waterfall mist + daylight rainbow.",
+    "built": "Round 2 (commit e026bba): Lively 3D Artist & Constructor NPCs, full spatial procedural WebAudio soundscape, upgraded Wizard Tent parlor, living sunken ruins, waterfall mist & daytime rainbow, and timber-backed billboards."
+  },
+  {
+    "id": "entry-1",
+    "date": "2026-12-13",
+    "title": "Sacred 大雄宝殿, Ghibli Sky & Storybook Meadow",
+    "photo": "./artist-photos/entry1-tent.jpg",
+    "photoCaption": "Touring the upgraded storybook Wizard Tent, path lanterns, wildflowers, and 大雄宝殿 sanctuary.",
+    "notes": "The rebuilt 大雄宝殿 sanctuary, sculpted Golden Buddha, 24-petal lotus throne, radiant mandorla, lacquered walls, and Chinese lattice windows now feel truly reverent — and the meadow tent with leather trunks and camp stool has real storybook charm. Three lingering eyesores: incense smoke rendered as hard white squares, the Welcome billboard partially blocked 大雄宝殿's front steps, and the daytime sky felt slightly overcast.",
+    "command": "Replace hard square incense smoke quads with soft radial wispy puffs, clear the sacred sightline to 大雄宝殿 by shifting the Welcome billboard east, and lift the daytime sky to a clearer Ghibli cerulean azure.",
+    "built": "Round 1 + Artist Polish (commit 8fa7c80): Full 大雄宝殿 sanctuary overhaul, 242 wildflower tufts, 8 path lanterns, underwater Voronoi caustics + 3 gliding manta rays, soft radial incense smoke, unobstructed temple steps, and luminous Ghibli sky."
+  }
+]
