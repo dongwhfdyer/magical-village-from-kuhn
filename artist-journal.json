@@ -1,5 +1,15 @@
 [
   {
+    "id": "entry-4",
+    "date": "2026-12-15",
+    "title": "Komorebi: Dappled Oak Shadows & Ghibli Sunlight",
+    "photo": "./artist-photos/2026-12-15.jpg",
+    "photoCaption": "Sunlight pouring across the bridge, cottages, and meadow with crisp dappled Great Oak leaf shadows.",
+    "notes": "Our lighting audit uncovered two hidden chains holding back a true Studio Ghibli film feel: the Great Oak's alpha-tested leaves received shadows without casting them, and a single static 1024² sun shadow map stretched across 180 meters (~17.6 cm/texel) while overly strong hemisphere fill flattened shadow depth.",
+    "command": "Decouple leaf shadow casting from solid collision so Great Oak leaves cast wind-synchronized dappled Komorebi shadows via custom alpha-tested depth materials; upgrade to a focus-following, texel-snapped sun shadow map (2048² desktop / 1024² mobile); and rebalance daytime, twilight, and moonlight contrast for warm sunlit highlights against cool, luminous shadows.",
+    "built": "Phase P0 — Komorebi: Wind-synchronized alpha-tested oak-leaf and bark shadows, focus-following texel-snapped high-res sun shadows (2048² desktop / 1024² mobile), and Ghibli daylight/twilight/moonlight contrast rebalance."
+  },
+  {
     "id": "entry-3",
     "date": "2026-12-14",
     "title": "From Concrete Pool to Enchanted Alpine Gorge",

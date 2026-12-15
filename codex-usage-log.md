@@ -11,3 +11,4 @@
 | Timestamp (+08:00) | Trigger | Commit | Weekly Remaining | Weekly Used | Weekly Resets (+08:00) | 5h Remaining | Work Summary |
 | :--- | :--- | :--- | :---: | :---: | :--- | :---: | :--- |
 | 2026-12-14 13:57 | `manual` | `97624fa` | **79.0%** | 21.0% | `2026-12-20 18:26:58` | 57.0% | Craft 6: Enchanted Alpine Gorge reservoir & 520 alpine fir foothills |
+| 2026-12-15 14:26 | `daily` | `entry-4` | **73.0%** | 27.0% | `2026-12-20 18:26:58` | 92.0% | Phase P0 Komorebi: dappled oak shadows, focus-following high-res sun shadows, Ghibli light contrast |
