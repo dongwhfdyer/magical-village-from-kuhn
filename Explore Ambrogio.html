@@ -138,7 +138,24 @@ const textures=await Promise.all(g.images.map(async image=>{
  const bitmap=await createImageBitmap(new Blob([bytes],{type:image.mimeType}));const tex=new THREE.Texture(bitmap);
  tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=Math.min(8,r.capabilities.getMaxAnisotropy());tex.flipY=false;tex.needsUpdate=true;return tex;
 }));
-const materials=g.materials.map(m=>{const t=m.pbrMetallicRoughness.baseColorTexture;return new THREE.MeshStandardMaterial({map:t?textures[t.index]:null,vertexColors:!t,flatShading:true,roughness:1,alphaTest:m.alphaCutoff||0,side:THREE.DoubleSide})});
+const surfaces={
+  window:{roughness:.16,metalness:.12,envMapIntensity:1.35},
+  door:{roughness:.56,envMapIntensity:.85},
+  tile:{roughness:.42,envMapIntensity:1.1},
+  stone:{roughness:.72,envMapIntensity:.85},
+  paving:{roughness:.66,envMapIntensity:.85},
+  cliff:{roughness:.84,envMapIntensity:.65},
+  bark:{roughness:.88,envMapIntensity:.55},
+  meadow:{roughness:.92,envMapIntensity:.45},
+  leaves:{roughness:.68,envMapIntensity:.6}
+};
+const materials=g.materials.map(m=>{
+  const t=m.pbrMetallicRoughness.baseColorTexture;
+  const source=t&&g.textures[t.index].source;
+  const surface=surfaces[g.images[source]?.name]||{roughness:.82,envMapIntensity:.65};
+  return new THREE.MeshStandardMaterial({map:t?textures[source]:null,vertexColors:!t,flatShading:true,
+    ...surface,alphaTest:m.alphaCutoff||0,side:THREE.DoubleSide});
+});
 const bridgeGlow={value:0},goldNight={value:0};
 function gildedMountainMaterial(){
   const material=new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.28,metalness:.45,side:THREE.DoubleSide});
@@ -184,13 +201,22 @@ for(const [index,description] of g.materials.entries()){
   const depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:mat.map,alphaTest:mat.alphaTest});
   windDepth.set(mat,depth);
   mat.customProgramCacheKey=depth.customProgramCacheKey=()=>kind+'-wind';
-  mat.onBeforeCompile=depth.onBeforeCompile=shader=>{
+  mat.onBeforeCompile=depth.onBeforeCompile=function(shader){
     shader.uniforms.breezeTime=skyWind;
     shader.vertexShader='uniform float breezeTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',
       `#include <begin_vertex>
       float bend=smoothstep(4.,88.,position.y);
       transformed.x+=bend*(.57*sin(breezeTime*.68+position.y*.025)+.28*sin(breezeTime*1.08+position.z*.09));
       ${leaf?'transformed.x+=.13*sin(position.z*.51+position.x*.42+breezeTime*1.9); transformed.y+=.11*cos(position.x*.42+breezeTime*1.9);':''}`);
+    if(!leaf||this===depth)return;
+    Object.assign(shader.uniforms,{leafSun:atmos.sunDir,leafNight:atmos.night,leafDusk:atmos.twilight});
+    shader.fragmentShader='uniform vec3 leafSun; uniform float leafNight,leafDusk;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 sunDirView=normalize(mat3(viewMatrix)*leafSun);
+      float through=pow(clamp(dot(normalize(vViewPosition),-sunDirView),0.0,1.0),3.0);
+      float wrap=smoothstep(-0.2,1.0,dot(normal,-sunDirView));
+      vec3 transmitted=mix(vec3(0.38,0.52,0.12),vec3(0.86,0.39,0.075),leafDusk);
+      outgoingLight+=diffuseColor.rgb*transmitted*(through+0.18*wrap)*(1.0-leafNight);
+      #include <opaque_fragment>`);
   };
 }
 const shuttle=[],passengerSpots=[],woodMeshes=[],goldMeshes=[],solidMeshes=[];
@@ -1031,6 +1057,47 @@ const fireflies=new THREE.Points(moteGeo,new THREE.ShaderMaterial({
 const skyTopDay=new THREE.Color(0x4286cc),skyTopDusk=new THREE.Color(0x31436a),skyTopNight=new THREE.Color(0x0b1630);
 const skyMidDay=new THREE.Color(0x98c9e4),skyMidDusk=new THREE.Color(0xd77d62),skyMidNight=new THREE.Color(0x162748);
 const skyHorDay=new THREE.Color(0xf4ecd6),skyHorDusk=new THREE.Color(0xffbe7b),skyHorNight=new THREE.Color(0x24385c);
+// Bake broad sky light only. The directional sun owns the sharp shadows.
+function bakeVillageSky(){
+  const pmrem=new THREE.PMREMGenerator(r),sky=new THREE.Scene();
+  const material=new THREE.ShaderMaterial({
+    side:THREE.BackSide,
+    uniforms:{zenith:{value:null},horizon:{value:null},ground:{value:null},strength:{value:0}},
+    vertexShader:`varying vec3 direction;
+      void main(){
+        direction=position;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
+      }`,
+    fragmentShader:`varying vec3 direction;
+      uniform vec3 zenith,horizon,ground;
+      uniform float strength;
+      void main(){
+        vec3 d=normalize(direction);
+        vec3 sky=mix(horizon,zenith,smoothstep(0.0,0.87,d.y));
+        vec2 p=d.xz/max(0.12,d.y);
+        float folds=sin(4.0*p.x+sin(5.0*p.y))+sin(7.0*p.y+2.0*p.x)+0.45*cos(11.0*p.x);
+        float cloud=smoothstep(0.25,1.85,folds)*smoothstep(0.08,0.4,d.y);
+        sky=mix(sky,horizon*1.45,0.68*cloud);
+        gl_FragColor=vec4(strength*mix(ground,sky,smoothstep(-0.32,0.04,d.y)),1.0);
+      }`
+  });
+  const dome=new THREE.Mesh(new THREE.BoxGeometry(10,10,10),material);
+  sky.add(dome);
+  function bake(zenith,horizon,moss,strength){
+    const u=material.uniforms;
+    u.zenith.value=zenith;u.horizon.value=horizon;
+    u.ground.value=new THREE.Color(moss);u.strength.value=strength;
+    return pmrem.fromScene(sky).texture;
+  }
+  const maps=[
+    bake(skyTopDay,skyHorDay,0x617345,.38),
+    bake(skyTopDusk,skyHorDusk,0x54432c,.32),
+    bake(skyTopNight,skyHorNight,0x13201e,.46)
+  ];
+  sky.clear();dome.geometry.dispose();material.dispose();pmrem.dispose();
+  return maps;
+}
+const [dayEnv,duskEnv,nightEnv]=bakeVillageSky();
 const sunDayPos=new THREE.Vector3(-50,105,55),sunDuskPos=new THREE.Vector3(-96,34,46),sunNightPos=new THREE.Vector3(44,94,-48);
 const rimDayCol=new THREE.Color(0xcfe0ff),rimDuskCol=new THREE.Color(0xffb58a),rimNightCol=new THREE.Color(0x5d7bb8);
 const windows=materials.find(m=>m.map?.image===textures[g.images.findIndex(i=>i.name==='window')]?.image);
@@ -1064,6 +1131,7 @@ function focusSun(){
 const duskFill=new THREE.Color(0xb6a4e6),duskGround=new THREE.Color(0x8e759a),nightGround=new THREE.Color(0x596686);
 function lightVillage(ms,underwater){
   const {seconds,night,glow,twilight}=skyPhase(ms),phase=night?'Night':'Day';
+  scene.environment=(inTent||underwater)?null:night?nightEnv:twilight>.35?duskEnv:dayEnv;
   atmos.sunDir.value.copy(sunDayPos).lerp(sunDuskPos,twilight*(1-glow)).lerp(sunNightPos,glow).normalize();
   if(lastPhase!==phase){skyClock.textContent=phase;lastPhase=phase}
   scene.background.copy(noon).lerp(dusk,twilight*.62).lerp(midnight,glow);
@@ -1079,11 +1147,11 @@ function lightVillage(ms,underwater){
     r.toneMappingExposure=1.06+.04*duskWeight+.06*glow;
   }else{
     sun.intensity=2.3-.55*duskWeight-1.62*glow;
-    ambient.intensity=1-.13*duskWeight-.39*glow;
+    ambient.intensity=.84-.09*duskWeight-.25*glow;
     ambient.color.setHex(0xc6e2ff).lerp(duskFill,twilight).lerp(moonlight,glow);
     ambient.groundColor.setHex(0xc3b786).lerp(duskGround,twilight).lerp(nightGround,glow);
     rimLight.intensity=.32+.09*duskWeight-.12*glow;
-    r.toneMappingExposure=1.02+.06*duskWeight+.10*glow;
+    r.toneMappingExposure=1+.07*duskWeight+.12*glow;
   }
   atmos.night.value=glow;atmos.twilight.value=twilight;
   if(ms-lastSky>=0 && ms-lastSky<85)return;
@@ -8706,7 +8774,7 @@ function wrapText(ctx,text,x,y,maxW,lineH,maxLines){
   }
   if(line&&lines<maxLines)ctx.fillText(line.length>56&&lines===maxLines-1?line.slice(0,55)+'…':line,x,y+lines*lineH);
 }
-function paintArtistBillboard(entry,photoImg=null){
+function paintArtistBillboard(entry,photoImg=null,afterImg=null){
   const c=abCtx;
   c.fillStyle='#fbf2dc';c.fillRect(0,0,1024,640);
   c.strokeStyle='#7a2832';c.lineWidth=14;c.strokeRect(12,12,1000,616);
@@ -8716,17 +8784,35 @@ function paintArtistBillboard(entry,photoImg=null){
   c.fillText('🎨  THE DREAMING ARTIST’S CHRONICLE',60,88);
   c.fillStyle='#ffd978';c.font='700 20px system-ui';c.textAlign='right';
   c.fillText((entry.date||'')+'  ·  '+artistJournalEntries.length+' Entries',964,86);
-  // Left pinned photo frame
   c.textAlign='left';
-  c.fillStyle='#e4d3ae';c.fillRect(48,142,416,274);
-  if(photoImg){
-    c.drawImage(photoImg,56,150,400,258);
-  }else{
-    c.fillStyle='#5c4529';c.font='italic 22px Georgia, serif';c.fillText('Artist Tour Photo',172,286);
+  function frame(img,y,label,caption){
+    const h=label?150:258;
+    c.fillStyle='#e4d3ae';c.fillRect(48,y-8,416,h+16);
+    if(img){
+      const scale=Math.max(400/img.width,h/img.height),w=400/scale,srcH=h/scale;
+      c.drawImage(img,(img.width-w)/2,(img.height-srcH)/2,w,srcH,56,y,400,h);
+    }else{
+      c.fillStyle='#5c4529';c.font='italic 22px Georgia, serif';c.fillText('Artist Tour Photo',172,y+h/2);
+    }
+    c.strokeStyle='#63442a';c.lineWidth=6;c.strokeRect(52,y-4,408,h+8);
+    if(label){
+      c.fillStyle=label==='BEFORE'?'#7a2832':'#274c45';
+      c.beginPath();c.roundRect(64,y+8,102,30,15);c.fill();
+      c.fillStyle='#fff4d6';c.font='800 18px system-ui';c.textAlign='center';
+      c.fillText(label,115,y+30);c.textAlign='left';
+      c.fillStyle='#5c4730';c.font='italic 16px system-ui';
+      let line=caption||'';
+      while(c.measureText(line+'…').width>408)line=line.slice(0,-1);
+      c.fillText(line===caption?line:line+'…',52,y+h+27);
+    }else{
+      c.fillStyle='#5c4730';c.font='italic 17px system-ui';
+      wrapText(c,caption,52,442,408,22,2);
+    }
   }
-  c.strokeStyle='#63442a';c.lineWidth=6;c.strokeRect(52,146,408,266);
-  c.fillStyle='#5c4730';c.font='italic 17px system-ui';
-  wrapText(c,entry.photoCaption||'Latest village tour photograph',52,442,408,22,2);
+  if(entry.photoAfter){
+    frame(photoImg,137,'BEFORE',entry.photoCaption||'Problem spotted');
+    frame(afterImg,337,'AFTER',entry.photoAfterCaption||'Artist revisit');
+  }else frame(photoImg,150,'',entry.photoCaption||'Latest village tour photograph');
   // Right: Title, Artistic Notes & Command to Constructor
   c.fillStyle='#24180d';c.font='800 26px Georgia, serif';
   wrapText(c,entry.title||'Latest Village Critique',492,168,482,30,2);
@@ -8748,22 +8834,28 @@ function paintArtistBillboard(entry,photoImg=null){
 }
 function loadLatestArtistBoard(){
   const latest=artistJournalEntries[0];if(!latest)return;
-  paintArtistBillboard(latest,null);
-  if(latest.photo&&(location.protocol==='http:'||location.protocol==='https:')){
+  const photos=[];
+  paintArtistBillboard(latest);
+  if(location.protocol!=='http:'&&location.protocol!=='https:')return;
+  [latest.photo,latest.photoAfter].forEach((url,i)=>{
+    if(!url)return;
     const img=new Image();img.crossOrigin='anonymous';
-    img.onload=()=>{paintArtistBillboard(latest,img);draw()};
-    img.src=latest.photo;
-  }
+    img.onload=()=>{
+      if(latest!==artistJournalEntries[0])return;
+      photos[i]=img;paintArtistBillboard(latest,...photos);draw();
+    };
+    img.src=url;
+  });
 }
 loadLatestArtistBoard();
 if(location.protocol==='http:'||location.protocol==='https:'){
-  fetch('./artist-journal.json?v=1',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(rows=>{
+  fetch('./artist-journal.json?v=2',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(rows=>{
     if(Array.isArray(rows)&&rows.length){artistJournalEntries=rows;loadLatestArtistBoard()}
   }).catch(()=>{});
 }
 
 const artistJournalModal=document.createElement('div');
-artistJournalModal.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:14;width:min(620px,94vw);max-height:86vh;overflow:auto;background:#fcf4e1fc;border:2px solid #7a2832;border-radius:16px;padding:18px 20px;box-shadow:0 20px 52px rgba(24,18,10,.45);color:#2a1d11;font:14px/1.5 system-ui;display:none';
+artistJournalModal.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:14;box-sizing:border-box;width:min(720px,94vw);max-height:86vh;overflow:auto;background:#fcf4e1fc;border:2px solid #7a2832;border-radius:16px;padding:18px 20px;box-shadow:0 20px 52px rgba(24,18,10,.45);color:#2a1d11;font:14px/1.5 system-ui;display:none';
 artistJournalModal.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #d4a64a;padding-bottom:8px;margin-bottom:12px">
   <div><strong style="font:800 20px Georgia,serif;color:#7a2832">🎨 The Dreaming Artist’s Chronicle</strong><div style="font-size:12px;color:#634e36">Tour photos, artistic critiques & commands built by the Constructor (Codex)</div></div>
   <button type="button" data-ajclose aria-label="Close" style="border:none;background:none;font-size:24px;line-height:1;cursor:pointer;color:#5a432b;padding:0 6px">×</button>
@@ -8782,15 +8874,29 @@ function openArtistJournal(){
     const title=document.createElement('strong');title.style.cssText='font:700 16px Georgia,serif;color:#24180d';title.textContent=e.title||'Village Note';
     const dt=document.createElement('small');dt.style.color='#7a5c3c';dt.textContent=e.date||'';
     head.append(title,dt);card.append(head);
-    if(e.photo){
-      const img=document.createElement('img');img.src=e.photo;img.alt=e.title||'Artist tour photo';
-      img.style.cssText='width:100%;max-height:240px;object-fit:cover;border-radius:9px;border:1px solid #c9b286';
-      img.onerror=()=>img.remove();
-      card.append(img);
+    const paired=e.photo&&e.photoAfter;
+    const gallery=document.createElement('div');
+    if(paired)gallery.style.cssText='display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:10px';
+    function photo(url,caption,badge,color){
+      const figure=document.createElement('figure');
+      figure.style.cssText='margin:0;min-width:0';
+      if(paired){
+        const label=document.createElement('strong');
+        label.style.cssText='display:block;font-size:12px;margin-bottom:5px;color:'+color;
+        label.textContent=badge;figure.append(label);
+      }
+      const img=document.createElement('img');img.src=url;img.alt=paired?badge:e.title||'Artist tour photo';
+      img.style.cssText='display:block;box-sizing:border-box;width:100%;max-height:240px;object-fit:cover;border-radius:9px;border:1px solid #c9b286';
+      img.onerror=()=>img.remove();figure.append(img);
+      if(caption){
+        const cap=document.createElement('figcaption');cap.style.cssText='color:#6b553b;font:italic 12px/1.5 system-ui;margin-top:5px';
+        cap.textContent=caption;figure.append(cap);
+      }
+      gallery.append(figure);
     }
-    if(e.photoCaption){
-      const cap=document.createElement('small');cap.style.cssText='color:#6b553b;font-style:italic';cap.textContent=e.photoCaption;card.append(cap);
-    }
+    if(e.photo)photo(e.photo,e.photoCaption,'BEFORE — Problem Spotted','#7a2832');
+    if(paired)photo(e.photoAfter,e.photoAfterCaption,'AFTER — Artist Revisit','#274c45');
+    if(e.photo)card.append(gallery);
     const notes=document.createElement('div');
     notes.innerHTML='<strong style="color:#7a2832">Artist’s Notes:</strong> ';notes.append(document.createTextNode(e.notes||''));
     const cmd=document.createElement('div');

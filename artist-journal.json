@@ -1,5 +1,17 @@
 [
   {
+    "id": "entry-5",
+    "date": "2026-12-15",
+    "title": "Sky IBL, Material Craft & Before/After Chronicle",
+    "photo": "./artist-photos/2026-12-15-p1p2-before.jpg",
+    "photoCaption": "Before: uniform roughness=1 materials with no sky IBL left roofs, stone, and timber looking flat.",
+    "photoAfter": "./artist-photos/2026-12-15-p1p2-after.jpg",
+    "photoAfterCaption": "After: procedural sky PMREM IBL lifts shadows and gives glazed tiles, gilded roofs, timber, and glass living reflections.",
+    "notes": "Even with Komorebi shadows, the main GLB materials still shared a flat roughness=1 surface with zero environment reflections — gilded roofs, roof tiles, oiled doors, and oak bark all reacted identically to light, and oak leaves lacked sunlit translucency. Plus, our Chronicle billboard should always show both the Artist's Before photo and the revisit After photo from the exact same spot.",
+    "command": "Bake three cached procedural sky PMREM environments (day, dusk, night) with tent/underwater isolation; differentiate GLB material roughness, metalness, and envMapIntensity by surface type; add backlit Ghibli translucency (SSS) to oak leaves; and upgrade the 3D Artist Chronicle Billboard & modal to display Before & After photos side-by-side.",
+    "built": "Phase P1+P2 + Before/After Chronicle: Cached Day/Dusk/Night procedural sky PMREM IBL (isolated from Wizard Tent & underwater), per-material surface tuning, backlit translucent Ghibli oak foliage, and Before/After diptych on the 3D Artist Chronicle Billboard & journal modal."
+  },
+  {
     "id": "entry-4",
     "date": "2026-12-15",
     "title": "Komorebi: Dappled Oak Shadows & Ghibli Sunlight",

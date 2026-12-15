@@ -12,3 +12,4 @@
 | :--- | :--- | :--- | :---: | :---: | :--- | :---: | :--- |
 | 2026-12-14 13:57 | `manual` | `97624fa` | **79.0%** | 21.0% | `2026-12-20 18:26:58` | 57.0% | Craft 6: Enchanted Alpine Gorge reservoir & 520 alpine fir foothills |
 | 2026-12-15 14:26 | `daily` | `entry-4` | **73.0%** | 27.0% | `2026-12-20 18:26:58` | 92.0% | Phase P0 Komorebi: dappled oak shadows, focus-following high-res sun shadows, Ghibli light contrast |
+| 2026-12-15 16:09 | `daily` | `entry-5` | **72.0%** | 28.0% | `2026-12-20 18:26:58` | 87.0% | Phase P1+P2 sky IBL, material craft, backlit foliage & Before/After Artist Chronicle billboard |
