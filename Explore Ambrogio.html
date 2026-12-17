@@ -62,7 +62,7 @@ body.filming>:is(header,footer,.avatar-tags,.village-people){opacity:0;pointer-e
 #cinema::before{top:0;transform-origin:top}
 #cinema::after{bottom:0;transform-origin:bottom}
 @keyframes curtain{from{transform:scaleY(0)}}
-#chapter{position:absolute;left:5%;right:4%;top:calc(var(--bar) + 3vh);font:clamp(15px,2.3vw,36px) Georgia,serif;text-shadow:0 2px 6px #100c02,0 0 18px #19160d}
+#chapter{opacity:0;position:absolute;left:5%;right:4%;top:calc(var(--bar) + 3vh);font:clamp(15px,2.3vw,36px) Georgia,serif;text-shadow:0 2px 6px #100c02,0 0 18px #19160d}
 #chapter span{display:block;width:fit-content;font-size:.69em;letter-spacing:.23em;color:#ffe2a5;padding-bottom:.35em;margin-bottom:.35em;border-bottom:1px solid #efcf87}
 #chapter em{display:block;font-size:max(13px,.61em);margin-top:.35em}
 #filmDock{position:absolute;z-index:1;bottom:max(8px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(790px,96%);background:#10120eef;border:1px solid #dac59561;border-radius:15px;padding:6px 14px;transition:opacity .5s;font:13px system-ui}
@@ -148,7 +148,7 @@ const skyDome=new THREE.Mesh(new THREE.SphereGeometry(900,32,20),new THREE.Shade
       c=max(c,plume*.89+.055)+.065*(1.0-smoothstep(.04,.34,h));
       float cloud=smoothstep(.48,.585,c)*smoothstep(-.065,.085,d.y)*(1.0-smoothstep(0.78,0.98,d.y));
       vec3 cloudDay=mix(vec3(.49,.64,.78),vec3(1.39,1.31,1.12),smoothstep(.48,.655,c+.06*d.y));
-      vec3 cloudDusk=mix(vec3(.88,.54,.44),vec3(1.0,.82,.56),pow(sunDot,2.0));
+      vec3 cloudDusk=mix(uMid*.84,uHorizon*1.38,clamp(.32+sunDot*sunDot+c-.5,0.,1.));
       vec3 cloudNight=vec3(.19,.27,.42);
       vec3 cloudCol=mix(mix(cloudDay,cloudDusk,uTwilight*.88),cloudNight,uNight);
       col=mix(col,cloudCol,cloud*mix(.91,.30,uNight));
@@ -254,6 +254,15 @@ for(const [index,description] of g.materials.entries()){
       #include <opaque_fragment>`);
   };
 }
+// The four shopfronts have painted amber panes in the shared vertex-color mesh.
+const hearthGlow={value:0},shopGlass=materials[0].clone();
+shopGlass.onBeforeCompile=shader=>{
+  shader.uniforms.hearthGlow=hearthGlow;
+  shader.fragmentShader='uniform float hearthGlow;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+    #include <emissivemap_fragment>
+    float pane=1.-smoothstep(.01,.035,distance(vColor.rgb,vec3(1.,.584,.133)));
+    totalEmissiveRadiance+=vec3(2.2,.83,.16)*pane*hearthGlow;`);
+};
 const scenicBalloons=[],shuttle=[],passengerSpots=[],woodMeshes=[],goldMeshes=[],solidMeshes=[];
 const passengerColors=[0x45676a,0x965540,0xcb996f].map(hex=>new THREE.Color(hex));
 for(const mesh of g.meshes){if(['Priest','Teacher','Pupil','Blacksmith'].includes(mesh.name))continue;for(const primitive of mesh.primitives){
@@ -283,6 +292,7 @@ for(const mesh of g.meshes){if(['Priest','Teacher','Pupil','Blacksmith'].include
  }
  if(mesh.name==='Reservoir bed'||mesh.name==='Chapel')continue;
  const part=new THREE.Mesh(geo,materials[primitive.material]);scene.add(part);if(mesh.name==='Reservoir water')part.name=mesh.name;
+ if(geo.attributes.color&&['Bakery','Tavern','Smithy','Schoolhouse'].includes(mesh.name))part.material=shopGlass;
  if(mesh.name==='Reservoir dam'){part.name=mesh.name;part.material=gorgeGranite()}
  if(mesh.name==='Bridge of lotus lanterns')part.material=lanternBridgeMaterial(part.material);
  if(mesh.name==='Gilded mountain ridges'){
@@ -456,11 +466,11 @@ function makeGorge(){
       transformed.x+=.19*(position.y+.5)*sin(breeze*1.8+instanceMatrix[3].x*.43+instanceMatrix[3].z*.25);`);
   };
   const mist=[];
-  function bank(x,y,z,size){
+  function bank(x,y,z,size,ribbon=false){
     for(let j=0;j<4;j++){
       const puff=new THREE.Sprite(new THREE.SpriteMaterial({map:softPuffTex,transparent:true,depthWrite:false}));
       puff.renderOrder=2;scene.add(puff);
-      mist.push({puff,x:x+size*(rand()-.5),y:y+3*rand(),z:z+size*(rand()-.5),w:size*(.8+rand()),phase:tau*rand()});
+      mist.push({puff,ribbon,x:x+size*(rand()-.5),y:y+3*rand(),z:z+size*(rand()-.5),w:size*(.8+rand()),phase:tau*rand()});
     }
   }
   for(let i=0;i<48;i++){
@@ -484,13 +494,22 @@ function makeGorge(){
     if(i%2===0)bank(x,-45,z,22);
     if(i%3===0)bank(24*cos(a),-27+4*sin(3*a),i%2?74+16*sin(a):21*sin(a),29);
   }
+  for(let i=0;i<7;i++)bank(-42+14*i,-7-9*(i%2),36+4*sin(i),36,true);
   return time=>{
-    for(const {puff,x,y,z,w,phase} of mist){
+    for(const {puff,ribbon,x,y,z,w,phase} of mist){
+      if(ribbon){
+        puff.visible=movie.active&&time>97;
+        if(!puff.visible)continue;
+      }
       const u=time*.11+phase;
       puff.position.set(x+5*sin(u),y+.8*cos(u*2),z+2*cos(u));
-      puff.scale.set(w,w*(.28+.05*sin(u)),1);
+      puff.scale.set(w,w*((ribbon ? .19 : .28)+.05*sin(u)),1);
       puff.material.color.copy(atmos.fogColor.value);
       puff.material.opacity=.24+.07*sin(u);
+      if(ribbon){
+        puff.material.color.lerp(skyMidDay,.44);
+        puff.material.opacity*=THREE.MathUtils.smoothstep(time,97,103);
+      }
     }
   };
 }
@@ -793,7 +812,7 @@ function makeWaterfall(){
       fragmentShader:`varying vec3 n,v;varying float h;uniform vec3 tint;
         void main(){
           float face=abs(dot(normalize(n),normalize(v)));
-          float fade=smoothstep(.0,.92,face)*smoothstep(.0,.26,h)*(1.-smoothstep(.68,1.,h));
+          float fade=pow(face,2.5)*smoothstep(0.,.36,h)*(1.-smoothstep(.6,1.,h))*smoothstep(0.,3.,length(v));
           gl_FragColor=vec4(tint,.093*fade);
         }`});
   }
@@ -1047,6 +1066,28 @@ const haloMaterial=new THREE.ShaderMaterial({transparent:true,depthWrite:false,b
   vertexShader:'attribute float spark;varying float pulse;uniform float pixelHeight; void main(){pulse=spark;vec4 p=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*p;gl_PointSize=clamp(2.8*pixelHeight*projectionMatrix[1][1]/max(1.0,-p.z),1.0,96.0);}',
   fragmentShader:'varying float pulse;uniform float intensity; void main(){float r=length(gl_PointCoord-.5)*2.0;float a=pow(max(0.0,1.0-r),3.4);gl_FragColor=vec4(1.0,.43,.11,a*.58*intensity*pulse);}'});
 const halos=new THREE.Points(halosGeometry,haloMaterial.clone());halos.frustumCulled=false;lanterns.add(halos);
+// Balloon geometry is baked in world coordinates. Keep the burner on the same drift as its basket.
+const burnerLight=halo(0xff942b,0);
+for(const {part,phase} of scenicBalloons.slice()){
+  part.geometry.computeBoundingBox();
+  const bounds=part.geometry.boundingBox,height=bounds.max.y-bounds.min.y;
+  const burner=new THREE.Sprite(burnerLight);
+  bounds.getCenter(burner.position);burner.position.y=bounds.min.y+.215*height;
+  burner.scale.set(.17*height,.24*height,1);scene.add(burner);
+  scenicBalloons.push({part:burner,origin:burner.position.clone(),phase});
+  part.material=part.material.clone();
+  part.material.onBeforeCompile=shader=>{
+    shader.uniforms.hearthGlow=hearthGlow;
+    shader.uniforms.basket={value:new THREE.Vector2(bounds.min.y,height)};
+    shader.vertexShader='uniform vec2 basket;varying float lift;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      lift=(position.y-basket.x)/basket.y;`);
+    shader.fragmentShader='uniform float hearthGlow;varying float lift;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+      #include <emissivemap_fragment>
+      float heat=smoothstep(.2,.27,lift)*(1.-smoothstep(.27,.94,lift));
+      totalEmissiveRadiance+=vec3(1.6,.47,.065)*heat*hearthGlow*(.38+diffuseColor.rgb);`);
+  };
+}
 const bridgePosts=[];
 for(const x of [-5.2,-.8])for(let z=25;z<=57;z+=8){
   bridgePosts.push(x,2.64+2.15*Math.sin(Math.PI*(z-25)/40)**2,z);
@@ -1168,25 +1209,30 @@ function focusSun(){
     .addScaledVector(shadowUp,Math.round(y/texel)*texel-y);
   sun.position.copy(center).addScaledVector(dir,180);
 }
+const dawnMist=new THREE.Color(0xffb49e),amberMistColor=new THREE.Color(0xff9953);
+const dawnSun=new THREE.Color(0xffc492),amberSun=new THREE.Color(0xff963d);
+const dawnSky=new THREE.Color(0xff8890),amberSky=new THREE.Color(0xe64932);
 const duskFill=new THREE.Color(0xb6a4e6),duskGround=new THREE.Color(0x8e759a),nightGround=new THREE.Color(0x596686);
 // Seven tapered shafts share a sun-aligned axis. Fade both the silhouette and the ends.
 const shafts=new THREE.InstancedMesh(new THREE.CylinderGeometry(.42,1,1,24,1,true),
   new THREE.ShaderMaterial({
     transparent:true,depthWrite:false,side:THREE.BackSide,blending:THREE.AdditiveBlending,
     uniforms:{sunward:atmos.sunDir,strength:{value:0}},
-    vertexShader:`uniform vec3 sunward;varying float facing,height;
+    vertexShader:`uniform vec3 sunward;varying vec3 radial,eye;varying float height;
       void main(){
         vec3 across=normalize(cross(sunward,vec3(0.,1.,0.)));
         mat3 basis=mat3(across,sunward,cross(across,sunward));
         vec3 p=instanceMatrix[3].xyz+basis*(mat3(instanceMatrix)*position);
-        facing=dot(basis*normalize(vec3(normal.x,0.,normal.z)),normalize(cameraPosition-p));
+        radial=basis*(normal/vec3(instanceMatrix[0].x,instanceMatrix[1].y,instanceMatrix[2].z));
+        eye=cameraPosition-p;
         height=uv.y;
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
-    fragmentShader:`uniform float strength;varying float facing,height;
+    fragmentShader:`uniform float strength;varying vec3 radial,eye;varying float height;
       void main(){
         float fade=smoothstep(0.,.42,height)*(1.-smoothstep(.56,1.,height));
-        gl_FragColor=vec4(1.,.72,.35,strength*fade*pow(abs(facing),4.));
+        float facing=abs(dot(normalize(radial),normalize(eye)));
+        gl_FragColor=vec4(1.,.72,.35,strength*fade*pow(facing,3.)*smoothstep(0.,6.,length(eye)));
       }`
   }),7);
 [[0,22,-6,4],[7,28,-11,2.4],[-5,14,1,2],[-2,5,12,3.3],
@@ -1195,6 +1241,9 @@ const shafts=new THREE.InstancedMesh(new THREE.CylinderGeometry(.42,1,1,24,1,tru
 });
 shafts.frustumCulled=false;shafts.name='Light through the oak and falls';scene.add(shafts);
 
+// Seven lights in each stream, fanning around the canopy and across the gorge.
+const lanternStreams=[[-64,-37,14],[-37,-40,10],[-28,3,12],[-15,9,16],
+  [3,11,19],[21,7,15],[42,2,13],[63,-24,16]];
 function floatLanterns(t,light){
   lanterns.visible=light>0;
   if(!lanterns.visible)return;
@@ -1204,12 +1253,11 @@ function floatLanterns(t,light){
   const tint=new THREE.Color();
   for(let i=0;i<count;i++){
     const f=(t*(.009+.001*(i%6))+i*.618034)%1,a=i*2.4;
-    const radius=6+i%17,wind=.32*t+i;
-    const x=i<36?-2+radius*Math.sin(a):-34+(i-36)*3.7;
-    const z=i<36?6+radius*Math.cos(a):31+22*Math.sin(a)**2;
-    lanternPose.position.set(x+1.7*Math.sin(wind),2+56*f,z+1.3*Math.cos(.73*wind));
+    const [x,z,base]=lanternStreams[i%8],wind=.22*t+i;
+    lanternPose.position.set(x+5*Math.sin(a)+4*Math.sin(f*5+i%8)+1.7*Math.sin(wind),
+      base+31*f,z+5*Math.cos(a)+1.3*Math.cos(.73*wind));
     const fade=THREE.MathUtils.smoothstep(Math.min(f,1-f),0,.065);
-    const scale=(.72+(i%5)*.14)*fade,pulse=.91+.06*Math.sin(4*t+i)+.03*Math.sin(8.3*t+a);
+    const scale=(.59+(i%5)*.125)*fade,pulse=.91+.06*Math.sin(4*t+i)+.03*Math.sin(8.3*t+a);
     silk.setColorAt(i,tint.setRGB(1,.66+.075*(i%5),.53).multiplyScalar(pulse));
     halosGeometry.attributes.position.setXYZ(i,lanternPose.position.x,lanternPose.position.y+.56*scale,lanternPose.position.z);
     halosGeometry.attributes.spark.setX(i,fade*pulse);
@@ -1281,7 +1329,12 @@ const flyFinale=(()=>{
 })();
 
 function lightVillage(ms,underwater){
-  const {seconds,night,glow,twilight}=skyPhase(ms),phase=night?'Night':'Day';
+  const {seconds,night,glow,twilight:nativeTwilight}=skyPhase(ms),phase=night?'Night':'Day';
+  // The native 16-second twilight ends before the dawn flyover reaches the oak.
+  const smooth=THREE.MathUtils.smoothstep;
+  const dawn=movie.active?1-smooth(seconds,20,43):0;
+  const sunsetMix=movie.active?smooth(seconds,174,202):0;
+  const twilight=Math.max(nativeTwilight,dawn,sunsetMix);
   const indoors=inTent&&!movie.active;
   scene.environment=(indoors||underwater)?null:night?nightEnv:twilight>.35?duskEnv:dayEnv;
   atmos.sunDir.value.copy(sunDayPos).lerp(sunDuskPos,twilight*(1-glow)).lerp(sunNightPos,glow).normalize();
@@ -1295,6 +1348,10 @@ function lightVillage(ms,underwater){
   scene.fog.color.copy(dayMist).lerp(dusk,twilight*.40).lerp(nightMist,glow);
   sun.color.copy(daylight).lerp(sunset,twilight).lerp(moonlight,glow);
   const duskWeight=twilight*(1-glow);
+  if(movie.active){
+    scene.fog.color.lerp(dawnMist,dawn*.8).lerp(amberMistColor,sunsetMix*(1-glow)*.85);
+    sun.color.lerp(dawnSun,dawn).lerp(amberSun,sunsetMix*(1-glow));
+  }
   rimLight.color.copy(rimDayCol).lerp(rimDuskCol,duskWeight).lerp(rimNightCol,glow);
   if(indoors||underwater){
     sun.intensity=1.85-1.08*glow-.22*twilight;ambient.intensity=1.55-.86*glow;
@@ -1310,11 +1367,17 @@ function lightVillage(ms,underwater){
     rimLight.intensity=.32+.09*duskWeight-.12*glow;
     r.toneMappingExposure=1+.07*duskWeight+.12*glow;
   }
+  if(movie.active&&!underwater){
+    sun.intensity+=.88*duskWeight;
+    rimLight.intensity+=.65*duskWeight;
+  }
   atmos.night.value=glow;atmos.twilight.value=twilight;
   const lowSun=twilight*(1-glow);
   shafts.visible=!indoors&&!underwater&&lowSun>0;
   shafts.material.uniforms.strength.value=.16*lowSun;
   const duskLight=seconds>194&&seconds<240 ? .86*THREE.MathUtils.smoothstep(twilight,.28,1) : 0;
+  hearthGlow.value=Math.max(glow,seconds>150 ? .76*duskWeight : 0);
+  burnerLight.opacity=hearthGlow.value*(.92+.08*Math.sin(atmos.time.value*9));
   floatLanterns(atmos.time.value,Math.max(glow,duskLight));
   flyFinale(movie.active?movie.time:0);
   if(!movie.active&&ms-lastSky>=0 && ms-lastSky<85)return;
@@ -1322,6 +1385,8 @@ function lightVillage(ms,underwater){
   atmos.skyTop.value.copy(skyTopDay).lerp(skyTopDusk,twilight).lerp(skyTopNight,glow);
   atmos.skyMid.value.copy(skyMidDay).lerp(skyMidDusk,twilight).lerp(skyMidNight,glow);
   atmos.skyHorizon.value.copy(skyHorDay).lerp(skyHorDusk,twilight).lerp(skyHorNight,glow);
+  atmos.skyMid.value.lerp(dawnSky,dawn*.83).lerp(amberSky,sunsetMix*(1-glow)*.85);
+  atmos.skyHorizon.value.lerp(dawnSun,dawn*.65).lerp(amberSun,sunsetMix*(1-glow)*.72);
   atmos.fogColor.value.copy(scene.fog.color);
   atmos.pixelHeight.value=r.domElement.height;
   for(let j=0;j<ridgeMats.length;j++)ridgeMats[j].color.copy(ridgeDay[j]).lerp(ridgeDusk[j],twilight).lerp(ridgeNight[j],glow);
@@ -8013,7 +8078,7 @@ const narniaSnow=new THREE.Points(snowGeo,new THREE.ShaderMaterial({
   }`,
   fragmentShader:`varying float vAlpha;void main(){
     float r=length(gl_PointCoord-.5)*2.0;
-    float a=smoothstep(1.0,.15,r)*vAlpha;
+    float a=(1.0-smoothstep(.15,1.0,r))*vAlpha;
     if(a<.01)discard;
     gl_FragColor=vec4(.94,.97,1.0,a*.92);
     #include <tonemapping_fragment>
@@ -9257,9 +9322,11 @@ for(const sh of templeShrines){
   for(let i=0;i<3;i++)addCenserStick(i*2.1,.05);
   sh.addStick=()=>addCenserStick(Math.random()*6.283,.04+Math.random()*.16);
   // Rising incense smoke particles.
-  const sGeo=new THREE.BufferGeometry(),sArr=new Float32Array(22*3);
+  const hall=sh===templeShrines[0];
+  const sGeo=new THREE.BufferGeometry(),sArr=new Float32Array((hall?36:22)*3);
   sGeo.setAttribute('position',new THREE.BufferAttribute(sArr,3));
-  const smoke=new THREE.Points(sGeo,new THREE.PointsMaterial({color:0xf2f4f8,map:softPuffTex,size:.34,transparent:true,opacity:.36,depthWrite:false}));
+  const smoke=new THREE.Points(sGeo,new THREE.PointsMaterial({color:hall?0xfff4df:0xf2f4f8,map:softPuffTex,
+    size:hall ? .43 : .34,transparent:true,opacity:hall ? .56 : .36,depthWrite:false}));
   smoke.position.y=.72;cg.add(smoke);
   sh.smokeGeo=sGeo;sh.smokeArr=sArr;sh.smokeBoost=0;
   // Joss paper brazier (烧纸炉).
@@ -9957,35 +10024,38 @@ function VillageMovieDirector(){
     return {start,from,to,eye:curve(rows.map(p=>p.slice(0,3))),aim:curve(rows.map(p=>p.slice(3)))};
   }
   const shots=[
-    shot(0,42,35,[
-      [126,25,144, 20,-27,52],[96,2,117, 36,-38,69],[65,-17,94, 37,-46,75],
-      [43,-41,80, 26,-46,66],[30,-40,65, 25,-33,35],[17,-17,56, 23,-9,31],
-      [10,6,47, 10,13,5],[1,11,36, -2,6,10]]),
-    shot(18,35,48,[
-      [1,11,36, -2,6,10],[-1,7,29, -3,3,13],[-2,4,23, 2,2,13],
-      [-1,2.3,19, 5,1.7,13],[.5,1.9,15, 3,1.6,9],[-.5,2,12, -3,1.7,5],
-      [-6,2.3,8, -10,2,3],[-12.3,2,7, -13,3.3,-3]]),
-    shot(38,48,39,[
-      [-12.3,2,7, -13,3.3,-3],[-12.8,1.65,4, -13,2.85,-4],
-      [-13,1.95,1.5, -13,2.4,-5],[-13,2.15,-.6, -13,2.42,-6],
-      [-13,2.38,-2.7, -13,2.72,-6.6]]),
+    shot(0,46,40,[
+      [126,25,144, 20,-21,52],[76,10,108, 34,-19,61],[43,-42,92, 28,-42,69],
+      [34,-44,84, 27,-42,68],[30,-42,76, 24,-37,42],[22,-22,57, 23,-12,31],
+      [14,6,48, 10,14,5],[1,11,36, -2,6,10]]),
+    shot(18,40,49,[
+      [1,11,36, -2,6,10],[-1,7,28, 0,3.8,12],[-2,3.6,18, 3.4,1.6,12.2],
+      [-2,2.6,14, 1.7,1.6,10],[-7.6,2.6,10.8, -6.5,1.7,2],
+      [-10.7,2.9,10.6, -13,1.9,3],[-13.1,2.6,10.1, -16.6,1.5,5.6],[-13,2.3,7, -13,3.3,-3]]),
+    shot(38,49,44,[
+      [-13,2.3,7, -13,3.3,-3],[-12.8,1.75,4.5, -13,2.85,-4],
+      [-13,1.95,2.5, -13,2.72,-5],[-13,2.12,1, -13,2.96,-6],
+      [-13,2.3,-.3, -13,3.16,-6.6]]),
     shot(54,44,53,[
       [33,9,41, 23,-7,32],[31,-7,43, 24,-23,34],[28,-27,45, 25,-41,36],[25,-45,46, 19,-51,37]]),
-    shot(58,53,58,[
-      [25,-49,46, 15,-57,35],[20,-54,43, 9,-59,34],[14,-59,40, 5,-63,34],[10,-63,39, 4,-68,36]]),
+    shot(58,48,51,[
+      [25,-52,46, 15,-60,35],[20,-55,43, 9,-62,34],[14,-59,40, 5,-65,34],[10,-63,39, 4,-68,36]]),
     shot(62.5,52,42,[
       [18,-72.1,35, 18,-71.8,18],[18,-72,29, 18,-71.7,18],[18,-71.9,23, 18,-71.6,18]]),
-    shot(65.5,50,44,[
-      [-21,1.3,-12, -23.5,2,-15.5],[-22,2.5,-12.6, -23.5,2.7,-15.5],[-23,3.4,-13.1, -23.5,3,-15.5]]),
-    shot(68.5,45,40,[
-      [-9,1.3,15, -11.5,1,19.2],[-10,2.6,14, -11.5,1,19.2],[-12,4.6,13, -12,1,19.5]]),
-    shot(72,41,36,[
-      [-9,5,23, -7,8,0],[-6,11,17, -4,13,-6],[2,17,11, 5,20,-9],
-      [10,23,10, 12,23,-10],[22,29,9, 20,27,-14],[37,36,7, 20,32,-16],
-      [52,44,13, 12,37,-18],[66,49,30, 7,33,-15]]),
-    shot(90,44,39,[
-      [-6,6,27, -4,3,6],[-11,10,38, -4,5,3],[-16,16,53, -2,10,0],
-      [-20,24,78, 1,14,0],[-15,31,112, 3,19,-2],[3,40,158, 4,22,-2],[38,50,214, 4,20,0]])
+    shot(65.5,48,43,[
+      [-20,2.2,-9, -23.5,2,-15.5],[-22,2.7,-9, -23.5,2.2,-15.5]]),
+    // Look west over the rooftops to put both ends of the meadow in one frame.
+    shot(67.8,51,49,[
+      [-9,31,-1, -17,1,2],[-9.6,30,-.8, -17,1,2],[-10,29,-.6, -17,1,2]]),
+    shot(70.3,48,43,[
+      [-8,3.7,12, -11.5,1.35,19.2],[-7.7,3.1,13.4, -11.5,1.35,19.2]]),
+    shot(72,47,48,[
+      [-9,5,23, -7,8,0],[-6,11,21, -4,14,-6],[2,17,19, 5,21,-9],
+      [11,22,19, 12,23,-10],[24,26,20, 19,25,-12],[39,30,22, 19,26,-13],
+      [54,34,28, 14,25,-14],[66,42,33, 7,29,-15]]),
+    shot(90,51,43,[
+      [-6,6,27, -4,6,6],[-11,10,38, -4,9,3],[-16,16,53, -2,19,0],
+      [-20,24,78, 1,21,0],[-15,31,112, 3,25,-2],[3,40,158, 4,19,-2],[38,50,214, 4,20,0]])
   ];
   const cuts=shots.filter(s=>s.start>=54).map(s=>s.start);
   // Film seconds, local hour, native sky seconds. Leave the night glow at full strength.
@@ -10009,21 +10079,24 @@ function VillageMovieDirector(){
   const grade=document.createElement('div');grade.className='grade';ui.prepend(grade);
   let time=0,speed=1,playing=false,previous=0,chapter=-1,sky=0,hour=6,saved,timeout,recorder;
   const aim=new THREE.Vector3();
+  const boards=[teacherBoardGroup,welcomeBoardGroup,kuhnBoardGroup,artistBoardGroup];
   const labels=acts.map(({label,start,title},i)=>{
     const b=document.createElement('button');b.style.left=100*start/duration+'%';
     b.innerHTML=(i+1)+'<span> '+label+'</span>';b.title=title;b.onclick=()=>seek(start);
     ticks.append(b);return b;
   });
-  function compose(){
+  function compose(replayTitle=false){
     const index=acts.findLastIndex(a=>time>=a.start),act=acts[index];
-    if(index!==chapter){
+    if(index!==chapter||replayTitle){
       chapter=index;
       card.children[0].textContent='0'+(index+1)+' · '+act.zh;
       card.children[1].textContent=act.title;card.children[2].textContent=act.caption;
       labels.forEach((b,i)=>b.setAttribute('aria-current',String(i===index)));
+      // Use a wall clock so a paused seek can still reveal and dismiss its title.
+      for(const animation of card.getAnimations())animation.cancel();
+      card.animate([{opacity:0,easing:'ease-out'},{opacity:1,offset:.14},
+        {opacity:1,offset:.71,easing:'ease-in-out'},{opacity:0}],5600);
     }
-    const age=time-act.start;
-    card.style.opacity=smooth(age,0,.8)*(1-smooth(age,4,5.6));
     range.value=time;
     const stamp=Math.floor(time/60)+':'+String(Math.floor(time%60)).padStart(2,'0')+' / 1:48';
     if(readout.value!==stamp)readout.value=stamp;
@@ -10034,6 +10107,8 @@ function VillageMovieDirector(){
     cam.lookAt(aim);
     for(const {part,origin,phase} of scenicBalloons){
       part.position.copy(origin);
+      // Drift the eastern basket and its rider clear of the oak branch during the ascent.
+      if(phase===4)part.position.z+=7*smooth(time,72,84);
       part.position.x+=1.1*Math.sin(.17*time+phase);
       part.position.y+=.65*Math.sin(.42*time+phase);
     }
@@ -10059,7 +10134,8 @@ function VillageMovieDirector(){
   }
   function start(){
     if(saved)return;
-    saved={fov:cam.fov,near:cam.near,visible:player.visible,ring:swimRing.visible};
+    saved={fov:cam.fov,near:cam.near,visible:player.visible,ring:swimRing.visible,boards:boards.map(b=>b.visible)};
+    for(const board of boards)board.visible=false;
     keys.clear();fingers.clear();releaseJump();player.visible=swimRing.visible=false;
     cam.near=.08;time=0;chapter=-1;lastSky=-Infinity;
     transport.insertBefore(soundButton,leave);
@@ -10072,6 +10148,7 @@ function VillageMovieDirector(){
     score.hush();skyClock.after(soundButton);
     playing=false;clearTimeout(timeout);ui.close();document.body.classList.remove('filming');
     cam.fov=saved.fov;cam.near=saved.near;player.visible=saved.visible;swimRing.visible=saved.ring;
+    boards.forEach((b,i)=>b.visible=saved.boards[i]);
     for(const {part,origin} of scenicBalloons)part.position.copy(origin);
     saved=null;lastSky=lastAmbient=-Infinity;cam.updateProjectionMatrix();draw();
   }
@@ -10079,7 +10156,7 @@ function VillageMovieDirector(){
     if(!Number.isFinite(seconds))return;
     if(!saved){start();playback(false)}
     score.hush();
-    time=THREE.MathUtils.clamp(seconds,0,duration);previous=performance.now();lastSky=-Infinity;compose();wake();
+    time=THREE.MathUtils.clamp(seconds,0,duration);previous=performance.now();lastSky=-Infinity;compose(time===acts[chapter].start);wake();
   }
   function toggle(){if(saved)stop();else start()}
   function tick(now){
@@ -10635,8 +10712,16 @@ function frame(now){
     }
     for(const sh of templeShrines){
       sh.smokeBoost=Math.max(0,sh.smokeBoost-.008);
-      for(let i=0;i<22;i++){
-        const f=(elapsed*(.24+sh.smokeBoost*.12)+(i/22))%1;
+      const n=sh.smokeArr.length/3;
+      for(let i=0;i<n;i++){
+        const f=(elapsed*(.24+sh.smokeBoost*.12)+i/n)%1;
+        if(sh===templeShrines[0]){
+          const curl=f*9-elapsed*1.6+(i%2)*Math.PI;
+          sh.smokeArr[i*3]=(.045+.13*f)*Math.sin(curl)+f*.16*Math.sin(elapsed*.6);
+          sh.smokeArr[i*3+1]=f*(1.83+sh.smokeBoost*.65);
+          sh.smokeArr[i*3+2]=.09*Math.cos(curl);
+          continue;
+        }
         sh.smokeArr[i*3]=.06*Math.sin(f*7+i)+f*.12*Math.sin(elapsed*.6);
         sh.smokeArr[i*3+1]=f*(1.35+sh.smokeBoost*.65);
         sh.smokeArr[i*3+2]=.06*Math.cos(f*6+i);
@@ -10710,7 +10795,7 @@ function frame(now){
       }
     }else if(!movie.active&&!inSnow&&inNarniaZone){inNarniaZone=false}
     narniaSnowMix=THREE.MathUtils.damp(narniaSnowMix,inSnow?1:0,3.2,dt||.033);
-    snowUniforms.uIntensity.value=movie.active?1-THREE.MathUtils.smoothstep(cam.position.distanceTo(narniaPos),5,9):narniaSnowMix;
+    snowUniforms.uIntensity.value=movie.active?Number(movie.time>=65.5&&movie.time<72):narniaSnowMix;
     narniaLight.intensity=3.2+.45*Math.sin(elapsed*6.2)+1.1*nightGlow;
     // Lumos floating orb beside the player.
     if(lumosOn){
