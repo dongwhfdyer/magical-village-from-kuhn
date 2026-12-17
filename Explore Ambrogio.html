@@ -970,12 +970,54 @@ function makeWaterfall(){
       }`}),25.8,-47,39);
   bow.rotation.y=-.45;
   spray.name='Waterfall spray';spray.frustumCulled=false;scene.add(spray);
+  // Follow the receding lower lip behind the falls. All dressing is visual only.
+  const shelves=[[-5,-29,26],[.5,-31,25],[5,-28,26],[9,-31,25],[13,-30,26],
+    [16,-25,28],[19,-31,23.5],[22,-28,22],[25,-30,18.5],[29,-27,16],[32,-30,13]];
+  const mossMat=new THREE.MeshStandardMaterial({flatShading:true,roughness:1});
+  craftInstances(scene,stone,mossMat,shelves.length*3,(o,i,mesh)=>{
+    const k=Math.floor(i/3),[x,y,z]=shelves[k],layer=i%3;
+    o.position.set(x+Math.sin(k*7)*layer*.5,y+[-1.1,0,1.05][layer],z+.4*layer);
+    o.scale.set(3.5+.7*Math.cos(k*4),[1.65,1.32,.56][layer],2.25);
+    o.rotation.set(.12*Math.sin(i),k*.31,.14*Math.cos(k));
+    mesh.setColorAt(i,new THREE.Color([0x49483d,0x656451,k%2?0x70833e:0x516b39][layer]));
+  });
+  // Overlapping leaf tufts taper to a free tip. Bend from each strand's anchor.
+  const ivy=mossMat.clone();
+  ivy.onBeforeCompile=shader=>{
+    shader.uniforms.breezeTime=skyWind;
+    shader.vertexShader='uniform float breezeTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      transformed.x-=.42*position.y*sin(breezeTime*1.35+instanceMatrix[3].x*.72);`);
+  };
+  const strand=new THREE.CylinderGeometry(.26,.035,1,5,14).translate(0,-.5,0);
+  const verts=strand.attributes.position;
+  for(let i=0;i<verts.count;i++){
+    const row=Math.round(-14*verts.getY(i));
+    verts.setX(i,verts.getX(i)*(row%2?1:.42)+.1*Math.sin(row*1.6));
+  }
+  strand.computeVertexNormals();
+  craftInstances(scene,strand,ivy,shelves.length*12,(o,i,mesh)=>{
+    const [x,y,z]=shelves[Math.floor(i/12)];
+    o.position.set(x+(i%12-5.5)*.36,y+.94,z+2.12+.28*Math.sin(i*5));
+    o.scale.set(.8+.3*Math.sin(i),3.7+2.3*Math.sin(i*4.3),1);
+    mesh.setColorAt(i,new THREE.Color([0x426236,0x688842,0x375538][i%3]));
+  });
+  const mistX=[4,15,24],lipMist=mistX.map(x=>{
+    const puff=new THREE.Sprite(halo(0xd1edff,.16));
+    puff.position.set(x,-31,x===24?24:30);puff.scale.set(11,4,1);scene.add(puff);
+    return puff;
+  });
   return {
     streamAt,
     seabed,shrinePos,
     waterRoute:route,
     animate:time=>{
       clock.value=time;
+      lipMist.forEach((puff,i)=>{
+        const phase=time*.36+i*2.1;
+        puff.position.x=mistX[i]+1.6*Math.sin(phase);
+        puff.position.y=-31+.75*Math.cos(phase);
+      });
       bow.visible=cam.position.y>-47&&atmos.night.value<.99;
       plume.forEach((cloud,i)=>{
         const u=(i*.618+time*.21)%1;
@@ -8967,6 +9009,120 @@ abFace.position.set(0,2.52,.10);artistBoardGroup.add(abFace);
 const artistBoardHit=new THREE.Mesh(new THREE.BoxGeometry(5.4,3.8,.9),flowerHitMat);
 artistBoardHit.position.set(0,2.45,0);artistBoardHit.userData.artistBoard=true;artistBoardGroup.add(artistBoardHit);
 
+// Village Cinema, facing the landing from the south edge of the square.
+const cinemaBoardGroup=new THREE.Group();
+cinemaBoardGroup.name='Village Cinema Marquee';
+cinemaBoardGroup.position.set(-6.65,ground(-6.65,20.85),20.85);
+cinemaBoardGroup.rotation.y=2.28;scene.add(cinemaBoardGroup);
+const cinemaBoardHit=craftBox(cinemaBoardGroup,flowerHitMat,0,2.42,0,5.12,3.36,.9);
+cinemaBoardHit.userData.cinemaBoard=true;
+const lightCinema=(()=>{
+  const group=cinemaBoardGroup;
+  const brass=new THREE.MeshStandardMaterial({color:0xefaf48,metalness:.42,roughness:.32});
+  for(const x of [-2.32,2.32]){
+    craftMesh(group,new THREE.CylinderGeometry(.135,.18,4,8),darkWoodMat,x,2,0).castShadow=true;
+    for(const y of [.13,.74,3.96]){
+      craftBox(group,boardWoodMat,x,y,0,.38,.19,.38);
+      craftMesh(group,new THREE.CylinderGeometry(.21,.24,.08,8),brass,x,y+.12,0);
+    }
+  }
+  craftBox(group,darkWoodMat,0,2.38,0,5.06,3.1,.28).castShadow=true;
+  for(const s of [-1,1]){
+    craftBox(group,brass,s*2.49,2.38,.15,.06,3.06,.06);
+    craftBox(group,brass,0,2.38+s*1.5,.15,4.96,.06,.06);
+    craftBox(group,boardRoofMat,0,4.04,s*.34,5.46,.12,.82).rotation.x=s*.36;
+  }
+  craftInstances(group,new THREE.BoxGeometry(.29,.09,.46),darkWoodMat,76,(o,i)=>{
+    const s=i<38?1:-1,row=Math.floor(i/19)%2;
+    o.position.set((i%19-9)*.285,4.2-row*.13,s*(.19+row*.35));o.rotation.x=s*.32;
+  }).castShadow=true;
+  craftBox(group,boardWoodMat,0,4.31,0,5.6,.14,.18);
+
+  const poster=document.createElement('canvas');poster.width=1024;poster.height=576;
+  const c=poster.getContext('2d'),texture=new THREE.CanvasTexture(poster);
+  texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;
+  craftMesh(group,new THREE.PlaneGeometry(4.48,2.52),new THREE.MeshBasicMaterial({map:texture,toneMapped:false}),0,2.38,.145);
+  function twilight(){
+    const sky=c.createLinearGradient(0,0,0,576);
+    sky.addColorStop(0,'#101436');sky.addColorStop(.42,'#44386a');sky.addColorStop(.73,'#eb8656');sky.addColorStop(1,'#281337');
+    c.fillStyle=sky;c.fillRect(0,0,1024,576);
+    c.fillStyle='#ffe6a1';c.shadowColor='#ffb53e';c.shadowBlur=18;
+    for(let i=1;i<125;i++){
+      const x=i*367%1024,y=i*i*13%347,r=i%7?1:2;
+      c.fillRect(x-r,y-r,r*2,r*2);
+    }
+    c.beginPath();c.arc(106,99,53,-.42,4.32);
+    c.bezierCurveTo(67,115,131,141,154,77);c.fill();
+    c.shadowBlur=0;c.fillStyle='#181329';
+    c.beginPath();c.moveTo(0,416);c.bezierCurveTo(315,345,520,535,1024,362);c.lineTo(1024,576);c.lineTo(0,576);c.fill();
+    // The oak's spreading branches curl over the ridge.
+    function branch(x,y,a,len){
+      const X=x+Math.cos(a)*len,Y=y+Math.sin(a)*len;
+      c.lineWidth=len*.29;c.strokeStyle='#181329';c.lineCap='round';
+      c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.stroke();
+      if(len>24)for(const s of [-1,1])branch(X,Y,a+s*.57,len*.67);
+      else{c.beginPath();c.ellipse(X,Y,32,17,a*.12,0,2*Math.PI);c.fill()}
+    }
+    branch(906,425,-1.65,81);
+    for(const [x,y,r] of [[57,271,11],[133,340,17],[214,304,7],[278,384,10],[720,353,7],[934,80,13],[983,155,7]]){
+      c.shadowBlur=24;c.fillStyle='#ff8938';c.beginPath();c.roundRect(x-r,y-r,r*2,r*2.5,r*.7);c.fill();
+      c.shadowBlur=0;c.fillStyle='#fff2a6';c.fillRect(x-r*.6,y,r*1.2,r*1.4);
+      c.fillStyle='#321529';c.fillRect(x-r*.63,y+r*1.4,r*1.26,r*.32);
+    }
+  }
+  function paint(img){
+    c.save();
+    if(img){
+      const scale=Math.max(1024/img.width,576/img.height),w=img.width*scale,h=img.height*scale;
+      c.drawImage(img,(1024-w)/2,(576-h)/2,w,h);
+    }else twilight();
+    const shade=c.createLinearGradient(0,0,0,576);
+    shade.addColorStop(0,'#24130399');shade.addColorStop(.44,'#24150588');
+    shade.addColorStop(.65,'#ad620609');shade.addColorStop(1,'#180b03ed');
+    c.fillStyle=shade;c.fillRect(0,0,1024,576);
+    c.textAlign='center';c.fillStyle='#832735';c.strokeStyle='#f5c572';c.lineWidth=3;
+    c.fillRect(288,19,448,55);c.strokeRect(288,19,448,55);
+    c.fillStyle='#fff1cb';c.font='bold 27px Georgia, serif';c.fillText('NOW SHOWING · 正在热映',512,56);
+    c.shadowColor='#170d1a';c.shadowBlur=9;c.shadowOffsetY=3;
+    c.font='bold 69px Georgia, serif';c.fillText('Magical Treehouse Village',512,172,951);
+    c.fillStyle='#ffdb83';c.font='bold 48px "Songti SC", serif';c.fillText('魔法树屋村落',512,234);
+    c.fillStyle='#fff6dd';c.font='bold 29px Georgia, serif';c.fillText('A 6-Act Living Film · 1:48 · Dawn to Lantern Night',512,290,790);
+    const gold=c.createLinearGradient(0,388,0,476);
+    gold.addColorStop(0,'#fffad8');gold.addColorStop(1,'#efaa39');
+    c.shadowColor='#ffab21';c.shadowBlur=26;c.shadowOffsetY=0;
+    c.beginPath();c.roundRect(306,388,412,88,44);c.fillStyle=gold;c.fill();
+    c.shadowBlur=0;c.strokeStyle='#fff6ce';c.stroke();
+    c.fillStyle='#50240e';c.font='bold 41px Georgia, serif';c.fillText('▶  WATCH FILM',512,447,360);
+    c.fillStyle='#fff3d6';c.font='26px Georgia, serif';c.fillText('Click billboard or press M',512,530);
+    c.restore();texture.needsUpdate=true;
+  }
+  paint();
+  if(location.protocol === 'http:' || location.protocol === 'https:'){
+    const img=new Image();img.onload=()=>paint(img);
+    img.src='./artist-photos/2026-12-17-movie.jpg?v=movie1';
+  }
+
+  // One continuous chase from the left foot, over the lintel and down the right.
+  function rim(o,i){
+    if(i<5)o.position.set(-2.37,1.22+i*.55,.23);
+    else if(i<15)o.position.set((i-9.5)*.52,3.76,.23);
+    else o.position.set(2.37,1.22+(19-i)*.55,.23);
+  }
+  const bulbs=craftInstances(group,new THREE.SphereGeometry(.083,10,8),new THREE.MeshBasicMaterial({toneMapped:false}),20,rim);
+  const glow=new THREE.MeshBasicMaterial({map:mistDisc,color:0xff922b,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false});
+  craftInstances(group,new THREE.PlaneGeometry(.72,.72),glow,20,(o,i)=>{rim(o,i);o.position.z+=.09});
+  const color=new THREE.Color();
+  return t=>{
+    const dusk=Math.max(atmos.night.value,atmos.twilight.value);
+    glow.opacity=.38+.62*dusk;
+    for(let i=0;i<20;i++){
+      const wave=.5+.5*Math.cos(t*3.4-i*.94);
+      bulbs.setColorAt(i,color.setRGB(1,.48,.12).multiplyScalar(.87+.54*dusk+.55*wave**3));
+    }
+    bulbs.instanceColor.needsUpdate=true;
+  };
+})();
+
 let artistJournalEntries=[{
   id:'entry-3',date:'2026-12-14',title:'From Concrete Pool to Enchanted Alpine Gorge',
   photo:'./artist-photos/entry3-reservoir.jpg',
@@ -9370,17 +9526,28 @@ prayButton.onclick=()=>{
   hud();draw();prayButton.blur();
 };
 const flowerRay=new THREE.Raycaster(),flowerPointer=new THREE.Vector2();
+function billboardHits(e){
+  const rect=canvas.getBoundingClientRect();
+  flowerPointer.set(((e.clientX-rect.left)/rect.width)*2-1,-((e.clientY-rect.top)/rect.height)*2+1);
+  flowerRay.setFromCamera(flowerPointer,cam);
+  return flowerRay.intersectObjects([artistHit,artistBoardHit,boardHit,tentHit,teacherBoardHit,welcomeBoardHit,kuhnBoardHit,cinemaBoardHit],false);
+}
+canvas.addEventListener('pointermove',e=>{
+  if(e.pointerType==='mouse')canvas.style.cursor=!e.buttons&&cinemaBoardGroup.visible&&billboardHits(e)[0]?.object===cinemaBoardHit?'pointer':'';
+});
 let clickStart=null;
 canvas.addEventListener('pointerdown',e=>{if(e.isPrimary)clickStart={x:e.clientX,y:e.clientY}});
 canvas.addEventListener('pointerup',e=>{
   if(!e.isPrimary||!clickStart)return;
   const moved=Math.hypot(e.clientX-clickStart.x,e.clientY-clickStart.y);clickStart=null;
   if(moved>7)return;
-  const rect=canvas.getBoundingClientRect();
-  flowerPointer.set(((e.clientX-rect.left)/rect.width)*2-1,-((e.clientY-rect.top)/rect.height)*2+1);
-  flowerRay.setFromCamera(flowerPointer,cam);
-  const nHit=flowerRay.intersectObjects([artistHit,artistBoardHit,boardHit,tentHit,teacherBoardHit,welcomeBoardHit,kuhnBoardHit],false);
+  const nHit=billboardHits(e);
   if(nHit.length){
+    if(nHit[0].object.userData.cinemaBoard){
+      canvas.style.cursor='';
+      if(window.villageMovie) window.villageMovie.start();
+      return;
+    }
     if(nHit[0].object===artistBoardHit){openArtistJournal();return}
     if(nHit[0].object===artistHit){
       const note='🎨 Dreaming Artist · '+dreamer.thought();
@@ -10042,13 +10209,10 @@ function VillageMovieDirector(){
       [25,-52,46, 15,-60,35],[20,-55,43, 9,-62,34],[14,-59,40, 5,-65,34],[10,-63,39, 4,-68,36]]),
     shot(62.5,52,42,[
       [18,-72.1,35, 18,-71.8,18],[18,-72,29, 18,-71.7,18],[18,-71.9,23, 18,-71.6,18]]),
-    shot(65.5,48,43,[
-      [-20,2.2,-9, -23.5,2,-15.5],[-22,2.7,-9, -23.5,2.2,-15.5]]),
-    // Look west over the rooftops to put both ends of the meadow in one frame.
-    shot(67.8,51,49,[
-      [-9,31,-1, -17,1,2],[-9.6,30,-.8, -17,1,2],[-10,29,-.6, -17,1,2]]),
-    shot(70.3,48,43,[
-      [-8,3.7,12, -11.5,1.35,19.2],[-7.7,3.1,13.4, -11.5,1.35,19.2]]),
+    // Sight past opposite corners of the hall, tent left and snow lamp right.
+    shot(65.5,67,65,[
+      [4.25,3.44,-4.6, -14,0,1.1],[4.4,3.37,-4.35, -14,0,1.25],
+      [4.55,3.29,-4.1, -14,0,1.4]]),
     shot(72,47,48,[
       [-9,5,23, -7,8,0],[-6,11,21, -4,14,-6],[2,17,19, 5,21,-9],
       [11,22,19, 12,23,-10],[24,26,20, 19,25,-12],[39,30,22, 19,26,-13],
@@ -10079,7 +10243,7 @@ function VillageMovieDirector(){
   const grade=document.createElement('div');grade.className='grade';ui.prepend(grade);
   let time=0,speed=1,playing=false,previous=0,chapter=-1,sky=0,hour=6,saved,timeout,recorder;
   const aim=new THREE.Vector3();
-  const boards=[teacherBoardGroup,welcomeBoardGroup,kuhnBoardGroup,artistBoardGroup];
+  const boards=[teacherBoardGroup,welcomeBoardGroup,kuhnBoardGroup,artistBoardGroup,cinemaBoardGroup];
   const labels=acts.map(({label,start,title},i)=>{
     const b=document.createElement('button');b.style.left=100*start/duration+'%';
     b.innerHTML=(i+1)+'<span> '+label+'</span>';b.title=title;b.onclick=()=>seek(start);
@@ -10104,6 +10268,7 @@ function VillageMovieDirector(){
     const f=(time-s.start)/(end-s.start),u=.62*f+.38*smooth(f,0,1);
     s.eye.getPoint(u,cam.position);s.aim.getPoint(u,aim);
     cam.position.y+=.046*Math.sin(time*1.28);
+    cam.position.y+=.55*smooth(time,38,40)*(1-smooth(time,46,48));
     cam.lookAt(aim);
     for(const {part,origin,phase} of scenicBalloons){
       part.position.copy(origin);
@@ -10675,8 +10840,14 @@ function frame(now){
     const elapsed=movie.active?movie.time:(now/1000)%32768;atmos.time.value=elapsed;
     const makerDt=movie.active&&!movie.playing?0:Math.min(.2,(now-lastAmbient)/1000);
     dreamer.tick(makerDt,elapsed);builder.tick(makerDt,elapsed);
+    // The artist's red beret sits on the altar axis at the first stop.
+    if(movie.active&&elapsed>=38&&elapsed<48){
+      const p=dreamer.body.position;
+      if(p.z<5)p.x+=1.85*(1-THREE.MathUtils.smoothstep(Math.abs(p.x+13),.25,1.85));
+    }
     const underwater=cam.position.y<lakeY-.05;
     lightVillage(movie.active?movie.ms:Date.now(),underwater);animateFalls(elapsed);animateGorge(elapsed);animateCraft(elapsed);animateVillage();updateAudio(now);
+    if(!movie.active)lightCinema(elapsed);
     if(inTent&&!movie.active){
       sun.intensity=.18;rimLight.intensity=.12;ambient.intensity=.62;ambient.color.setHex(0xffd9a3);
       scene.fog.color.setHex(0x2c1b10);scene.fog.density=.011;atmos.fogColor.value.setHex(0x2c1b10);atmos.fogDensity.value=.011;

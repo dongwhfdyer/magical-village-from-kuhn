@@ -1,5 +1,15 @@
 [
   {
+    "id": "entry-6",
+    "date": "2026-12-17",
+    "title": "The 6-Act Living Village Film & Cinema Marquee",
+    "photo": "./artist-photos/2026-12-17-movie.jpg",
+    "photoCaption": "Act VI hero frame — 万家灯火 (Night of Lanterns): 56 rising sky lanterns, glowing treehouse & cottage windows, gorge mist, and the silver-cyan Patronus swallow soaring past the Great Oak.",
+    "notes": "Inspired by the living complexity and continuous sweep of an animated Qingming Scroll (清明上河图), our village now deserves its own 108-second continuous film — from rose-gold dawn over the alpine gorge to a starlit night of floating lanterns — AND a storybook cinema marquee right in the square where any visitor can click to watch.",
+    "command": "Build a 6-Act Cinema Director engine (Watch Film button, M shortcut, ?movie=1, 2.39:1 letterbox, bilingual title cards, scrubber, WebM clip recorder); populate the village with 3 market stalls, 5 catenary lantern garlands, 24 articulated villagers, a rowing lantern skiff, ducks, 16 swallows, a village dog, and smoking chimneys; add a procedural 6-act Web Audio film score, 56 floating sky lanterns, feathered volumetric god-rays, and an Act VI Patronus finale; screen all 6 acts in Chrome and polish framing, Dawn/Golden Hour sky gradients, snow, cottage/balloon glow, and gorge mist; then place a clickable glowing Village Cinema Marquee Billboard in the square.",
+    "built": "Passes 1–6: Complete 108s 6-Act Living Film, Qingming-level living cast (9 instanced meshes), procedural film score, 56 sky lanterns, feathered sunbeams, Act VI Patronus finale, and a clickable glowing Village Cinema Marquee Billboard in the square."
+  },
+  {
     "id": "entry-5",
     "date": "2026-12-15",
     "title": "Sky IBL, Material Craft & Before/After Chronicle",
