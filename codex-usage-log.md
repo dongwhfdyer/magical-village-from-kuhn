@@ -15,3 +15,4 @@
 | 2026-12-15 16:09 | `daily` | `entry-5` | **72.0%** | 28.0% | `2026-12-20 18:26:58` | 87.0% | Phase P1+P2 sky IBL, material craft, backlit foliage & Before/After Artist Chronicle billboard |
 | 2026-12-17 10:05 | `manual` | `pass1-movie` | **98.0%** | 2.0% | `2026-12-24 09:10:00` | 85.0% | Pass 1: 6-Act Cinema Director Framework, splines, HUD & WebM recorder |
 | 2026-12-17 11:35 | `manual` | `pass2-living` | **95.0%** | 5.0% | `2026-12-24 09:10:00` | 68.0% | Pass 2: Qingming-level living village (stalls, garlands, 24 villagers, lantern skiff, fauna) |
+| 2026-12-17 11:40 | `manual` | `pass3-cinema` | **94.0%** | 6.0% | `2026-12-24 09:10:00` | 62.0% | Pass 3: Procedural 6-act WebAudio film score, 56 sky lanterns, volumetric god-rays & Act VI Patronus |

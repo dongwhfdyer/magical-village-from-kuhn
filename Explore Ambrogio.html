@@ -54,6 +54,9 @@
 body>:is(header,footer,.avatar-tags,.village-people){transition:opacity .36s}
 body.filming>:is(header,footer,.avatar-tags,.village-people){opacity:0;pointer-events:none}
 #cinema{--bar:max(0px,50dvh - 20.92vw);position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:none;background:transparent;color:#fff4da;overflow:hidden}
+#cinema .grade{position:absolute;inset:var(--bar) 0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 47%,rgba(12,9,22,.26) 100%),linear-gradient(135deg,rgba(255,169,60,var(--warm)),transparent 85%)}
+#filmDock .sky-clock{margin:0!important;padding:3px 6px!important;white-space:nowrap}
+#filmDock .transport{flex-wrap:wrap}
 #cinema::backdrop{background:transparent}
 #cinema::before,#cinema::after{content:'';position:absolute;left:0;right:0;height:var(--bar);background:#080908;animation:curtain .7s ease-out}
 #cinema::before{top:0;transform-origin:top}
@@ -1010,12 +1013,12 @@ const noon=new THREE.Color(0xe5e4d5),midnight=new THREE.Color(0x192947),dusk=new
 const dayMist=scene.fog.color.clone(),nightMist=new THREE.Color(0x334561);
 const daylight=new THREE.Color(0xffe5b6),moonlight=new THREE.Color(0xadc6ff),sunset=new THREE.Color(0xffb476);
 const lanterns=new THREE.Group();lanterns.name='Night sky lanterns';scene.add(lanterns);
-const count=44,lanternPose=new THREE.Object3D();
+const count=56,lanternPose=new THREE.Object3D();
 function lanternLayer(shape,color,glow){
-  const mat=new THREE.MeshStandardMaterial({color,emissive:glow,emissiveIntensity:1,flatShading:true,side:THREE.DoubleSide});
+  const mat=new THREE.MeshStandardMaterial({color,emissive:glow,transparent:true,depthWrite:false,flatShading:true,side:THREE.DoubleSide});
   const layer=new THREE.InstancedMesh(shape,mat,count);layer.frustumCulled=false;lanterns.add(layer);return layer;
 }
-const paperProfile=[[.34,0],[.54,.19],[.65,.91],[.53,1.24],[.37,1.31]];
+const paperProfile=[[.34,0],[.54,.19],[.64,.65],[.65,.91],[.61,1.12],[.53,1.24],[.37,1.31],[0,1.34]];
 const silk=lanternLayer(new THREE.LatheGeometry(paperProfile.map(([x,y])=>new THREE.Vector2(x,y)),12),0xf18646,0xba4421);
 // Paint a lit belly, folded bamboo seams and a gold seal into the paper envelope.
 const paperCanvas=document.createElement('canvas');paperCanvas.width=384;paperCanvas.height=160;
@@ -1035,20 +1038,22 @@ const paintedPaper=new THREE.CanvasTexture(paperCanvas);paintedPaper.colorSpace=
 silk.material.color.setHex(0xffffff);silk.material.emissive.setHex(0xffdbc1);
 silk.material.map=silk.material.emissiveMap=paintedPaper;silk.material.emissiveIntensity=1.1;
 const rimGeometry=new THREE.TorusGeometry(.34,.031,5,12);rimGeometry.rotateX(Math.PI/2);
-const rim=lanternLayer(rimGeometry,0xa8783f,0x572c12),flame=lanternLayer(new THREE.SphereGeometry(.17,8,6),0xffdd8a,0xffaa49);
+const rim=lanternLayer(rimGeometry,0x482514,0x240e05),flame=lanternLayer(new THREE.SphereGeometry(.17,8,6),0xffdd8a,0xffaa49);
 const halosGeometry=new THREE.BufferGeometry(),haloPoints=new Float32Array(count*3);
 halosGeometry.setAttribute('position',new THREE.BufferAttribute(haloPoints,3));
+halosGeometry.setAttribute('spark',new THREE.BufferAttribute(new Float32Array(count),1));
 const haloMaterial=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
   uniforms:{pixelHeight:{value:500},intensity:{value:1}},
-  vertexShader:'uniform float pixelHeight; void main(){vec4 p=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*p;gl_PointSize=clamp(2.8*pixelHeight*projectionMatrix[1][1]/max(1.0,-p.z),1.0,96.0);}',
-  fragmentShader:'uniform float intensity; void main(){float r=length(gl_PointCoord-.5)*2.0;float a=pow(max(0.0,1.0-r),3.4);gl_FragColor=vec4(1.0,.43,.11,a*.58*intensity);}'});
-const halos=new THREE.Points(halosGeometry,haloMaterial);halos.frustumCulled=false;lanterns.add(halos);
+  vertexShader:'attribute float spark;varying float pulse;uniform float pixelHeight; void main(){pulse=spark;vec4 p=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*p;gl_PointSize=clamp(2.8*pixelHeight*projectionMatrix[1][1]/max(1.0,-p.z),1.0,96.0);}',
+  fragmentShader:'varying float pulse;uniform float intensity; void main(){float r=length(gl_PointCoord-.5)*2.0;float a=pow(max(0.0,1.0-r),3.4);gl_FragColor=vec4(1.0,.43,.11,a*.58*intensity*pulse);}'});
+const halos=new THREE.Points(halosGeometry,haloMaterial.clone());halos.frustumCulled=false;lanterns.add(halos);
 const bridgePosts=[];
 for(const x of [-5.2,-.8])for(let z=25;z<=57;z+=8){
   bridgePosts.push(x,2.64+2.15*Math.sin(Math.PI*(z-25)/40)**2,z);
 }
 const postGeometry=new THREE.BufferGeometry();
 postGeometry.setAttribute('position',new THREE.Float32BufferAttribute(bridgePosts,3));
+postGeometry.setAttribute('spark',new THREE.BufferAttribute(new Float32Array(bridgePosts.length/3).fill(1),1));
 const postHalos=new THREE.Points(postGeometry,haloMaterial);postHalos.name='Bridge lamplight';scene.add(postHalos);
 const moteCount=110,motePos=new Float32Array(moteCount*3),moteSeed=new Float32Array(moteCount*3);
 for(let i=0;i<moteCount;i++){
@@ -1164,6 +1169,117 @@ function focusSun(){
   sun.position.copy(center).addScaledVector(dir,180);
 }
 const duskFill=new THREE.Color(0xb6a4e6),duskGround=new THREE.Color(0x8e759a),nightGround=new THREE.Color(0x596686);
+// Seven tapered shafts share a sun-aligned axis. Fade both the silhouette and the ends.
+const shafts=new THREE.InstancedMesh(new THREE.CylinderGeometry(.42,1,1,24,1,true),
+  new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,side:THREE.BackSide,blending:THREE.AdditiveBlending,
+    uniforms:{sunward:atmos.sunDir,strength:{value:0}},
+    vertexShader:`uniform vec3 sunward;varying float facing,height;
+      void main(){
+        vec3 across=normalize(cross(sunward,vec3(0.,1.,0.)));
+        mat3 basis=mat3(across,sunward,cross(across,sunward));
+        vec3 p=instanceMatrix[3].xyz+basis*(mat3(instanceMatrix)*position);
+        facing=dot(basis*normalize(vec3(normal.x,0.,normal.z)),normalize(cameraPosition-p));
+        height=uv.y;
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader:`uniform float strength;varying float facing,height;
+      void main(){
+        float fade=smoothstep(0.,.42,height)*(1.-smoothstep(.56,1.,height));
+        gl_FragColor=vec4(1.,.72,.35,strength*fade*pow(abs(facing),4.));
+      }`
+  }),7);
+[[0,22,-6,4],[7,28,-11,2.4],[-5,14,1,2],[-2,5,12,3.3],
+ [6,8,8,1.6],[23,-18,34,5],[28,-40,39,7]].forEach(([x,y,z,radius],i)=>{
+  shafts.setMatrixAt(i,new THREE.Matrix4().makeScale(radius,64,radius).setPosition(x,y,z));
+});
+shafts.frustumCulled=false;shafts.name='Light through the oak and falls';scene.add(shafts);
+
+function floatLanterns(t,light){
+  lanterns.visible=light>0;
+  if(!lanterns.visible)return;
+  silk.material.opacity=.84*light;rim.material.opacity=flame.material.opacity=light;
+  halos.material.uniforms.intensity.value=light;
+  halos.material.uniforms.pixelHeight.value=r.domElement.height;
+  const tint=new THREE.Color();
+  for(let i=0;i<count;i++){
+    const f=(t*(.009+.001*(i%6))+i*.618034)%1,a=i*2.4;
+    const radius=6+i%17,wind=.32*t+i;
+    const x=i<36?-2+radius*Math.sin(a):-34+(i-36)*3.7;
+    const z=i<36?6+radius*Math.cos(a):31+22*Math.sin(a)**2;
+    lanternPose.position.set(x+1.7*Math.sin(wind),2+56*f,z+1.3*Math.cos(.73*wind));
+    const fade=THREE.MathUtils.smoothstep(Math.min(f,1-f),0,.065);
+    const scale=(.72+(i%5)*.14)*fade,pulse=.91+.06*Math.sin(4*t+i)+.03*Math.sin(8.3*t+a);
+    silk.setColorAt(i,tint.setRGB(1,.66+.075*(i%5),.53).multiplyScalar(pulse));
+    halosGeometry.attributes.position.setXYZ(i,lanternPose.position.x,lanternPose.position.y+.56*scale,lanternPose.position.z);
+    halosGeometry.attributes.spark.setX(i,fade*pulse);
+    lanternPose.scale.setScalar(scale);lanternPose.rotation.set(.045*Math.sin(wind),a+.1*Math.sin(wind),.08*Math.cos(wind));
+    lanternPose.updateMatrix();silk.setMatrixAt(i,lanternPose.matrix);rim.setMatrixAt(i,lanternPose.matrix);
+    lanternPose.position.y+=.12*scale;lanternPose.scale.multiplyScalar(pulse);
+    lanternPose.updateMatrix();flame.setMatrixAt(i,lanternPose.matrix);
+  }
+  for(const layer of [silk,rim,flame])layer.instanceMatrix.needsUpdate=true;
+  silk.instanceColor.needsUpdate=halosGeometry.attributes.position.needsUpdate=halosGeometry.attributes.spark.needsUpdate=true;
+}
+
+// World-space marks follow the final dolly out, from the square across the reservoir.
+const flyFinale=(()=>{
+  const path=new THREE.CatmullRomCurve3([[-10,5,16],[-1.5,7,21],[1,12,30],[-16,21,41],
+    [-5,29,53],[28,34,65],[71,51,78]].map(p=>new THREE.Vector3(...p)));
+  const flight=new THREE.Group(),bird=new THREE.Group(),ahead=new THREE.Vector3();
+  flight.name='Starlit swallow';scene.add(flight);flight.add(bird);
+  const silver=new THREE.MeshBasicMaterial({color:0xb4f6ff,transparent:true,depthWrite:false,
+    blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
+  const body=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),silver);
+  body.scale.set(.15,.14,.58);bird.add(body);
+  const outline=new THREE.Shape();
+  outline.moveTo(0,.31);outline.quadraticCurveTo(.78,.53,1.66,-.52);
+  outline.quadraticCurveTo(.79,-.04,.48,-.21);outline.lineTo(0,-.28);
+  const feather=new THREE.ShapeGeometry(outline);feather.rotateX(Math.PI/2);
+  const fork=new THREE.ConeGeometry(.09,.91,6);fork.rotateX(-Math.PI/2);
+  const wings=[-1,1].map(side=>{
+    const wing=new THREE.Mesh(feather,silver),tail=new THREE.Mesh(fork,silver);
+    wing.scale.x=side;tail.position.set(side*.17,0,-.76);tail.rotation.y=-side*.38;
+    bird.add(wing,tail);return wing;
+  });
+  const dust=new THREE.BufferGeometry(),n=144;
+  const pos=new THREE.BufferAttribute(new Float32Array(n*3),3);
+  dust.setAttribute('position',pos);
+  dust.setAttribute('age',new THREE.Float32BufferAttribute(Array.from({length:n},(_,i)=>i/n),1));
+  const stars=new THREE.Points(dust,new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    uniforms:{alpha:{value:0},pixels:atmos.pixelHeight,t:atmos.time},
+    vertexShader:`attribute float age;uniform float pixels,t;varying float shine;
+      void main(){
+        shine=(1.-age)*(.65+.35*sin(age*231.+t*4.));
+        gl_PointSize=clamp(pixels*(age==0.0 ? .13 : .003+.012*shine),1.,180.);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`uniform float alpha;varying float shine;
+      void main(){
+        float r=length(gl_PointCoord-.5)*2.;
+        gl_FragColor=vec4(.32,.85,1.,alpha*shine*pow(max(0.,1.-r),2.));
+      }`
+  }));
+  stars.frustumCulled=false;flight.add(stars);
+  return t=>{
+    flight.visible=t>=90&&t<108;
+    if(!flight.visible)return;
+    const u=(t-90)/18,size=.65+4.4*u*u;
+    path.getPoint(u,bird.position);bird.lookAt(path.getPoint(Math.min(1,u+.002),ahead));
+    bird.rotateZ(.46*Math.sin(t*1.04));bird.scale.setScalar(size);
+    wings.forEach(w=>w.rotation.z=w.scale.x*(.25+.52*Math.sin(t*5.2)));
+    const fade=THREE.MathUtils.smoothstep(Math.min(t-90,108-t),0,1.2);
+    silver.opacity=.83*fade;stars.material.uniforms.alpha.value=fade;
+    for(let i=0;i<n;i++){
+      const age=i/n,spread=size*age*(i%3===0?.16:1.1);
+      path.getPoint(Math.max(0,u-age*.14),ahead);
+      pos.setXYZ(i,ahead.x+spread*Math.sin(i*73),ahead.y+spread*Math.cos(i*53+t),ahead.z);
+    }
+    pos.needsUpdate=true;
+  };
+})();
+
 function lightVillage(ms,underwater){
   const {seconds,night,glow,twilight}=skyPhase(ms),phase=night?'Night':'Day';
   const indoors=inTent&&!movie.active;
@@ -1195,6 +1311,12 @@ function lightVillage(ms,underwater){
     r.toneMappingExposure=1+.07*duskWeight+.12*glow;
   }
   atmos.night.value=glow;atmos.twilight.value=twilight;
+  const lowSun=twilight*(1-glow);
+  shafts.visible=!indoors&&!underwater&&lowSun>0;
+  shafts.material.uniforms.strength.value=.16*lowSun;
+  const duskLight=seconds>194&&seconds<240 ? .86*THREE.MathUtils.smoothstep(twilight,.28,1) : 0;
+  floatLanterns(atmos.time.value,Math.max(glow,duskLight));
+  flyFinale(movie.active?movie.time:0);
   if(!movie.active&&ms-lastSky>=0 && ms-lastSky<85)return;
   lastSky=ms;
   atmos.skyTop.value.copy(skyTopDay).lerp(skyTopDusk,twilight).lerp(skyTopNight,glow);
@@ -1205,24 +1327,7 @@ function lightVillage(ms,underwater){
   for(let j=0;j<ridgeMats.length;j++)ridgeMats[j].color.copy(ridgeDay[j]).lerp(ridgeDusk[j],twilight).lerp(ridgeNight[j],glow);
   if(windows?.map)windows.emissiveIntensity=glow*.88+twilight*(1-glow)*.32;
   goldNight.value=glow;bridgeGlow.value=glow;postHalos.visible=night;
-  lanterns.visible=night;
-  if(!night)return;
-  for(let i=0;i<count;i++){
-    const f=((seconds-210)/61+i*.618)%1,a=i*2.4+.053*Math.sin(f*3+i);
-    const radius=19+(i*13)%80,h=4+(i%5)*3+f*63;
-    lanternPose.position.set(3+Math.sin(a)*radius+f*5,h,-1+Math.cos(a)*radius);
-    if(i>=32){
-      const j=i-32;
-      lanternPose.position.set(-29+(j%6)*9+2*Math.sin(f*4+j),6.0+f*24+(j%3)*1.3,-21+Math.floor(j/6)*35+2*Math.cos(j+f*3));
-    }
-    const scale=(.83+(i%4)*.13)*Math.min(1,f*12,(1-f)*12,glow*3);
-    halosGeometry.attributes.position.setXYZ(i,lanternPose.position.x,scale>.10?lanternPose.position.y+.6:-500,lanternPose.position.z);
-    lanternPose.scale.setScalar(scale);lanternPose.rotation.set(.045*Math.sin(i+8*f),a,.08*Math.cos(7*f+i));
-    lanternPose.updateMatrix();silk.setMatrixAt(i,lanternPose.matrix);rim.setMatrixAt(i,lanternPose.matrix);
-    lanternPose.position.y+=.12*scale;lanternPose.updateMatrix();flame.setMatrixAt(i,lanternPose.matrix);
-  }
-  for(const layer of [silk,rim,flame])layer.instanceMatrix.needsUpdate=true;
-  halosGeometry.attributes.position.needsUpdate=true;haloMaterial.uniforms.intensity.value=glow;
+  haloMaterial.uniforms.intensity.value=glow;
   haloMaterial.uniforms.pixelHeight.value=r.domElement.height;
 }
 
@@ -9739,10 +9844,94 @@ playTempleBell=()=>{
     osc.connect(g);g.connect(masterGain);osc.start(t);osc.stop(t+dur+.05);
   }
 };
+// Original D pentatonic variations. Each bar spans four pulses of the film clock.
+function filmScore(acts){
+  const cues=[];
+  const phrases=[
+    ['harp',4,[50,57,62,66,69,74,69,66],[38,35,31,33]],
+    ['pluck',5,[66,69,74,76,74,null,69,64],[38,31,35,33,38]],
+    ['bell',4,[62,null,null,null,null,null,69,null],[38,38,31,33]],
+    ['crystal',3,[81,null,78,74,null,76,69,null],[35,31,33]],
+    ['flute',4,[69,null,74,76,78,null,81,78],[31,35,33,38]],
+    ['celesta',4,[78,76,74,null,69,71,66,null],[35,31,33,26]]
+  ];
+  function bar(start,length,root,voice,notes){
+    const step=length/8;
+    const chord=voice==='bell'?[0,7]:[0,7,root===35?15:16];
+    chord.forEach((offset,i)=>cues.push([start,length*1.28,root+offset,'pad',(i-1)*.34,voice==='flute'?.053:.035]));
+    notes.forEach((note,i)=>{
+      if(note===null)return;
+      const span=voice==='bell'?4.8:voice==='flute'?(notes[i+1]===null?2:1)*step:step*3;
+      cues.push([start+i*step,span,note,voice,.45*Math.sin(i*2+start),voice==='flute'?.084:.071]);
+    });
+  }
+  phrases.forEach(([voice,bars,notes,roots],i)=>{
+    const {start,end}=acts[i],length=((i===3?65.5:end)-start)/bars;
+    roots.forEach((root,j)=>{
+      const melody=notes.slice();
+      if(j%2&&voice!=='bell')melody[0]=notes[2];
+      if(j===bars-1&&i===5)melody.splice(4,4,69,null,62,null);
+      bar(start+j*length,length,root,voice,melody);
+    });
+  });
+  bar(65.5,3,31,'harp',[55,59,62,67,71,null,67,62]);
+  bar(68.5,3.5,33,'pluck',[57,64,69,74,76,null,74,null]);
+  cues.sort((a,b)=>a[0]-b[0]);
+  let bus,next=0,last=-1;
+  function hush(){
+    if(!bus)return;
+    bus.gain.setTargetAtTime(0,audioCtx.currentTime,.018);
+    bus=null;
+  }
+  function sound([at,duration,midi,voice,pan,level],time,speed){
+    const ctx=audioCtx,start=ctx.currentTime+.012+Math.max(0,at-time)/speed;
+    const span=(Math.min(at+duration,108)-Math.max(at,time))/speed;
+    if(span<.06)return;
+    const pad=voice==='pad',flute=voice==='flute',bell=voice==='bell';
+    const env=ctx.createGain(),stereo=ctx.createStereoPanner(),filter=ctx.createBiquadFilter();
+    stereo.pan.value=pan;
+    filter.type='lowpass';filter.Q.value=.25;
+    filter.frequency.value=pad?490:voice==='crystal'?1050:voice==='pluck'?2300:4600;
+    filter.connect(env);env.connect(stereo);stereo.connect(bus);
+    const attack=Math.min(span*.32,pad?1.1:flute?.12:.012);
+    env.gain.setValueAtTime(0,start);
+    env.gain.linearRampToValueAtTime(level,start+attack);
+    if(pad||flute){
+      env.gain.linearRampToValueAtTime(level*.86,start+span*.68);
+      env.gain.linearRampToValueAtTime(0,start+span);
+    }else env.gain.exponentialRampToValueAtTime(.00005,start+span);
+    const partials=bell?[1,2.71,4.13]:pad?[1,1.004]:flute?[1,2]:[1,voice==='celesta'?3:2];
+    partials.forEach((ratio,i)=>{
+      const osc=ctx.createOscillator(),gain=ctx.createGain();
+      osc.type=pad||voice==='pluck'||voice==='harp'?'triangle':'sine';
+      osc.frequency.value=440*2**((midi-69)/12)*ratio;
+      gain.gain.value=pad?.5:i===0?.78:i===1?.16:.06;
+      osc.connect(gain);gain.connect(filter);osc.start(start);osc.stop(start+span);
+    });
+  }
+  function tick(time,speed){
+    if(!audioOn||audioCtx?.state!=='running'){hush();return}
+    if(time<last||time-last>.35)hush();
+    last=time;
+    if(!bus){
+      bus=audioCtx.createGain();bus.gain.value=0;bus.connect(masterGain);
+      bus.gain.setTargetAtTime(.78,audioCtx.currentTime,.08);
+      next=0;
+      while(next<cues.length&&cues[next][0]<time-.04){
+        const cue=cues[next++];
+        if(cue[3]==='pad'&&cue[0]+cue[1]>time)sound(cue,time,speed);
+      }
+    }
+    while(next<cues.length&&cues[next][0]<=time+.12*speed)sound(cues[next++],time,speed);
+  }
+  return {tick,hush};
+}
+
 soundButton.onclick=async()=>{
   initAudio();if(!audioCtx)return;
   if(audioCtx.state==='suspended')await audioCtx.resume();
   audioOn=!audioOn;
+  if(!audioOn)movie.hush();
   soundButton.textContent=audioOn?'Sound: On':'Sound: Off';
   soundButton.setAttribute('aria-pressed',String(audioOn));
   masterGain.gain.setTargetAtTime(audioOn?.65:0,audioCtx.currentTime,.18);
@@ -9761,6 +9950,7 @@ function VillageMovieDirector(){
     [90,'万家灯火','Night of Lanterns','Every window borrows a star.','Lanterns']
   ].map(([start,zh,title,caption,label],i,a)=>Object.freeze({start,end:a[i+1]?.[0]??duration,zh,title,caption,label}));
   Object.freeze(acts);
+  const score=filmScore(acts);
   const curve=points=>new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
   // Each row pairs a lens position with its subject. Cuts skip intervening cliffs and walls.
   function shot(start,from,to,rows){
@@ -9816,6 +10006,7 @@ function VillageMovieDirector(){
   document.body.append(ui);
   const [card,dock]=ui.children,[range,ticks,transport]=dock.children;
   const [playButton,readout,speedButton,record,leave]=transport.children;
+  const grade=document.createElement('div');grade.className='grade';ui.prepend(grade);
   let time=0,speed=1,playing=false,previous=0,chapter=-1,sky=0,hour=6,saved,timeout,recorder;
   const aim=new THREE.Vector3();
   const labels=acts.map(({label,start,title},i)=>{
@@ -9852,6 +10043,8 @@ function VillageMovieDirector(){
     const k=Math.min(lightKeys.length-2,lightKeys.findLastIndex(p=>p[0]<=time));
     const [a,h,l]=lightKeys[k],[b,h2,l2]=lightKeys[k+1],v=(time-a)/(b-a);
     hour=h+(h2-h)*v;sky=l+(l2-l)*v;
+    const warmth=1-smooth(sky,0,35)+smooth(sky,182,205)*(1-smooth(sky,205,220));
+    grade.style.setProperty('--warm',(.085*warmth).toFixed(4));
     const dip=playing?Math.min(time,duration-time,...cuts.map(t=>Math.abs(t-time))):1;
     ui.style.backgroundColor='rgba(8,9,8,'+(1-smooth(dip,0,.36))+')';
     needsRender=true;
@@ -9861,6 +10054,7 @@ function VillageMovieDirector(){
     if(playing&&!recorder)timeout=setTimeout(()=>dock.classList.add('dim'),3200);
   }
   function playback(run){
+    if(!run)score.hush();
     playing=run;previous=performance.now();playButton.textContent=run?'Pause':'Play';wake();
   }
   function start(){
@@ -9868,12 +10062,14 @@ function VillageMovieDirector(){
     saved={fov:cam.fov,near:cam.near,visible:player.visible,ring:swimRing.visible};
     keys.clear();fingers.clear();releaseJump();player.visible=swimRing.visible=false;
     cam.near=.08;time=0;chapter=-1;lastSky=-Infinity;
+    transport.insertBefore(soundButton,leave);
     document.body.classList.add('filming');ui.showModal();playButton.blur();
     playback(true);compose();
   }
   function stop(){
     if(!saved)return;
     if(recorder?.state==='recording')recorder.stop();
+    score.hush();skyClock.after(soundButton);
     playing=false;clearTimeout(timeout);ui.close();document.body.classList.remove('filming');
     cam.fov=saved.fov;cam.near=saved.near;player.visible=saved.visible;swimRing.visible=saved.ring;
     for(const {part,origin} of scenicBalloons)part.position.copy(origin);
@@ -9882,20 +10078,21 @@ function VillageMovieDirector(){
   function seek(seconds){
     if(!Number.isFinite(seconds))return;
     if(!saved){start();playback(false)}
+    score.hush();
     time=THREE.MathUtils.clamp(seconds,0,duration);previous=performance.now();lastSky=-Infinity;compose();wake();
   }
   function toggle(){if(saved)stop();else start()}
   function tick(now){
     if(playing){
       time=(time+Math.max(0,now-previous)*speed/1000)%duration;
-      previous=now;
+      previous=now;score.tick(time,speed);
     }
     compose();
   }
-  watch.onclick=toggle;leave.onclick=stop;ui.oncancel=e=>{e.preventDefault();stop()};
+  watch.onclick=()=>{if(!audioOn)soundButton.click();start()};leave.onclick=stop;ui.oncancel=e=>{e.preventDefault();stop()};
   ui.onpointermove=ui.onpointerdown=wake;
   playButton.onclick=()=>playback(!playing);range.oninput=()=>seek(range.valueAsNumber);
-  speedButton.onclick=()=>{speed=speed===1?1.5:speed===1.5 ? .75 : 1;speedButton.textContent=speed+'×';wake()};
+  speedButton.onclick=()=>{score.hush();speed=speed===1?1.5:speed===1.5 ? .75 : 1;speedButton.textContent=speed+'×';wake()};
   window.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.target.isContentEditable||e.target.closest?.('textarea,select,input:not([type=range])'))return;
     if(e.key.toLowerCase()==='m'){e.preventDefault();if(!e.repeat)toggle()}
@@ -9925,7 +10122,7 @@ function VillageMovieDirector(){
   window.villageMovie={start,stop,toggle,play(){start();playback(true)},pause(){if(saved)playback(false)},seek,
     setAct(i){if(Number.isInteger(i)&&acts[i])seek(acts[i].start)},
     getState:()=>({active:!!saved,playing,time,duration,speed,act:chapter,hour,recording:recorder?.state==='recording'}),acts};
-  return {get active(){return !!saved},get playing(){return playing},get time(){return time},get ms(){return sky*1000},aim,tick};
+  return {get active(){return !!saved},get playing(){return playing},get time(){return time},get ms(){return sky*1000},aim,tick,hush:score.hush};
 }
 const movie=VillageMovieDirector();
 // Decorative rigs stay outside the collision and interaction trees. Only their
