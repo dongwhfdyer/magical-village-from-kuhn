@@ -20,3 +20,4 @@
 | 2026-12-17 15:21 | `manual` | `pass5-6-cinema` | **90.0%** | 10.0% | `2026-12-24 09:10:00` | 95.0% | Pass 5+6: Surgical Act I/III/IV polish, clickable Village Cinema Marquee Billboard & Artist Chronicle entry-6 |
 | 2026-12-18 22:48 | `daily` | `entry-7` | **76.0%** | 24.0% | `2026-12-24 09:10:00` | 17.0% | Passes 1-5: Laputa roots, living meadow, turning waterwheel, cottage storytelling, bridge ribbons, cranes & treehouse canopy charm |
 | 2026-12-18 23:12 | `manual` | `entry-8` | **69.0%** | 31.0% | `2026-12-24 09:10:00` | 61.0% | Chapter 1: Cerulean Ghibli sky, 3D cumulus clouds, night-reflective stream, stratified cliffs, open arrival & OG share cards |
+| 2026-12-18 23:30 | `manual` | `entry-9` | **64.0%** | 36.0% | `2026-12-24 09:10:00` | 30.0% | Chapter 2: Aolong 64.26m Jade-Gold Cloud Dragon & 12.58m Dragon-Gate floating spire-islet |

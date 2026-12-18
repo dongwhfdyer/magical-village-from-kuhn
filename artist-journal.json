@@ -1,5 +1,17 @@
 [
   {
+    "id": "entry-9",
+    "date": "2026-12-18",
+    "title": "Chapter 2: Aolong, the Jade-Gold Cloud Dragon & Dragon-Gate Isle",
+    "photo": "./artist-photos/2026-12-18-ch2-dragon-day.jpg",
+    "photoCaption": "Aolong by day: a 64.26m celadon-jade & antique-gold spirit dragon swimming through a 12.58m vermilion Dragon Gate floating spire-islet, with white cranes soaring overhead.",
+    "photoAfter": "./artist-photos/2026-12-18-ch2-dragon-night.jpg",
+    "photoAfterCaption": "Aolong by night: glowing amber spirit pearl, luminous whiskers, wisteria-draped gate lanterns, drifting sky lanterns, and 4 orbiting satellite rocks.",
+    "notes": "To give Magical Treehouse Village a single unforgettable, 'stop-scrolling' iconic silhouette balancing the colossal Great Oak on the right, the Dreaming Artist envisioned Aolong — a serene Eastern jade-gold cloud dragon coiled through a weathered vermilion Dragon Gate hovering above the valley.",
+    "command": "Chapter 2 (Aolong & Dragon-Gate Isle): Sculpt a mossy tiered floating spire-islet at (-25.5, 22.8, 21) with 4 drifting satellite rocks, trailing roots, and a 12.58m vermilion-and-aged-cedar Torii/Paifang gate draped in wisteria and 4 warm hanging lanterns; sculpt Aolong — a monumental 64.26m serpentine celadon-jade & antique-gold spirit dragon with 81 animated spine samples, overlapping scales, branching golden antlers, ivory mane, undulating luminous whiskers, floating amber spirit pearl with halo, translucent cloud ribbons, tail fan, and night reservoir reflections; and add a 'Dragon Gate' view preset in the Explore menu.",
+    "built": "Chapter 2 (+369 lines, 0 existing lines modified, 42 shader variants verified on SwiftShader, 9,009 film spline samples checked clear, 0 console/WebGL errors, 2/2 pytest passed): makeDragonGate() with Aolong (64.26m, 81 spine samples), Dragon-Gate floating spire-islet & 4 satellite rocks, 'Dragon Gate' Explore view preset, and updated night-hero OG image (?v=ch2dragon)."
+  },
+  {
     "id": "entry-8",
     "date": "2026-12-18",
     "title": "Chapter 1: Cerulean Ghibli Sky, Night Water & Open Arrival",

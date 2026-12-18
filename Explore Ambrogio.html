@@ -1616,6 +1616,7 @@ function lightVillage(ms,underwater){
 const views = {
   'Golden island':[-3,2.8,74,61,2.71,.29], Waterfall:[13,-22,33,110,.48,.14], Reservoir:[-2,-20,32,267,1.06,.48],
   Village: [-2,10,0,94,.08,.18], 'Whole oak': [0,29,-3,230,.28,.22],
+  'Dragon Gate':[-18,24,19,76*Math.max(1,1.36/Math.max(.84,innerWidth/innerHeight)),1.43,.10],
   Square: [-8,3,7,53,.20,.41], Treehouses: [6,21,-13,57,.25,.12]
 };
 const canvas = r.domElement, target = new THREE.Vector3();
@@ -11033,6 +11034,373 @@ function makeCanopyCharm(){
 }
 const animateCanopyCharm=makeCanopyCharm();
 
+// Chapter 2 · Dragon-Gate Isle and Aolong
+function makeDragonGate(){
+  const group=new THREE.Group(),mobile=phoneLayout.matches;
+  group.name='Dragon Gate';scene.add(group);
+  const {sin,cos,PI,pow}=Math,tau=2*PI,V=THREE.Vector3;
+  let seed=48357;
+  const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+  const gold=0xe8b85a,cream=0xffedbe,ink=0x193737,jade=0x3e9b87,deep=0x2b7a6c;
+  const uniforms={time:atmos.time,night:atmos.night,glow:lanternLight,sunDir:atmos.sunDir};
+  // gait.x is distance along the spine, shared across every ring and its ornaments.
+  // Negative distances are stationary. gait.y adds free motion at the tips of strands.
+  const lacquer=new THREE.ShaderMaterial({
+    side:THREE.DoubleSide,vertexColors:true,uniforms:{...uniforms,alpha:{value:1}},
+    vertexShader:`
+      attribute vec3 gait;
+      uniform float time;
+      varying vec3 paint,n,eye,local;
+      varying float light;
+      void main(){
+        vec3 p=position;
+        if(gait.x>=0.){
+          float a=time*1.14-gait.x*.31;
+          p.y+=.47*sin(a)+.14*sin(a*1.71);
+          p.xz+=vec2(.27,.58)*cos(.81*a);
+        }
+        float wind=time*1.62-gait.y*3.+position.z*.65;
+        p+=gait.y*vec3(.33*sin(wind),.21*cos(wind),.3*sin(.72*wind));
+        paint=color;light=gait.z;local=position;
+        n=mat3(modelMatrix)*normal;
+        vec4 world=modelMatrix*vec4(p,1.);
+        eye=cameraPosition-world.xyz;
+        gl_Position=projectionMatrix*viewMatrix*world;
+      }`,
+    fragmentShader:`
+      varying vec3 paint,n,eye,local;
+      varying float light;
+      uniform float night,glow,alpha;
+      uniform vec3 sunDir;
+      void main(){
+        vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.),V=normalize(eye);
+        float key=max(0.,dot(N,sunDir));
+        float rim=pow(1.-clamp(dot(N,V),0.,1.),3.);
+        float gloss=step(.001,light);
+        float spark=pow(max(0.,dot(N,normalize(V+sunDir))),mix(9.,38.,gloss));
+        vec3 base=paint*(.47+.22*N.y+1.01*key);
+        base+=gloss*(.34*spark+rim*vec3(.09,.21,.18));
+        if(light<0.){
+          float bed=local.y+.28*sin(local.z*1.6)+.48*sin(local.x*.72);
+          float band=sin(bed*9.+sin(bed*3.))+.38*cos(24.*bed+local.x);
+          base*=.86+.18*band+.07*sin(dot(local,vec3(21.,39.,27.)));
+        }
+        vec3 col=mix(base,base*vec3(.13,.21,.33),night);
+        col+=paint*max(light,0.)*(.25+1.65*glow);
+        gl_FragColor=vec4(col,alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  });
+  const veil=lacquer.clone();veil.uniforms={...uniforms,alpha:{value:.36}};
+  veil.transparent=true;veil.depthWrite=false;
+
+  // Stitch rings into one indexed surface per moving part. All modelling is load-time.
+  const xyz=[],rgb=[],gait=[],indices=[],tint=new THREE.Color();
+  let station=-1;
+  function vertex(p,color,light=0,wind=0,shade=1){
+    tint.setHex(color).multiplyScalar(shade);
+    xyz.push(p.x,p.y,p.z);rgb.push(tint.r,tint.g,tint.b);gait.push(station,wind,light);
+  }
+  function surface(rows,sides,point,closed=true){
+    const start=xyz.length/3;
+    for(let i=0;i<=rows;i++)for(let j=0;j<sides;j++){
+      point(i/rows,j*tau/sides,i,j);
+      if(i===0||(!closed&&j===sides-1))continue;
+      const a=start+i*sides+j,b=start+i*sides+(j+1)%sides;
+      indices.push(a-sides,b-sides,a,a,b-sides,b);
+    }
+  }
+  function finish(name,parent=group,material=lacquer){
+    const geo=new THREE.BufferGeometry();
+    for(const [key,data] of [['position',xyz],['color',rgb],['gait',gait]]){
+      geo.setAttribute(key,new THREE.Float32BufferAttribute(data,3));data.length=0;
+    }
+    geo.setIndex(indices);indices.length=0;geo.computeVertexNormals();
+    geo.computeBoundingSphere();geo.boundingSphere.radius+=2;
+    const mesh=new THREE.Mesh(geo,material);mesh.name=name;parent.add(mesh);return mesh;
+  }
+  function oval(x,y,z,w,h,d,color,light=0,tilt=0,steps=6,wind=0){
+    if(mobile)steps=Math.max(3,Math.ceil(steps*.68));
+    surface(steps,steps===3?(mobile?3:5):steps*2,(u,a)=>{
+      const dx=w*sin(u*PI)*cos(a),dy=h*cos(u*PI);
+      vertex(new V(x+dx*cos(tilt)-dy*sin(tilt),y+dy*cos(tilt)+dx*sin(tilt),z+d*sin(u*PI)*sin(a)),color,light,wind);
+    });
+  }
+  function stroke(path,width,color,light=0,end=.025,wind=0,flat=1,steps=12){
+    if(mobile)steps=Math.ceil(steps*.7);
+    const curve=new THREE.CatmullRomCurve3(path.map(p=>new V(...p)));
+    const frame=curve.computeFrenetFrames(steps,false),points=curve.getSpacedPoints(steps);
+    surface(steps,mobile?5:8,(u,a,i)=>{
+      const r=width*(1-u)+end*u;
+      const p=points[i].clone().addScaledVector(frame.normals[i],r*cos(a)).addScaledVector(frame.binormals[i],flat*r*sin(a));
+      vertex(p,color,light,wind*u*u);
+    });
+  }
+
+  const isle=new THREE.Group();isle.position.set(-25.5,22.8,21);isle.rotation.y=.89;group.add(isle);
+  const moss=[0x477640,0x799442,0x37593a,0x97b653],petals=[0xd8b0ed,0xfff0dd,0x9871bb];
+  function crag(scale){
+    const tiers=[[.01,-11.6],[2,-9],[2.4,-7.3],[4.1,-6.8],[4.5,-5],[6.2,-4.6],[6.6,-3.6],
+      [6.1,-3.3],[7.7,-2.7],[8.5,-1],[8.8,-.7],[8.5,-.12],[7,.16],[.01,.12]];
+    const stone=[0x453533,0x583c30,0x865136,0x5d4236,0xb07642,0x563d32,0x766342,0x433331,0x985035,0x7c6241,...moss];
+    const count=mobile?24:40;
+    surface(tiers.length-1,count,(u,a,i)=>{
+      const [r,y]=tiers[i],ridge=1+.074*sin(5*a)+.064*cos(9*a)+.053*rand();
+      const height=y*.86+(.25*sin(3*a)+.33*cos(5*a)+.3*rand())*(i>=11?.24:1);
+      vertex(new V((r*ridge*cos(a)+y*.13)*scale,height*scale,r*ridge*sin(a)*.84*scale),stone[i],i<10?-1:0,0,.65+rand()*.53);
+    });
+    for(let i=0;i<(scale===1?21:4);i++){
+      const a=i*2.4,r=6+rand()*1.4,x=r*cos(a),z=.82*r*sin(a),h=6+rand()*5;
+      stroke([[x,-1,z],[x*1.08,-3,z],[x*.7,-5,z*.78],[x*.54+1,-h*.76,z*.61],[x*.63,-h,z*.73]].map(p=>p.map(v=>v*scale)),
+        scale*(.19+rand()*.46),0x633f2c,0,.014);
+    }
+    for(let i=0;i<(scale===1?90:12);i++){
+      const a=i*2.4,r=(6.1+rand()*2.2)*scale;
+      oval(r*cos(a),-.16*scale,r*.84*sin(a),scale*(.51+rand()),scale*(.31+rand()*.39),scale*.93,moss[i%4],0,.14,3);
+    }
+  }
+  crag(1);
+  function vine(x,y,z,h,flower){
+    const steps=Math.ceil(h*4);
+    for(let j=0;j<steps;j++){
+      const f=j/steps,w=(.19-.12*f)*(flower?1:1.3);
+      oval(x+.15*sin(f*5),y-f*h,z+.095*cos(j),w,.21,w*.81,flower?petals[j%3]:moss[j%4],0,.49*sin(j*3),3,f*f);
+    }
+  }
+  for(let i=0;i<(mobile?39:65);i++){
+    const a=2.4*i;
+    vine(8.45*cos(a),-.28,7.12*sin(a),1+rand()*4.1,i%5===0);
+  }
+  finish('Hanging gardens',isle);
+  const satellites=[];
+  for(const [x,y,z,s] of [[-9,-5,3,.19],[-8,-7,6,.11],[10,-4,0,.22],[3,-8,-5,.13]]){
+    crag(s);
+    const rock=finish('Drifting crag',isle);rock.position.set(x,y,z);satellites.push({rock,y});
+  }
+
+  const red=0xc63d22,cedar=0x61291e,slate=0x21484b;
+  function pillar(x,y,h,w,color,light=0){
+    surface(1,mobile?10:16,(u,a)=>vertex(new V(x+w*cos(a),y+u*h,w*sin(a)),color,light,0,.87+.13*cos(7*a)));
+  }
+  for(const side of [-1,1]){
+    const x=4.55*side;
+    pillar(x,0,10,.53,red,.055);
+    for(const y of [.14,.56,1.13,7.15,8.13,9.24]){
+      pillar(x,y,y<1?.42:.25,y<1?.85:.68,y<1?slate:cedar);
+      pillar(x,y+.21,.093,.7,gold,.13);
+    }
+    for(const z of [-.51,.51]){
+      stroke([[x,7.3,z],[x+side*1.5,8,z],[x+side*2.1,9.35,z]],.24,cedar,0,.16);
+      stroke([[x,7.44,z],[x-side*1.2,8,z],[x-side*1.92,9.38,z]],.23,red,0,.18);
+    }
+    for(const offset of [-1,1]){
+      const lx=x+offset*1.62;
+      stroke([[lx,7.7,0],[lx,6.8,0]],.048,cedar);
+      oval(lx,6.23,0,.45,.69,.45,0xff892c,1.5,0,10);
+      for(const y of [5.58,6.81])pillar(lx,y,.1,.26,cedar);
+      stroke([[lx,5.6,0],[lx,4.8,0]],.09,red,.22,.035,.48);
+    }
+    stroke([[side*6.45,11.07,0],[side*7.34,11.43,0],[side*7.78,12.14,0],[side*7.65,12.57,0]],.27,gold,.25);
+    oval(side*7.1,11.76,0,.26,.39,.26,gold,.32);
+  }
+  function beam(span,y,rise,width,depth,color,light=0){
+    surface(mobile?20:36,mobile?8:12,(u,a)=>{
+      const x=2*u-1;
+      vertex(new V(x*span,y+rise*pow(x,4)+width*cos(a),depth*sin(a)),color,light);
+    });
+  }
+  beam(6.96,7.72,0,.42,.46,red);
+  beam(7.12,7.96,0,.13,.51,gold,.12);
+  beam(7.68,9.36,.6,.55,.7,cedar);
+  beam(7.81,9.19,.65,.16,.78,red);
+  for(let i=-12;i<=12;i++){
+    const x=i*.55;
+    pillar(x,8.09,1.2,.095,i%3?red:gold);
+  }
+  for(let i=0;i<3;i++){
+    const span=8.7-i*.71;
+    beam(span,9.78+i*.43,1.24,.46,1.92-.53*i,i===1?0x347470:slate);
+    beam(span+.08,9.64+i*.43,1.24,.13,1.94-.53*i,i===0?gold:0x5d9890,.1);
+  }
+  beam(7.45,11,1,.17,.24,gold,.23);
+  // Ribs follow the sweep of the glazed roof tiles.
+  for(let k=-14;k<=14;k++){
+    const x=.5*k,y=pow(x/7.6,4);
+    for(const s of [-1,1]){
+      stroke([[x,11.07+y,0],[x,10.96+y,.71*s],[x,10.45+y,1.27*s],[x,9.78+y,1.94*s]],
+        .075,0x54827c,.06,.09,0,1,5);
+    }
+  }
+  for(const side of [-1,1]){
+    oval(0,8.53,.72*side,1.18,1.38,.21,gold,.2);
+    oval(0,8.53,.79*side,1.04,1.23,.22,slate);
+    oval(0,8.53,.94*side,.29,.29,.16,gold,.62);
+    surface(32,5,(u,a)=>{
+      const r=.35+.51*u+.095*cos(a);
+      vertex(new V(r*cos(u*7),8.53+r*sin(u*7),side*(1+.09*sin(a))),gold,.26);
+    });
+    const blossoms=mobile?19:36;
+    for(let i=0;i<blossoms;i++){
+      const f=i/(blossoms-1),x=side*(.28+5.66*f),y=7.81-.88*sin(PI*f);
+      vine(x,y,.58,.29+rand()*.85,true);
+    }
+  }
+  finish('Vermilion gate',isle);
+
+  // From the brow to the tail. The low saddle passes between the two uprights.
+  const spine=new THREE.CatmullRomCurve3([
+    [-13,24.9,43],[-16.9,27.4,42],[-19.6,27,40],[-20.8,23.6,38],
+    [-22,20.3,36],[-24.6,20.3,33],[-24.7,25,29],[-25.5,26.6,21],
+    [-29.5,26.1,17],[-33,28,13],[-34,30,9],[-32,28.5,5],[-30,25.2,2],[-29,25.7,-1]
+  ].map(p=>new V(...p)));
+  const count=80,length=spine.getLength(),centers=spine.getSpacedPoints(count);
+  const back=[],flank=[],up=new V(0,1,0);
+  for(let i=0;i<=count;i++){
+    const tangent=spine.getTangentAt(i/count);
+    flank.push(new V().crossVectors(tangent,up).normalize());
+    back.push(new V().crossVectors(flank[i],tangent));
+  }
+  function skin(i,a,r){
+    station=length*i/count;
+    const k=Math.min(count-1,Math.floor(i)),f=i-k;
+    const radius=r*(1.35-1.18*pow(i/count,1.7));
+    const p=centers[k].clone().lerp(centers[k+1],f);
+    return p.addScaledVector(back[k],radius*cos(a)*(1-f)).addScaledVector(back[k+1],radius*cos(a)*f)
+      .addScaledVector(flank[k],radius*sin(a)*(1-f)).addScaledVector(flank[k+1],radius*sin(a)*f);
+  }
+  const sectors=mobile?14:20;
+  surface(count,sectors,(u,a,i,j)=>{
+    vertex(skin(i,a,1),cos(a)<-.62?0x98571e:0x165f59,.07);
+  });
+  // Stagger the scallops, with individually raised edges and a continuous plated belly.
+  for(let i=0;i<count-2;i++){
+    for(let j=0;j<sectors;j++){
+      const angle=tau*(j+(i%2)*.5)/sectors,belly=cos(angle)<-.62;
+      const color=belly?gold:(i+j)%3?jade:deep;
+      surface(2,mobile?3:5,(u,a,k,l)=>{
+        const f=l*(mobile?1:.5)-1,edge=k===2;
+        const p=skin(i+u*(belly?1.15:1.58-.46*f*f),angle+f*PI/sectors*1.09,1+(edge?.045:.09*u)+.02);
+        vertex(p,edge&&!belly?0x78d5b7:color,edge?.29:.09,0,edge?1.16:.82+.24*u);
+      },false);
+    }
+    const h=1-i/count;
+    surface(3,mobile?4:6,(u,a)=>{
+      const p=skin(i+u*1.96+.31*(1+cos(a))*(1-u),.145*sin(a)*(1-u),1+u*(.68+.39*h+.16*sin(i*3)));
+      vertex(p,u<.5?gold:cream,.36);
+    });
+  }
+  finish('Aolong · jade scales');
+  // The rigid head follows the first ring, including the pearl and its sprite.
+  station=-1;
+  const head=new THREE.Group();head.position.copy(centers[0]);head.rotation.y=-.86;group.add(head);
+  oval(.2,0,0,2.19,1.71,1.68,jade,.12,-.27,16);
+  oval(1.93,-.31,0,2.04,.99,1.14,deep,.1,-.13,14);
+  oval(2.17,-1.1,0,1.97,.56,1.07,cream,.12,-.09,12);
+  oval(3.52,-.43,0,.91,.73,1.13,jade,.13,.1,12);
+  for(const s of [-1,1]){
+    // Swept antlers, ears and a mane in two layers of curled locks.
+    stroke([[-.59,.87,.8*s],[-.83,2.65,1.4*s],[-1.94,3.79,1.74*s],[-3.91,4.25,2.23*s],[-4.88,5.35,2.65*s]],.42,gold,.38);
+    for(let k=0;k<3;k++){
+      const x=-.94-k*1.25,y=k?3.92:2.68,z=s*(1.44+k*.33);
+      stroke([[x,y,z],[x-.18,y+.69,z+.17*s],[x-.77,y+1.36-k*.15,z+.19*s]],.23,gold,.71);
+    }
+    stroke([[-.53,.62,1.2*s],[-1.45,1.64,1.99*s],[-2.31,1.82,2.47*s]],.51,deep,.12,.02,0,.5);
+    for(let i=0;i<10;i++){
+      const a=i*.312,y=1.47*cos(a),z=s*(.24+1.32*sin(a)),d=3.1+1.75*sin(a)+.54*sin(i*4);
+      stroke([[-.49,y,z],[-1.83,y*1.48,z*1.37],[-d*.79,y*1.34+.54,z*1.52],[-d-.92,y*1.28+1.49,z*1.61]],
+        .6,i%3?cream:gold,.23,.016,.66,.68);
+    }
+    oval(1.12,.27,s*1.29,.68,.44,.28,ink,.04,-.28,10);
+    oval(1.2,.28,s*1.38,.48,.34,.24,0xffb931,1,-.28,10);
+    oval(1.36,.29,s*1.56,.137,.27,.085,ink,0,-.17,8);
+    oval(1.44,.41,s*1.62,.077,.078,.05,0xfffae1,1.7);
+    stroke([[1.85,.55,s],[1.19,.88,1.42*s],[.32,1.13,1.69*s],[-.74,1.62,1.75*s]],.17,cream,.35);
+    oval(3.86,-.03,.82*s,.27,.17,.12,ink,0,.42);
+    stroke([[4.08,-.83,.61*s],[3.22,-.99,1.01*s],[2,-.91,1.12*s],[.93,-.66,1.43*s]],.064,ink);
+    stroke([[3.66,-.38,s],[3,.08,2.21*s],[1.09,-.98,2.9*s],[-1.68,-2.92,s*3.32],
+      [-5.32,-2.6,3.76*s],[-8.8,-.44,s*4.1],[-10.82,-.83,4.85*s],[-10.92,-1.82,5.15*s]],.113,0xffdb7b,.97,.028,1.8,1,40);
+  }
+  finish('Aolong · antlers and cloud mane',head);
+  const pearl=new THREE.Group();head.add(pearl);
+  oval(0,0,0,.76,.76,.76,0xffb333,1.7,0,14);
+  for(let j=0;j<2;j++){
+    surface(56,6,(u,a)=>{
+      const r=1.16+j*.36+.026*cos(a);
+      vertex(new V(r*cos(u*tau),r*sin(u*tau),.026*sin(a)),gold,.93);
+    });
+  }
+  finish('Spirit pearl',pearl);
+  station=length;
+  for(let i=-4;i<=4;i++){
+    const p=centers[count],f=i/4,d=4-2*f*f;
+    stroke([[p.x,p.y,p.z],[p.x+.9*f,p.y-1.2+.67*f,p.z-1.44],
+      [p.x+1.46*f,p.y-2.17+1.66*f,p.z-3.24],[p.x+2*f,p.y-1.47+3.18*f,p.z-d-3]],
+      .48,i%2?cream:gold,.36,.013,1.16,.76);
+  }
+  finish('Aolong · tail fan');
+  for(const i of [10,60])for(const s of [-1,1]){
+    const p=skin(i,1.45*s,1),h=i===12?1:-1;
+    stroke([[p.x,p.y,p.z],[p.x+1.7*s,p.y+.7*h,p.z-2],[p.x+2*s,p.y+2.6*h,p.z-4],
+      [p.x+2.74*s,p.y+2.24*h,p.z-7],[p.x+3*s,p.y+3.31*h,p.z-9],
+      [p.x+3.25*s,p.y+4.36*h,p.z-8.48],[p.x+3.5*s,p.y+3.81*h,p.z-7.56]],
+      .62,cream,.36,.05,1.06,.47,32);
+  }
+  finish('Cloud scrolls',group,veil);
+
+  const mist=new THREE.SpriteMaterial({map:mistDisc,transparent:true,depthWrite:false});
+  const aura=halo(0xffac39),paper=halo(0xff8a32);
+  craftGlow(pearl,0,0,0,5,aura);
+  for(const x of [-6.17,-2.93,2.93,6.17])craftGlow(isle,x,6.23,0,3.3,paper);
+  for(const b of satellites){
+    b.puff=new THREE.Sprite(mist);b.puff.scale.set(9,2.15,1);b.rock.add(b.puff);
+  }
+  // Thin broken caustics, just above the lake. Leave the bridge footings clear.
+  const reflections=[],ripples=villagePaint(c=>{
+    for(let i=0;i<54;i++){
+      const y=i/53,x=256+52*sin(i*.61)+rand()*60-30,w=(24+rand()*174)*sin(y*PI);
+      const wash=c.createRadialGradient(0,0,0,0,0,1);
+      wash.addColorStop(0,'#fff');wash.addColorStop(1,'rgba(255,255,255,0)');
+      c.save();c.translate(x,y*512);c.scale(w,5+rand()*13);
+      c.fillStyle=wash;c.fillRect(-1,-1,2,2);c.restore();
+    }
+  });
+  for(let i=0;i<3;i++){
+    const mat=new THREE.MeshBasicMaterial({map:ripples,transparent:true,depthWrite:false,
+      color:i===1?0xffb342:0x51efd2,blending:THREE.AdditiveBlending});
+    const wisp=craftMesh(group,new THREE.PlaneGeometry(7,15),mat,-16-i*2,lakeY+.03,36+i*5);
+    wisp.rotation.x=-PI/2;wisp.renderOrder=2;reflections.push(wisp);
+  }
+  group.traverse(o=>{o.raycast=()=>{}});
+  return (t,underwater)=>{
+    group.visible=!underwater&&(!inTent||movie.active);
+    if(!group.visible)return;
+    const glow=lanternLight.value,night=atmos.night.value;
+    const a=t*1.14,drift=cos(.81*a);
+    head.position.copy(centers[0]);
+    head.position.x+=.27*drift;head.position.z+=.58*drift;
+    head.position.y+=.47*sin(a)+.14*sin(1.71*a);
+    pearl.position.set(3.2+.35*sin(t),2.64+.23*sin(2*t),.43*cos(t));
+    pearl.rotation.y=.22+.2*sin(t*.9);
+    pearl.scale.setScalar(1+.066*sin(t*2.6));
+    aura.opacity=.43+.38*glow+.08*sin(t*2.6);
+    paper.opacity=.14+glow*(.64+.07*sin(4.2*t));mist.opacity=.54-.36*night;
+    for(let i=0;i<satellites.length;i++){
+      const b=satellites[i],phase=t*.57+i*1.82;
+      b.rock.position.y=b.y+.65*sin(phase);
+      b.puff.position.set(1.6*cos(phase*.63),-.52+.26*cos(phase),.62);
+    }
+    for(let i=0;i<reflections.length;i++){
+      const wisp=reflections[i];
+      wisp.visible=night>0;
+      wisp.material.opacity=night*(.48+.13*sin(2.75*t+i));
+      wisp.scale.x=.81+.23*sin(t*2.3+i*2);
+      wisp.position.x=-16-i*2+.9*cos(t*.63+i);
+    }
+  };
+}
+const animateDragonGate=makeDragonGate();
+
 phoneLayout.addEventListener('change',()=>{setMenu(false);hud()});
 broomHome();
 function hud(){
@@ -12291,6 +12659,7 @@ function frame(now){
     millstream.animate(elapsed,underwater);
     animateBridgeAndSkyLife(elapsed,underwater);
     animateCanopyCharm(elapsed,underwater);
+    animateDragonGate(elapsed,underwater);
     if(!movie.active)lightCinema(elapsed);
     if(inTent&&!movie.active){
       sun.intensity=.18;rimLight.intensity=.12;ambient.intensity=.62;ambient.color.setHex(0xffd9a3);
