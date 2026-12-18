@@ -1,5 +1,17 @@
 [
   {
+    "id": "entry-10",
+    "date": "2026-12-18",
+    "title": "Chapter 3: Wish Lanterns, Chime Call & Atmosphere Mood Dial",
+    "photo": "./artist-photos/2026-12-18-ch3-wish.jpg",
+    "photoCaption": "The new Lantern Night landing & Lantern Wish ritual (press L): release a silent lantern or whisper a private 1-line wish in 4 warm paper tints, shared live with nearby travelers.",
+    "photoAfter": "./artist-photos/2026-12-18-ch3-rain.jpg",
+    "photoAfterCaption": "Rainy Dusk from the new Mood & Weather Dial: 600 gentle slanted 3D rain streaks, soft filtered rain audio, and independent rain/snow toggles saved in localStorage.",
+    "notes": "Inspired by why silent sanctuaries like Sansa and Sky: Children of the Light resonate so deeply — zero login, zero chat, gentle non-verbal co-presence, and soothing daily rituals — we added the village's emotional heart: shared wish lanterns, harmonizing chime calls, Lantern Night as the scroll-stopping default arrival, and a lofi-style mood & weather dial.",
+    "command": "Chapter 3 (Rituals & Mood Dial): Add Release lantern (L) dialog with optional 60-char private wish, 4 paper tints, 24 pooled 45-second lanterns, pentatonic harmonic swell, and additive multiplayer gesture broadcast; add Chime (C) with expanding golden light rings, 6 D-major pentatonic notes, and consonant peer harmonies (preserving hold-C swim descent); default arrival to Lantern Night with a compact Mood & Weather pill (Lantern Night, Golden Hour, Cerulean Day, Misty Dawn, Live Cycle, Rainy Dusk) plus independent Rain (600/280 3D streaks + filtered rain WebAudio) and Snow toggles persisted in localStorage; bump index.html to ?v=ch3rituals.",
+    "built": "Chapter 3 (192 shader pairs verified on SwiftShader, 0 console/WebGL errors, 2/2 pytest passed): Shared Wish Lantern Release (L), Sky-style Chime Call (C) with peer harmony, default Lantern Night arrival, and 6-mood Atmosphere & Weather Dial with 3D rain streaks, rain audio & snow toggle (?v=ch3rituals)."
+  },
+  {
     "id": "entry-9",
     "date": "2026-12-18",
     "title": "Chapter 2: Aolong, the Jade-Gold Cloud Dragon & Dragon-Gate Isle",
