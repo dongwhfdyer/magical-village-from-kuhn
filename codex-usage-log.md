@@ -24,3 +24,4 @@
 | 2026-12-18 23:40 | `manual` | `entry-10` | **62.0%** | 38.0% | `2026-12-24 09:10:00` | 20.0% | Chapter 3: Wish Lantern release, Sky-style Chime Call & 6-mood Atmosphere & Weather Dial |
 | 2026-12-18 23:52 | `manual` | `entry-11` | **61.0%** | 39.0% | `2026-12-24 09:10:00` | 10.0% | Chapter 4: 1-Click Postcard Camera (16:9 & 4:5 PNG) & Kuhn's Starlight Hollow root alcove + keeper-notes.json |
 | 2026-12-19 04:15 | `manual` | `entry-12` | **56.0%** | 44.0% | `2026-12-24 09:10:00` | 71.0% | Chapter 5: Eastern Meadow Lantern & Sky-Bell Grove (pavilion, clickable bronze bell, meditation cushions, sakura/ginkgo, footbridge) |
+| 2026-12-19 04:29 | `manual` | `entry-13` | **52.0%** | 48.0% | `2026-12-24 09:10:00` | 44.0% | Chapter 6: Grand Visual Polish (moonlit Aolong, oak uplight, kiosk backs, slate stepping stones, smooth sakura/ginkgo, camera framing) |

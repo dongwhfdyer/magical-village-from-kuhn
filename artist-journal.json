@@ -1,5 +1,17 @@
 [
   {
+    "id": "entry-13",
+    "date": "2026-12-19",
+    "title": "Chapter 6: Grand Visual Polish & Ghibli Cohesion",
+    "photo": "./artist-photos/2026-12-19-ch6-diorama-day.jpg",
+    "photoCaption": "The full floating diorama after Chapter 6 polish: complete Great Oak crown framed with sculpted cumulus clouds, crisp alpine cerulean reservoir, Aolong Dragon Gate, and Sky-Bell Grove.",
+    "photoAfter": "./artist-photos/2026-12-19-ch6-grove-night.jpg",
+    "photoAfterCaption": "Perfected Sky-Bell Grove at night: moonlit Aolong with radiant amber pearl, warm amber uplight on the Great Oak trunk, timber-braced ivy-draped kiosk backs, and generous edge margins.",
+    "notes": "Our Second-Round Gemini Council (Dreaming Artist + Ruthless Critic) audited all 19 live angles and identified 7 surgical tweaks to elevate every frame from 9/10 to 10/10: Aolong's night scale brightness, crushed-black oak bark, camera edge-pinching, blank billboard backs, flat cyan stepping discs, faceted sakura/ginkgo puffs, and daytime reservoir haze.",
+    "command": "Chapter 6 (Grand Visual Polish): Integrate Aolong's night scales/belly (~40-45% darker with moonlit-indigo tint while keeping pearl/eyes/antlers radiant), add warm amber uplight on the Great Oak lower trunk, darken Golden Island night rocks; rebalance Sky-Bell Grove, Village, and Reservoir cameras with generous margins (and hide detached tent interior in wide Reservoir view); dress all 5 billboard backs with diagonal timber bracing, mossy shingle caps, ivy/wisteria & warm corner lanterns, and warm/dim clipped white plaza signs at night (all front art & exact URLs preserved); re-skin flat cyan stepping discs to weathered mossy slate-stone; smooth sakura & ginkgo canopies with radial-outward normals & dark-core to sunlit-tip gradients; lighten daytime reservoir haze, add dual-scale ripples, crisper pier foam & waterfall crest spray; default Postcard Mode to Sky-Bell Grove with warm-gold focus ring; bump index.html to ?v=ch6polish.",
+    "built": "Chapter 6 (330 unique shader pairs verified on SwiftShader, 0 console/WebGL errors, 2/2 pytest passed): Moonlit Aolong & oak-trunk uplight, rebalanced tour cameras, 5 handcrafted kiosk backs, mossy slate stepping stones, smooth painterly sakura/ginkgo crowns, richer reservoir & crest spray, and polished Postcard Mode (?v=ch6polish)."
+  },
+  {
     "id": "entry-12",
     "date": "2026-12-19",
     "title": "Chapter 5: Eastern Meadow — The Lantern & Sky-Bell Grove",

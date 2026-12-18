@@ -126,10 +126,15 @@ body.filming>:is(header,footer,.avatar-tags,.village-people){opacity:0;pointer-e
 @media(max-width:380px){header .sky-clock{font-size:11px;padding:4px 5px}#mood summary{padding:5px 8px}#mood summary span{display:none}#mood summary::after{content:'Mood'}#wish{padding:16px}}
 #postcard{pointer-events:auto;margin-left:5px;border:1px solid #dec08a}
 body.composing>:is(header,footer,.avatar-tags,.village-people,#wishToast){display:none!important}
-#cameraBar{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:96vw;padding:7px;border:1px solid #ffdf9d66;border-radius:20px;background:#151f3ce6;color:#fff3d5;box-shadow:0 4px 22px #10193644}
+#cameraBar{position:fixed;z-index:4;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:96vw;padding:7px;border:1px solid #ffdf9d66;border-radius:20px;background:#151f3ce6;color:#fff3d5;box-shadow:0 4px 22px #10193644}
 #cameraBar:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:5px}
 #cameraBar :is(button,select){border:0;border-radius:16px;background:#ffffff12;color:inherit;padding:8px;font:14px Georgia}
+#cameraBar select:is(:focus,:focus-visible){outline:1.5px solid #e6c684;outline-offset:2px}
 #cameraBar option{color:#252d41}
+/* Where the letterbox is too shallow for the controls, keep them above the guide. */
+@media(max-height:calc(56.25vw + 260px)){
+  #cropGuide:not(.portrait)+#cameraBar{bottom:calc(max(0px,50dvh - 28.125vw) + 14px + env(safe-area-inset-bottom))}
+}
 #cameraBar button[aria-pressed=true],#cameraBar .save{background:#f8f1e1;color:#423522}
 #cameraBar output{position:absolute;bottom:110%;background:#151f3ce6;border-radius:16px;text-align:center}
 #cameraBar output:not(:empty){padding:7px 14px}
@@ -180,7 +185,7 @@ const atmos={
   skyMid:{value:new THREE.Color(0x6fb9f5)},
   skyHorizon:{value:new THREE.Color(0xcbebff)},
   fogColor:{value:new THREE.Color(0xbfe0f5)},
-  fogDensity:{value:.00165},
+  fogDensity:{value:.00136},
   pixelHeight:{value:500}
 };
 const skyDome=new THREE.Mesh(new THREE.SphereGeometry(900,32,20),new THREE.ShaderMaterial({
@@ -312,6 +317,7 @@ function gildedMountainMaterial(){
       float shine=pow(max(0.0,dot(reflected,normalize(vec3(-.42,.72,.55)))),18.0);
       vec3 skyGold=vec3(.78,.56,.25)*horizon+vec3(1.0,.89,.59)*shine*1.8;
       outgoingLight+=mix(1.0,.34,goldNight)*diffuseColor.rgb*(.16+skyGold);
+      outgoingLight*=mix(vec3(1.),vec3(.65,.74,.94),goldNight);
       #include <opaque_fragment>`);
   };
   return material;
@@ -351,7 +357,20 @@ for(const [index,description] of g.materials.entries()){
       float bend=smoothstep(4.,88.,position.y);
       transformed.x+=bend*(.57*sin(breezeTime*.68+position.y*.025)+.28*sin(breezeTime*1.08+position.z*.09));
       ${leaf?'transformed.x+=.13*sin(position.z*.51+position.x*.42+breezeTime*1.9); transformed.y+=.11*cos(position.x*.42+breezeTime*1.9);':''}`);
-    if(!leaf)return;
+    if(!leaf){
+      if(this===depth)return;
+      // A low amber wash from the stream bank, confined to the buttresses.
+      shader.uniforms.rootLight=atmos.night;
+      shader.vertexShader='varying vec3 rootPoint;\n'+shader.vertexShader.replace('#include <project_vertex>',`rootPoint=transformed;
+        #include <project_vertex>`);
+      shader.fragmentShader='varying vec3 rootPoint; uniform float rootLight;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        vec3 lamp=vec3(15.,1.6,-3.)-rootPoint;
+        float facing=max(0.,dot(normal,normalize(mat3(viewMatrix)*lamp)));
+        float wash=1.-smoothstep(3.,19.,length(lamp));
+        totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.54,.19)*(.32+.68*facing)*wash*rootLight;`);
+      return;
+    }
     // Part the leaf cards around the silk, including in the depth pass during film drift.
     shader.uniforms.eastOffset={value:scenicBalloons.find(b=>b.phase===4).part.position};
     shader.vertexShader='varying vec3 leafPoint;\n'+shader.vertexShader.replace('#include <project_vertex>',`leafPoint=transformed;
@@ -416,6 +435,7 @@ for(const mesh of g.meshes){if(['Priest','Teacher','Pupil','Blacksmith'].include
    part.material=islandStone(part.material);
    makeButtresses(geo,part.material);
  }
+ if(mesh.name==='Lantern Run' && primitive===mesh.primitives[0])part.material=leafStones(part.material,mesh.extras.steps);
  if(mesh.name==='Golden island' && primitive===mesh.primitives[0])part.material=islandStone(part.material,true);
  if(mesh.name==='Reservoir dam'){part.name=mesh.name;part.material=gorgeGranite()}
  if(mesh.name==='Bridge of lotus lanterns')part.material=lanternBridgeMaterial(part.material);
@@ -437,7 +457,7 @@ for(const mesh of g.meshes){if(['Priest','Teacher','Pupil','Blacksmith'].include
    if(solid)solidMeshes.push(part);
  }
 }}
-scene.fog=new THREE.FogExp2(0xbfe0f5,.00165);
+scene.fog=new THREE.FogExp2(0xbfe0f5,.00136);
 const ridgeMats=[],ridgeDay=[0x497f78,0x6093a0,0x83b4d0].map(h=>new THREE.Color(h)),ridgeDusk=[0x6a5c69,0x826d75,0x9d837d].map(h=>new THREE.Color(h)),ridgeNight=[0x1d2b44,0x243551,0x2c3f5d].map(h=>new THREE.Color(h));
 for(let j=0;j<3;j++){
  const pos=[],radius=160+j*58;for(let i=0;i<320;i++){
@@ -474,6 +494,28 @@ function rockCoordinates(shader){
     }
   `+shader.fragmentShader;
 }
+// Only the first eight leaf stones have sea-green tops and sides. Preserve the gold inlays and gate.
+function leafStones(base,steps){
+  const mat=base.clone();
+  mat.roughness=.88;
+  const pads=steps.slice(0,8).map(([x,,z,r])=>new THREE.Vector3(x,z,r));
+  mat.onBeforeCompile=shader=>{
+    rockCoordinates(shader);
+    shader.uniforms.pads={value:pads};
+    shader.fragmentShader='uniform vec3 pads[8];\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      if(vColor.g>vColor.r){
+        float radius=1.;
+        for(int i=0;i<8;i++)radius=min(radius,distance(cliff.xz,pads[i].xy)/pads[i].z);
+        vec2 p=cliff.xz+cliff.y*vec2(.41,-.32);
+        float fleck=vein(p*13.),lichen=vein(p*3.7);
+        float moss=smoothstep(.78,1.03,radius+.24*(lichen-.5)+.09*(fleck-.5));
+        diffuseColor.rgb=mix(vec3(.105,.127,.125),vec3(.072,.147,.054),moss)
+          *(.72+.32*lichen+.24*fleck)*mix(.68,1.,step(.3,vColor.g));
+      }`);
+  };
+  return mat;
+}
 // Change albedo only, retaining the exported surface response and the standard lighting pass.
 function islandStone(base,gold=false){
   const mat=base.clone();
@@ -481,6 +523,12 @@ function islandStone(base,gold=false){
   mat.customProgramCacheKey=()=>gold?'amber-quartz':'weathered-umber';
   mat.onBeforeCompile=shader=>{
     rockCoordinates(shader);
+    if(gold){
+      shader.uniforms.goldNight=goldNight;
+      shader.fragmentShader='uniform float goldNight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        outgoingLight*=mix(vec3(1.),vec3(.66,.75,.96),goldNight);
+        #include <opaque_fragment>`);
+    }
     shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec2 plane=cliff.xz+cliff.y*vec2(.31,-.47);
@@ -814,9 +862,13 @@ function makeWaterfall(){
       vertexShader:'varying vec3 p;varying float vDepth;void main(){p=position;vec4 mv=modelViewMatrix*vec4(p,1.);vDepth=-mv.z;gl_Position=projectionMatrix*mv;}',
       fragmentShader:`uniform float t,uNight,uTwilight,uFogDensity;uniform vec3 uSunDir,uSkyTop,uSkyHorizon,uFogColor;varying vec3 p;varying float vDepth;void main(){
         float d=length((p.xz-vec2(25.8,35.7))*vec2(.87,1.));
-        float w1=sin(p.x*.62+p.z*1.3+t*1.3+2.2*sin(p.z*.29+p.x*.23-t*.4)+sin(p.x*.53-t*.7));
-        float w2=cos(p.x*.51-p.z*.88+t*1.05);
-        float swell=sin(p.z*.64-t*.73+p.x*.16);
+        // Crossing gusts bend the long waves and break up the short specular streaks.
+        vec2 q=vec2(dot(p.xz,vec2(.83,.56)),dot(p.xz,vec2(-.56,.83)));
+        float gust=sin(q.x*.22+t*.37)+.6*cos(q.y*.39-t*.43);
+        float swell=sin(q.y*.56-t*.73+gust);
+        float chop=cos(1.72*q.x+.46*q.y+t*1.37+1.9*swell);
+        float w1=.64*sin(q.y*1.28+t*1.3+2.2*gust)+.52*chop;
+        float w2=.71*cos(q.x*.65+t*1.05+swell)+.4*chop;
         float crests=smoothstep(.85,1.7,w1+swell)*.07;
         float ring=pow(max(0.,cos(d*3.-t*3.8+.4*w1)),7.)*exp(-d*.085);
         vec3 N=normalize(vec3(w2*.065,1.0,(w1*.055+swell*.045)));
@@ -824,7 +876,7 @@ function makeWaterfall(){
         vec3 R=reflect(-V,N);
         float fres=pow(1.0-max(dot(N,V),0.0),3.4);
         vec3 skyRefl=mix(uSkyHorizon,uSkyTop,clamp(R.y*1.6,0.0,1.0));
-        vec3 deepDay=mix(vec3(.035,.15,.155),vec3(.14,.34,.30),clamp(.45+.12*swell+.18*w1,0.,1.));
+        vec3 deepDay=mix(vec3(.012,.104,.164),vec3(.062,.28,.31),clamp(.45+.12*swell+.18*w1,0.,1.));
         vec3 deepNight=mix(vec3(.018,.042,.085),vec3(.048,.105,.155),clamp(.45+.12*swell+.18*w1,0.,1.));
         vec3 deep=mix(deepDay,deepNight,uNight);
         deep=mix(deep,deep*vec3(1.12,.86,.78),uTwilight*(1.0-uNight)*.55);
@@ -1176,7 +1228,7 @@ function makeWaterfall(){
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`}));
-  const plume=Array.from({length:18},(_,i)=>{
+  const plume=Array.from({length:28},()=>{
     const cloud=new THREE.Sprite(new THREE.SpriteMaterial({map:softPuffTex,color:0xe4f6ff,depthWrite:false,transparent:true}));
     scene.add(cloud);return cloud;
   });
@@ -1234,17 +1286,23 @@ function makeWaterfall(){
     waterRoute:route,
     animate:time=>{
       clock.value=time;
-      lipMist.forEach((puff,i)=>{
-        const phase=time*.36+i*2.1;
+      for(let i=0;i<lipMist.length;i++){
+        const puff=lipMist[i],phase=time*.36+i*2.1;
         puff.position.x=mistX[i]+1.6*Math.sin(phase);
         puff.position.y=-31+.75*Math.cos(phase);
-      });
+      }
       bow.visible=cam.position.y>-47&&atmos.night.value<.99;
-      plume.forEach((cloud,i)=>{
-        const u=(i*.618+time*.21)%1;
-        cloud.position.set(25.8+Math.sin(i*7)*(2+4*u),-47+u*(3+i%4),36+2*Math.cos(i*5)+u*3);
-        cloud.scale.set(5+6*u,3+5*u,1);cloud.material.opacity=.26*Math.sin(Math.PI*u)*(1-.68*atmos.night.value);
-      });
+      for(let i=0;i<plume.length;i++){
+        const cloud=plume[i],crest=i>=18,u=(i*.618+time*(crest?.53:.21))%1;
+        if(crest){
+          cloud.position.set(23+2.5*Math.sin(i*7+.23*u),.04+u*(1-u)*1.74,30.75+1.67*u);
+          cloud.scale.set(1.28+u,.65+.94*u,1);
+        }else{
+          cloud.position.set(25.8+Math.sin(i*7)*(2+4*u),-47+u*(3+i%4),36+2*Math.cos(i*5)+u*3);
+          cloud.scale.set(6+7*u,3.6+5.5*u,1);
+        }
+        cloud.material.opacity=(crest?.34:.25)*Math.sin(Math.PI*u)*(1-.74*atmos.night.value);
+      }
       pearls.visible=cam.position.y<-46;
       for(const {ray} of rays)ray.visible=pearls.visible;
       if(pearls.visible){
@@ -1280,10 +1338,12 @@ function makeWaterfall(){
         j.g.position.set(j.base.x+1.1*Math.sin(time*.35+j.base.p),j.base.y+1.6*pulse,j.base.z+1.1*Math.cos(time*.3+j.base.p));
         j.g.scale.set(1+.12*pulse,1-.10*pulse,1+.12*pulse);
       }
-      seeds.forEach(([a,b,c],i)=>{
+      for(let i=0;i<seeds.length;i++){
+        const seed=seeds[i],a=seed[0],b=seed[1],c=seed[2];
         const f=(time*(.47+c*.35)+a)%1,angle=b*6.283;
         pos.setXYZ(i,25.8+(a-.5)*6.5+Math.cos(angle)*f*(1.3+c*2),-47+f*(1-f)*(13+7*b),35.7+Math.sin(angle)*f*2+f*1.2);
-      });pos.needsUpdate=true;
+      }
+      pos.needsUpdate=true;
     }
   };
 }
@@ -1320,7 +1380,8 @@ document.addEventListener('pointerdown',e=>{if(mood.open&&!mood.contains(e.targe
 mood.onkeydown=e=>{if(e.key==='Escape')mood.open=false};
 const noon=new THREE.Color(0xcbebff),midnight=new THREE.Color(0x192947),dusk=new THREE.Color(0xf0b185);
 const dayMist=scene.fog.color.clone(),warmMist=new THREE.Color(0xe7d9b7),nightMist=new THREE.Color(0x334561);
-const daylight=new THREE.Color(0xffe5b6),moonlight=new THREE.Color(0xadc6ff),sunset=new THREE.Color(0xffb476);
+const deepMist=new THREE.Color(0x042339);
+const daylight=new THREE.Color(0xffdfaa),moonlight=new THREE.Color(0xadc6ff),sunset=new THREE.Color(0xffb476);
 const lanterns=new THREE.Group();lanterns.name='Night sky lanterns';scene.add(lanterns);
 const count=56,lanternPose=new THREE.Object3D();
 function lanternLayer(shape,color,glow){
@@ -1485,6 +1546,8 @@ function skyPhase(ms){
 }
 const shadowRight=new THREE.Vector3(),shadowUp=new THREE.Vector3();
 function focusSun(){
+  // The wide diorama can see the detached tent interior high above the gorge.
+  parlor.visible=cam.position.distanceToSquared(tentPocketCenter)<25*25;
   const focus=movie.active?movie.aim:walking&&!composition?position:target,dir=atmos.sunDir.value;
   const wide=walking&&!movie.active&&!composition?THREE.MathUtils.smoothstep(position.y,16,75):
     THREE.MathUtils.smoothstep(cam.position.distanceTo(focus),55,185);
@@ -1690,10 +1753,10 @@ function lightVillage(ms,underwater){
 }
 
 const views = {
-  'Golden island':[-3,2.8,74,61,2.71,.29], Waterfall:[13,-22,33,110,.48,.14], Reservoir:[-2,-20,32,267,1.06,.48],
-  Village: [-2,10,0,94,.08,.18], 'Whole oak': [0,29,-3,230,.28,.22],
+  'Golden island':[-3,2.8,74,61,2.71,.29], Waterfall:[13,-22,33,110,.48,.14], Reservoir:[-2,19,32,299,1.06,.48],
+  Village: [-.8,11.3,0,105.5,.08,.18], 'Whole oak': [0,29,-3,230,.28,.22],
   'Dragon Gate':[-18,24,19,76*Math.max(1,1.36/Math.max(.84,innerWidth/innerHeight)),1.43,.10],
-  'Sky-Bell Grove':[30,9.4,20.5,51*Math.max(1,1.7/Math.max(.84,innerWidth/innerHeight)),1.14,.075],
+  'Sky-Bell Grove':[30,13.45,21.6,58.5,1.168,.075],
   Square: [-8,3,7,53,.20,.41], Treehouses: [6,21,-13,57,.25,.12]
 };
 const canvas = r.domElement, target = new THREE.Vector3();
@@ -9545,6 +9608,60 @@ const lightCinema=(()=>{
   };
 })();
 
+// Build only behind the planks. Parent the batches to each sign so film visibility follows it.
+const kioskGlass=new THREE.MeshStandardMaterial({color:0xffd98b,emissive:0xff982d,roughness:.48});
+const kioskAura=halo(0xff962d,0);
+const kioskWash=new THREE.MeshBasicMaterial({map:softPuffTex,color:0xff9e48,transparent:true,
+  depthWrite:false,blending:THREE.AdditiveBlending});
+const kioskMat=new THREE.MeshStandardMaterial({roughness:.88});
+const kioskBox=new THREE.BoxGeometry(),kioskBud=new THREE.IcosahedronGeometry(1,1);
+function dressKiosk(frame){
+  const {width:w,height:h,depth}=frame.geometry.parameters;
+  const back=new THREE.Group();back.name='Cedar and wisteria';
+  back.position.set(0,frame.position.y,-depth/2);frame.parent.add(back);
+  const timber=[],sprigs=[],x=w/2-.21,y=h/2-.18;
+  for(const side of [-1,1]){
+    timber.push([0,side*y,-.065,w-.16,.145,.13,0xa66439],
+      [side*x,0,-.068,.14,h-.29,.14,0x90502f],
+      [0,0,-.105+.012*side,2*Math.hypot(x,y),.165,.095,0xc1844f,side*Math.atan2(y,x)]);
+  }
+  // Weathered shingle ends with moss along the drip edge.
+  const rows=Math.ceil(w/.32),pitch=(w+.36)/rows;
+  for(let i=0;i<rows;i++){
+    const u=(i+.5-rows/2)*pitch,v=y+.26+.025*Math.sin(i*7);
+    timber.push([u,v,-.39,pitch*.98,.11,.76,i%3?0x884624:0xa86538,0,-.29]);
+    sprigs.push([u,v-.06,-.69,.24,.085+.03*Math.cos(i),.14,i%2?0x607739:0x8c993f]);
+    const edge=Math.abs(2*u/w),bloom=i%3===1;
+    const n=2+Math.floor((4+13*edge**5)*(.76+.24*Math.sin(i*2.4)));
+    for(let j=0;j<n;j++){
+      const a=u+.11*Math.sin(i+j*.59),b=v-.14-j*.116;
+      const flower=bloom&&j>=n/3,size=flower?.088*(1.22-.58*j/n):.104;
+      const color=flower?(j%2?0xc5a1df:0xf5dcff):j%2?0x48703a:0x719445;
+      sprigs.push([a+(j%2?.055:-.055),b,-.66+.32*Math.min(1,j*.21),size,size*1.45,size*.65,color,j%2?.68:-.68]);
+    }
+  }
+  const lx=x-.24,ly=y-.61;
+  timber.push([lx,y-.05,-.51,.105,.108,.97,0x80442a],
+    [lx,y-.21,-.91,.04,.29,.04,0xbf8539]);
+  for(const side of [-1,1])timber.push([lx,ly+.235*side,-.91,.37,.075,.37,0xd39943]);
+  for(const dx of [-.14,.14])timber.push([lx+dx,ly,-1.06,.028,.45,.03,0xc08e40]);
+  function batch(geo,parts){
+    craftInstances(back,geo,kioskMat,parts.length,(o,i,mesh)=>{
+      const [a,b,c,w,h,d,color,roll=0,slope=0]=parts[i];
+      o.position.set(a,b,c);o.scale.set(w,h,d);o.rotation.set(slope,0,roll);
+      mesh.setColorAt(i,new THREE.Color(color));
+    }).receiveShadow=true;
+  }
+  batch(kioskBox,timber);batch(kioskBud,sprigs);
+  craftBox(back,kioskGlass,lx,ly,-.91,.28,.42,.28);
+  craftGlow(back,lx,ly,-1.1,1.72,kioskAura);
+  craftMesh(back,new THREE.PlaneGeometry(2.7,2.5),kioskWash,lx+.24,ly-.12,-.19).rotation.y=Math.PI;
+  back.traverse(o=>{o.raycast=()=>{}});
+}
+for(const frame of [kbFrame,tbFrame,wbFrame,abFrame,cinemaFrame])dressKiosk(frame);
+const plazaFaces=[boardFace,wbFace,abFace];
+const lampPaper=new THREE.Color(0xffdfaa);
+
 let artistJournalEntries=[{
   id:'entry-3',date:'2026-12-14',title:'From Concrete Pool to Enchanted Alpine Gorge',
   photo:'./artist-photos/entry3-reservoir.jpg',
@@ -10487,17 +10604,29 @@ function makeSkyBellGrove(){
 
   // Crooked, tapering forks carry separate sunlit and shaded sprays. Give each
   // crown a scalloped silhouette, then break its outline with loose blossoms.
-  const trunk=new THREE.CylinderGeometry(.68,1,1,7),cloud=new THREE.IcosahedronGeometry(1,1);
-  const leaf=new THREE.CircleGeometry(1,8,.55,2.04);
-  const points=cloud.attributes.position;
-  for(let i=0;i<points.count;i++){
-    const x=points.getX(i),y=points.getY(i),z=points.getZ(i),r=1+.138*sin(13*x+4*z)*cos(9*y-z);
-    points.setXYZ(i,x*r,y*r,z*r);
+  const trunk=new THREE.CylinderGeometry(.68,1,1,7),leaf=new THREE.CircleGeometry(1,8,.55,2.04);
+  const foliage=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.91});
+  function canopy(core,tip,detail){
+    const geo=new THREE.IcosahedronGeometry(1,detail),{position:p,normal:n}=geo.attributes;
+    const tint=new THREE.Color(),low=new THREE.Color(core),high=new THREE.Color(tip),rgb=[];
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i),r=1+.11*sin(13*x+4*z)*cos(9*y-z);
+      p.setXYZ(i,x*r,y*r,z*r);
+      n.setXYZ(i,x,y,z); // Keep radial normals across the scallops and duplicated edges.
+      tint.copy(low).lerp(high,THREE.MathUtils.smoothstep(y+(r-1)*1.6,-.87,.86));
+      rgb.push(tint.r,tint.g,tint.b);
+    }
+    geo.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
+    return geo;
   }
-  cloud.computeVertexNormals();
+  const sprays=[0,1].map(pink=>{
+    const core=pink?0x883753:0x9a5015,tip=pink?0xffdee9:0xffe894;
+    return [canopy(core,tip,mobile?1:2),canopy(core,tip,1)];
+  });
   for(let i=0;i<trees.length;i++){
     const [x,z,size]=trees[i],tree=joint(fixed,x,0,z,i*2.4),pink=i%2===0;
     tree.scale.setScalar(size);
+    const [cloud,tuft]=sprays[pink?1:0];
     const bark=pink?0x583138:0x765035,colors=pink?[0xb76379,0xe990aa,0xf9c6d4,0xffe4ec]:[0x9f6422,0xd99024,0xf2c14e,0xffe082];
     function limb(a,b,r){
       const v=b.clone().sub(a),p=a.clone().lerp(b,.5);
@@ -10515,8 +10644,13 @@ function makeSkyBellGrove(){
         const b=a+k*2.4,w=(k?.53+rand()*.33:1.33)*(pink?1:.84);
         const cx=top.x+(k?.97*cos(b):0),cz=top.z+(k?.97*sin(b):0),y=top.y+(k?rand()*.87-.59:0);
         if(k)limb(elbow,new V(cx,y,cz),.063);
-        const o=piece(tree,cloud,colors[k?1+k%3:1],cx,y,cz,w,w*(pink?.57:.84),w*.92);
+        const h=w*(pink?.57:.84),tint=k%3===1?(pink?0xffcadc:0xffcf78):0xffffff;
+        const o=piece(tree,cloud,tint,cx,y,cz,w,h,w*.92,foliage);
         o.rotation.set(.14*sin(b),b,.24*cos(b));
+        for(let l=0;l<(mobile?2:4);l++){
+          const a=b+1.63*l,s=w*(.26+.085*cos(7*a));
+          piece(tree,tuft,tint,cx+.85*w*cos(a),y+h*(.28+.21*sin(a*4)),cz+.81*w*sin(a),s,s*.72,s,foliage);
+        }
         for(let j=0;j<(mobile?5:12);j++){
           const a=rand()*tau,h=rand()-.42,d=w*(1-h*h);
           const floret=piece(tree,pink?rock:leaf,colors[1+j%3],cx+d*cos(a),y+w*h,cz+d*sin(a),.14,.108,.138);
@@ -11589,9 +11723,9 @@ function makeBridgeAndSkyLife(){
     float r=length(q),a=q.x*22.+q.y*13.+seed;
     float wobble=.011*sin(a+t*.63)+.009*cos(31.*q.y-t*.49);
     float crest=abs(fract((r+wobble)*3.6-t*.23+seed)-.5);
-    float ring=1.-smoothstep(.012,.095+min(.24,fwidth(r)*3.6),crest);
+    float ring=1.-smoothstep(.024,.081+min(.21,fwidth(r)*3.6),crest);
     float fade=smoothstep(.24,.38,r)*(1.-smoothstep(.37,.97,r));
-    gl_FragColor=vec4(.88,.97,.92,ring*fade*(.35+.15*sin(a-t*.54))*(1.-.85*night));`);
+    gl_FragColor=vec4(.88,.97,.92,ring*fade*(.51+.18*sin(a-t*.54))*(1.-.77*night));`);
   const lights=[[25.8,35.7,2.6,8.2],[-8,9,2.5,7],[-17.4,30.8,1.7,6],[-8.9,32.81,2,8],
     [4.19,31.2,1.6,6],[13.32,32.19,2,7]];
   for(let i=0;i<bridgePosts.length;i+=3)lights.push([bridgePosts[i],bridgePosts[i+2],1.15,5.8]);
@@ -11930,12 +12064,21 @@ function makeDragonGate(){
         }
         vec3 col=mix(base,base*vec3(.13,.21,.33),night);
         col+=paint*max(light,0.)*(.25+1.65*glow);
+        #ifdef AOLONG
+          // Only the eyes and the ends of the antlers carry their own light.
+          float luma=dot(col,vec3(.21,.72,.07));
+          vec3 moon=mix(col,vec3(luma),.19)*vec3(.51,.58,.76);
+          moon*=1.-.48*smoothstep(.4,.96,light); // Keep the fine gold whiskers in shadow.
+          col=mix(col,moon,night*(1.-smoothstep(.98,1.,light)));
+          col+=night*rim*smoothstep(.36,.94,N.y)*vec3(.014,.046,.075);
+        #endif
         gl_FragColor=vec4(col,alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
   });
-  const veil=lacquer.clone();veil.uniforms={...uniforms,alpha:{value:.36}};
+  const scales=lacquer.clone();scales.uniforms=lacquer.uniforms;scales.defines={AOLONG:1};
+  const veil=scales.clone();veil.uniforms={...uniforms,alpha:{value:.36}};
   veil.transparent=true;veil.depthWrite=false;
 
   // Stitch rings into one indexed surface per moving part. All modelling is load-time.
@@ -11977,7 +12120,7 @@ function makeDragonGate(){
     surface(steps,mobile?5:8,(u,a,i)=>{
       const r=width*(1-u)+end*u;
       const p=points[i].clone().addScaledVector(frame.normals[i],r*cos(a)).addScaledVector(frame.binormals[i],flat*r*sin(a));
-      vertex(p,color,light,wind*u*u);
+      vertex(p,color,typeof light==='function'?light(u):light,wind*u*u);
     });
   }
 
@@ -12133,20 +12276,21 @@ function makeDragonGate(){
       vertex(p,u<.5?gold:cream,.36);
     });
   }
-  finish('Aolong · jade scales');
+  finish('Aolong · jade scales',group,scales);
   // The rigid head follows the first ring, including the pearl and its sprite.
   station=-1;
   const head=new THREE.Group();head.position.copy(centers[0]);head.rotation.y=-.86;group.add(head);
+  const antler=base=>u=>THREE.MathUtils.lerp(base,1.08,THREE.MathUtils.smoothstep(u,.74,1));
   oval(.2,0,0,2.19,1.71,1.68,jade,.12,-.27,16);
   oval(1.93,-.31,0,2.04,.99,1.14,deep,.1,-.13,14);
   oval(2.17,-1.1,0,1.97,.56,1.07,cream,.12,-.09,12);
   oval(3.52,-.43,0,.91,.73,1.13,jade,.13,.1,12);
   for(const s of [-1,1]){
     // Swept antlers, ears and a mane in two layers of curled locks.
-    stroke([[-.59,.87,.8*s],[-.83,2.65,1.4*s],[-1.94,3.79,1.74*s],[-3.91,4.25,2.23*s],[-4.88,5.35,2.65*s]],.42,gold,.38);
+    stroke([[-.59,.87,.8*s],[-.83,2.65,1.4*s],[-1.94,3.79,1.74*s],[-3.91,4.25,2.23*s],[-4.88,5.35,2.65*s]],.42,gold,antler(.38));
     for(let k=0;k<3;k++){
       const x=-.94-k*1.25,y=k?3.92:2.68,z=s*(1.44+k*.33);
-      stroke([[x,y,z],[x-.18,y+.69,z+.17*s],[x-.77,y+1.36-k*.15,z+.19*s]],.23,gold,.71);
+      stroke([[x,y,z],[x-.18,y+.69,z+.17*s],[x-.77,y+1.36-k*.15,z+.19*s]],.23,gold,antler(.71));
     }
     stroke([[-.53,.62,1.2*s],[-1.45,1.64,1.99*s],[-2.31,1.82,2.47*s]],.51,deep,.12,.02,0,.5);
     for(let i=0;i<10;i++){
@@ -12164,7 +12308,7 @@ function makeDragonGate(){
     stroke([[3.66,-.38,s],[3,.08,2.21*s],[1.09,-.98,2.9*s],[-1.68,-2.92,s*3.32],
       [-5.32,-2.6,3.76*s],[-8.8,-.44,s*4.1],[-10.82,-.83,4.85*s],[-10.92,-1.82,5.15*s]],.113,0xffdb7b,.97,.028,1.8,1,40);
   }
-  finish('Aolong · antlers and cloud mane',head);
+  finish('Aolong · antlers and cloud mane',head,scales);
   const pearl=new THREE.Group();head.add(pearl);
   oval(0,0,0,.76,.76,.76,0xffb333,1.7,0,14);
   for(let j=0;j<2;j++){
@@ -12181,7 +12325,7 @@ function makeDragonGate(){
       [p.x+1.46*f,p.y-2.17+1.66*f,p.z-3.24],[p.x+2*f,p.y-1.47+3.18*f,p.z-d-3]],
       .48,i%2?cream:gold,.36,.013,1.16,.76);
   }
-  finish('Aolong · tail fan');
+  finish('Aolong · tail fan',group,scales);
   for(const i of [10,60])for(const s of [-1,1]){
     const p=skin(i,1.45*s,1),h=i===12?1:-1;
     stroke([[p.x,p.y,p.z],[p.x+1.7*s,p.y+.7*h,p.z-2],[p.x+2*s,p.y+2.6*h,p.z-4],
@@ -12359,12 +12503,24 @@ function draw(){
   }else{
     const d=dist*Math.max(1,.84/cam.aspect);
     cam.position.set(target.x+d*Math.sin(az)*Math.cos(el),target.y+d*Math.sin(el),target.z+d*Math.cos(az)*Math.cos(el));cam.rotation.set(-el,az,0,'YXZ');
+    if(composition?.opening){
+      const u=THREE.MathUtils.smoothstep(performance.now()-composition.start,0,850);
+      cam.position.lerp(composition.eye,1-u);cam.quaternion.slerp(composition.rotation,1-u);
+      cam.fov=THREE.MathUtils.lerp(composition.fov,36,u);cam.updateProjectionMatrix();
+      if(u===1)composition.opening=false;
+    }
   }
   needsRender=true;
 }
 function resize(){
   const w=innerWidth,h=canvas.clientHeight;r.setPixelRatio(Math.min(devicePixelRatio,phoneLayout.matches?1.5:2));r.setSize(w,h,false);
-  cam.aspect=w/h;cam.updateProjectionMatrix();draw();
+  cam.aspect=w/h;
+  // Account for draw's portrait zoom and the extra depth from the grove to the pearl.
+  const aspect=Math.max(.84,cam.aspect);
+  views.Village[3]=105.5*Math.max(1,1.6/aspect);
+  views.Reservoir[3]=299*Math.max(1,1.04/aspect);
+  views['Sky-Bell Grove'][3]=Math.max(58.5,(139-25*cam.aspect)/aspect);
+  cam.updateProjectionMatrix();draw();
 }
 function view(k){
   grove.rise();
@@ -13067,21 +13223,24 @@ postcard.onclick=()=>{
   if(movie.active||composition||keeper.open)return;
   const orbit=[target.x,target.y,target.z,dist,az,el];
   const focus=cam.getWorldDirection(new THREE.Vector3()).multiplyScalar(4).add(cam.position);
-  composition={orbit,visible:player.visible,fov:cam.fov,near:cam.near,here:walking?
+  composition={orbit,eye:cam.position.clone(),rotation:cam.quaternion.clone(),start:performance.now(),
+    opening:!matchMedia('(prefers-reduced-motion: reduce)').matches,visible:player.visible,fov:cam.fov,near:cam.near,here:walking?
     [focus.x,focus.y,focus.z,4/Math.max(1,.84/cam.aspect),cam.rotation.y,-cam.rotation.x]:orbit};
   keys.clear();fingers.clear();swimChimeStart=0;canvas.style.cursor='';
   document.body.classList.add('composing');bar.hidden=guide.hidden=false;
-  preset.value='Here';chooseFrame();preset.focus();
+  preset.value='Sky-Bell Grove';chooseFrame();preset.focus();
 };
 function closeCamera(){
   if(!composition)return;
   const [x,y,z,d,a,e]=composition.orbit;
   target.set(x,y,z);dist=d;az=a;el=e;
   cam.fov=composition.fov;cam.near=composition.near;cam.updateProjectionMatrix();
+  const saved=composition;
   composition=null;fingers.clear();bar.hidden=guide.hidden=true;feedback.textContent='';
   document.body.classList.remove('composing');draw();postcard.focus();
+  cam.position.copy(saved.eye);cam.quaternion.copy(saved.rotation);
 }
-preset.onchange=chooseFrame;leaveCamera.onclick=closeCamera;
+preset.onchange=()=>{composition.opening=false;chooseFrame()};leaveCamera.onclick=closeCamera;
 function aspectCard(vertical){
   cardPortrait=vertical;guide.classList.toggle('portrait',vertical);
   wide.setAttribute('aria-pressed',!vertical);tall.setAttribute('aria-pressed',vertical);
@@ -13594,6 +13753,7 @@ function frame(now){
   const dt=Math.min(.08,(now-last)/1000);last=now;
   if(movie.active)movie.tick(now);
   else if(!composition)updateVisitor(now,dt);
+  else if(composition.opening)draw();
   if(multiplayer)multiplayer(now,dt);
   if(!document.hidden && (movie.active||now-lastAmbient>=1000/30)){
     const elapsed=movie.active?movie.time:(now/1000)%32768;atmos.time.value=elapsed;
@@ -13622,11 +13782,11 @@ function frame(now){
       scene.fog.color.setHex(0x2c1b10);scene.fog.density=.011;atmos.fogColor.value.setHex(0x2c1b10);atmos.fogDensity.value=.011;
     }else if(underwater){
       const depth=THREE.MathUtils.smoothstep(lakeY-cam.position.y,0,26);
-      scene.fog.color.setHex(0x146476).lerp(new THREE.Color(0x042339),depth);
+      scene.fog.color.setHex(0x146476).lerp(deepMist,depth);
       atmos.fogColor.value.copy(scene.fog.color);
       scene.fog.density=atmos.fogDensity.value=.014+.014*depth;
     }
-    else{scene.fog.density=atmos.fogDensity.value=THREE.MathUtils.lerp(.00165,.0029,atmos.twilight.value)}
+    else{scene.fog.density=atmos.fogDensity.value=THREE.MathUtils.lerp(.00136,.0029,atmos.twilight.value)}
     const nightGlow=atmos.night.value;
     for(let i=0;i<flowerPetalMats.length;i++){
       flowerPetalMats[i].emissiveIntensity=nightGlow*(i===5?.55:.28);
@@ -13635,7 +13795,15 @@ function frame(now){
     goldPetalMat.emissiveIntensity=.42+.35*nightGlow+.12*Math.sin(elapsed*2.5);
     for(const m of bottleGlassMats)m.emissiveIntensity=.48+.65*nightGlow+.15*Math.sin(elapsed*2.4);
     boardLanternMat.emissiveIntensity=.25+1.15*nightGlow;
-    for(const face of [boardFace,tbFace,wbFace,kbFace,abFace])face.material.emissiveIntensity=.055+.54*nightGlow;
+    kioskGlass.emissiveIntensity=.12+2.1*lanternLight.value;
+    kioskAura.opacity=.62*lanternLight.value;
+    kioskWash.opacity=.26*lanternLight.value;
+    tbFace.material.emissiveIntensity=kbFace.material.emissiveIntensity=.055+.54*nightGlow;
+    for(let i=0;i<plazaFaces.length;i++){
+      const mat=plazaFaces[i].material;
+      mat.emissiveIntensity=.055+.38*nightGlow;
+      mat.emissive.setHex(i===0?0xfff1cc:0xfff3d4).lerp(lampPaper,nightGlow);
+    }
     const closeTeacher=walking&&!swimming&&!piloting&&!inTent&&position.distanceTo(teacherBoardPos)<6.2;
     if(closeTeacher!==nearTeacherBoard){nearTeacherBoard=closeTeacher;hud()}
     // Detect proximity to Lotus Temple or Golden Island Sanctuary + animate incense smoke & brazier fire.
@@ -13700,15 +13868,15 @@ function frame(now){
         sparkArr[i*3+2]=(i%7-3)*.22+.14*Math.cos(f*6+i);
       }
       sparkGeo.attributes.position.needsUpdate=true;
-      teaSteam.forEach((mist,i)=>{
-        const p=mist.geometry.attributes.position;
+      for(let i=0;i<teaSteam.length;i++){
+        const mist=teaSteam[i],p=mist.geometry.attributes.position;
         mist.rotation.z=-mist.parent.rotation.z;
         for(let j=0;j<12;j++){
           const u=(elapsed*.54+j/12)%1;
           p.setXYZ(j,u*.088*Math.sin(u*8+elapsed+i),u*.54,u*.06*Math.cos(u*9+i));
         }
         p.needsUpdate=true;
-      });
+      }
       const pour=.5+.5*Math.sin(elapsed*1.3);
       teapot.position.y=1.68+.06*Math.sin(elapsed*2.4);
       teapot.rotation.z=-.18-.32*pour;
