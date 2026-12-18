@@ -1,10 +1,29 @@
 # Magical Treehouse Village
 
-A warm, low-poly medieval village on a forested cliff. A waterfall drops from the village stream, and hot-air balloons carry residents to the treehouses in a 100-meter oak.
+*A silent floating treehouse village in your browser where burned-out strangers release glowing wish lanterns into the same night sky — no login, no chat, just warm lights above the clouds.*
+
+![Magical Treehouse Village](./artist-photos/2026-12-18-night-hero.jpg)
+
+[Explore Magical Treehouse Village in your browser](https://dongwhfdyer.github.io/magical-village-from-kuhn/).
+
+| Floating Diorama | Dragon Gate |
+| :---: | :---: |
+| [![Floating Diorama by day](./artist-photos/2026-12-19-ch6-diorama-day.jpg)](./artist-photos/2026-12-19-ch6-diorama-day.jpg) | [![Dragon Gate at night](./artist-photos/2026-12-18-ch2-dragon-night.jpg)](./artist-photos/2026-12-18-ch2-dragon-night.jpg) |
+| **Sky-Bell Grove** | **Starlight Hollow** |
+| [![Sky-Bell Grove by day](./artist-photos/2026-12-19-ch5-grove-day.jpg)](./artist-photos/2026-12-19-ch5-grove-day.jpg) | [![Starlight Hollow beneath the oak](./artist-photos/2026-12-18-ch4-hollow.jpg)](./artist-photos/2026-12-18-ch4-hollow.jpg) |
+
+## Highlights & Shortcuts
+
+- Press **L** to release a wish lantern, **C** to send a Chime Call, or **M** to watch the six-act film.
+- **Postcard** saves a 16:9 landscape or 4:5 portrait PNG.
+- In **Sky-Bell Grove**, click the bronze bell to ring it or choose a meditation cushion to sit.
+- **Mood & Weather** offers six moods, including Rainy Dusk, with separate toggles for Rain, Snow, Water, Chimes, and Music.
+- In *Starlight Hollow*, slip between the oak roots to read *Notes from the Keeper*. Kuhn, you can update the notes anytime by editing [`keeper-notes.json`](./keeper-notes.json).
+- The *3D Artist Chronicle Billboard* tells the village’s story through entries from [`artist-journal.json`](./artist-journal.json).
 
 ## Explore the village
 
-[Explore Magical Treehouse Village in your browser](https://dongwhfdyer.github.io/magical-village-from-kuhn/).
+A warm, low-poly medieval village on a forested cliff. A waterfall drops from the village stream, and hot-air balloons carry residents to the treehouses in a 100-meter oak.
 
 On a phone, tap **Explore** for destinations, camera settings, your character, and balloon rides. Hold the arrows in the lower left to move and drag the village to look around.
 

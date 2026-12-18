@@ -1,5 +1,17 @@
 [
   {
+    "id": "entry-14",
+    "date": "2026-12-19",
+    "title": "Finale: Crescent Moon, Shooting Stars, Soundscape & Launch README",
+    "photo": "./artist-photos/2026-12-19-finale-day.jpg",
+    "photoCaption": "Final daytime Sky-Bell Grove with warmed honey-gold ginkgo crowns, blush sakura, moonlit-ready Aolong Dragon Gate, and handcrafted ivy-draped kiosk backs.",
+    "photoAfter": "./artist-photos/2026-12-19-finale-night.jpg",
+    "photoAfterCaption": "Final Lantern Night crowned by a luminous ivory crescent moon above the Dragon Gate, occasional shooting stars, and quiet lofi ambient soundscape toggles (Water, Chimes, Music).",
+    "notes": "For the finishing touches that make travelers want to leave this sanctuary open in a browser tab every night, we added a glowing ivory crescent moon above the valley, occasional silver-gold shooting stars (including faint ones during Rainy Dusk), quiet lofi-style ambient soundscape toggles inside the Mood & Weather pill, warmer honey-gold ginkgo crowns, and a launch-ready README.md showcase.",
+    "command": "Chapter 6 Finale (Shooting Stars, Soundscape, Honey-Gold Ginkgo, Crescent Moon & README): Add 3 pooled night shooting stars with tapered silver-gold tails, fading sparkles & subtle twinkle shimmer (also peeking out during Rainy Dusk); add Water, Chimes & Music ambient soundscape toggles inside the Mood & Weather pill persisted in localStorage (respecting master mute & Film Mode score); warm smoothed ginkgo crowns to rich amber-to-honey-gold and blush sakura tips; crown the dusk/night sky with a luminous glowing ivory crescent moon billboard; add launch-ready hero image, tagline, 2x2 gallery, highlights & shortcuts to README.md; bump index.html to ?v=ch6finale.",
+    "built": "Chapter 6 Finale (+188/-31 lines across Explore Ambrogio.html, README.md & index.html, 0 console/WebGL errors, 2/2 pytest passed): Crescent moon with halo, shooting stars (night + Rainy Dusk), Water/Chimes/Music ambient toggles, honey-gold ginkgo crowns, and launch-ready README.md (?v=ch6finale)."
+  },
+  {
     "id": "entry-13",
     "date": "2026-12-19",
     "title": "Chapter 6: Grand Visual Polish & Ghibli Cohesion",
