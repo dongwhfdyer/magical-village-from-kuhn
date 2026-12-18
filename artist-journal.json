@@ -1,5 +1,17 @@
 [
   {
+    "id": "entry-8",
+    "date": "2026-12-18",
+    "title": "Chapter 1: Cerulean Ghibli Sky, Night Water & Open Arrival",
+    "photo": "./artist-photos/2026-12-18-ch1-day.jpg",
+    "photoCaption": "Daytime reborn: luminous Ghibli cerulean sky, 180 sculpted 3D cumulus cloud puffs, stratified rock cliffs, organic mossy stream banks, and wide-open bridge arrival.",
+    "photoAfter": "./artist-photos/2026-12-18-ch1-night.jpg",
+    "photoAfterCaption": "Lantern Night: deep indigo-teal stream shimmering with warm amber reflections, glowing clouds, and unobstructed plaza sightlines.",
+    "notes": "Our 3-agent Gemini Creative Council audited the village with fresh eyes and agreed on one truth: night stops the scroll, while daytime lost visitors in 3 seconds. The smoggy beige sky, neon-cyan night stream, grid-tiled cliff belly, pale concrete stream curbs, and two giant brown billboard backs blocking the red bridge arrival were holding the entire sanctuary back.",
+    "command": "Chapter 1 (Sky, Water, Cliffs & Open Arrival): Replace beige daytime sky/fog with crisp Ghibli cerulean azure and 180 drifting sculpted 3D cumulus cloud puffs across 10 banks; darken the night stream & waterfall into deep indigo-teal with warm amber shimmer and add 245 mossy stones/pebbles + 630 swaying sedge blades to soften the pale stream curbs; apply world-space stratified rock shaders to both floating islands plus 56 mossy buttresses; relocate the two obstructing billboards cleanly to the plaza flanks (preserving all billboards, content & exact URLs); nudge the eastern balloon 2.5m clear of the oak branch; and add inline SVG favicon, OpenGraph/Twitter share cards, and a blurred-night-hero loading fade.",
+    "built": "Chapter 1 (+264/-68 lines across Explore Ambrogio.html & index.html, 84 shader pairs verified on SwiftShader, 0 console/WebGL errors, 2/2 pytest passed): Cerulean Ghibli sky & 3D cumulus clouds, night-reflective indigo-teal stream & organic banks, world-space stratified cliffs, open arrival sightlines, SVG favicon, OG/Twitter share metadata, and smooth hero-poster loading fade (?v=ch1sky)."
+  },
+  {
     "id": "entry-7",
     "date": "2026-12-18",
     "title": "Laputa Roots, Living Meadow & Millstream Craft",

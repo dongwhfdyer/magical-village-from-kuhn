@@ -40,7 +40,9 @@ LOG_HEADER = """# Codex Weekly Usage & Quota Pacing Log
 def find_latest_rate_limits() -> dict | None:
     pattern = os.path.expanduser("~/.codex/sessions/**/*.jsonl")
     files = sorted(glob.glob(pattern, recursive=True), key=os.path.getmtime, reverse=True)
-    for filepath in files[:25]:
+    best: dict | None = None
+    best_ts = -1.0
+    for filepath in files[:60]:
         try:
             with open(filepath, "r", encoding="utf-8", errors="ignore") as fh:
                 lines = fh.readlines()
@@ -56,12 +58,22 @@ def find_latest_rate_limits() -> dict | None:
             payload = obj.get("payload") if isinstance(obj.get("payload"), dict) else obj
             rl = payload.get("rate_limits") or obj.get("rate_limits")
             if isinstance(rl, dict) and (rl.get("primary") or rl.get("secondary")):
-                return {
-                    "session_file": filepath,
-                    "event_timestamp": obj.get("timestamp"),
-                    "rate_limits": rl,
-                }
-    return None
+                raw_ts = obj.get("timestamp")
+                ts_val = 0.0
+                if isinstance(raw_ts, str):
+                    try:
+                        ts_val = datetime.fromisoformat(raw_ts.replace("Z", "+00:00")).timestamp()
+                    except ValueError:
+                        ts_val = 0.0
+                if ts_val > best_ts:
+                    best_ts = ts_val
+                    best = {
+                        "session_file": filepath,
+                        "event_timestamp": raw_ts,
+                        "rate_limits": rl,
+                    }
+                break
+    return best
 
 
 def fmt_ts(epoch: int | float | None) -> str | None:
