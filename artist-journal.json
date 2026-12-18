@@ -1,5 +1,17 @@
 [
   {
+    "id": "entry-12",
+    "date": "2026-12-19",
+    "title": "Chapter 5: Eastern Meadow — The Lantern & Sky-Bell Grove",
+    "photo": "./artist-photos/2026-12-19-ch5-grove-day.jpg",
+    "photoCaption": "The new Sky-Bell Grove by day: upturned teal-copper octagonal pavilion cantilevered 1.01m over the cliff, sakura & golden ginkgo trees, arched rope-rail footbridge, waterfall, and Aolong soaring beyond.",
+    "photoAfter": "./artist-photos/2026-12-19-ch5-grove-night.jpg",
+    "photoAfterCaption": "Sky-Bell Grove by night: glowing pavilion lanterns, steaming tea table, clickable bronze Sky-Bell & meditation cushions, drifting sky lanterns, and Aolong illuminating the indigo sky.",
+    "notes": "The wide bare lawn east of the stream was completely dark and empty at night. We transformed it into the village's second great sanctuary destination — a cliffside tea & bell grove inspired by Sansa's quiet tactile rituals and Studio Ghibli's layered pavilions, linking it back to the main plaza via an arched mossy rope-rail footbridge downstream of the waterwheel.",
+    "command": "Chapter 5 (Sky-Bell Grove): Build makeSkyBellGrove() with arched weathered-cedar rope-rail footbridge at (22.37, 18.34) with 2 post lanterns and extended flagstones; open-air octagonal cedar pavilion at (37.40, 13.60) cantilevered 1.01m over the cliff with all 8 stone plinths on the plateau, upturned layered teal-copper roof, 8 eave wind-chimes with wish-tapes, clickable 1.4m bronze Sky-Bell at (38.31, 12.14) (multi-harmonic gong + expanding golden valley ripple + lantern flare + additive bell:0 broadcast), low tea table with steaming kettle & cups, 4 clickable meditation cushions (4-4-4 breathing pose, press any move key to rise); 6 sculpted sakura & golden ginkgo trees with drifting petals; tight meadow grass exclusions; 'Sky-Bell Grove' Explore & Postcard preset; bump index.html to ?v=ch5grove.",
+    "built": "Chapter 5 (+503/-21 lines, 200 shader pairs verified on SwiftShader, 9,018 camera samples & 109 Film Mode seeks passed, 0 console/WebGL errors, 2/2 pytest passed): makeSkyBellGrove() with Sky-Bell Pavilion, clickable bronze bell & meditation cushions, sakura/ginkgo grove, arched footbridge, 'Sky-Bell Grove' view/postcard preset, and updated OG night hero image (?v=ch5grove)."
+  },
+  {
     "id": "entry-11",
     "date": "2026-12-18",
     "title": "Chapter 4: 1-Click Postcard Camera & Kuhn's Starlight Hollow",
