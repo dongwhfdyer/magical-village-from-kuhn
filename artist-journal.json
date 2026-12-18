@@ -1,5 +1,17 @@
 [
   {
+    "id": "entry-7",
+    "date": "2026-12-18",
+    "title": "Laputa Roots, Living Meadow & Millstream Craft",
+    "photo": "./artist-photos/2026-12-18.jpg",
+    "photoCaption": "After Passes 1–5 (live capture): wisteria & ivy rim curtains, seamless painterly Ghibli meadow with flagstones, outer bridge wish-ribbons, turning stream waterwheel, and treehouse balcony baskets.",
+    "photoAfter": "./artist-photos/2026-12-18-millstream.jpg",
+    "photoAfterCaption": "Close-up of the new 2.49m turning mossy wooden waterwheel, splash droplets, vista bench, climbing rose trellis, stacked firewood, rain barrel, and glowing Great Oak root mushrooms.",
+    "notes": "Stepping back across all six archive perspectives and the 3D scene graph, four edges still felt a touch too geometric: the floating main island read as a sharp-rimmed dark earth bowl and the Golden Island as a bare faceted cone; the plateau grass showed a repeating tile grid; cottage side walls (especially behind the Wizard Tent) were bare plaster and the stream lacked a living centerpiece; and the tall viaduct piers, bridge handrails, canopy air, and upper treehouse balconies were ready for centuries-old handcrafted charm.",
+    "command": "codex exec -m gpt-6.3-astra -s workspace-write --skip-git-repo-check (5 art-directed passes): Pass 1 — Roots of the Sky Island (hanging tapered oak roots with glowing amber sap, cascading wisteria & moss-ivy rim curtains, mossy granite ledges, fan ferns, Golden Island basalt spurs, 32 orbiting levitating stones/crystals); Pass 2 — Wind-Swept Ghibli Meadow & Footpaths (world-space 3-octave macro ground shader, 2,200/1,000 instanced wind-swaying 7-blade grass tufts with strict exclusion masks, 18/10 daytime fluttering butterflies, 73 mossy flagstones & 41 edge pebbles); Pass 3 — Millstream & Hearthside Craft (2.49m turning mossy wooden waterwheel with lantern, splash droplets & spatial WebAudio at (17.95, 13.68), 6 geranium flower-boxes, 3 climbing ivy trellises, 3 firewood piles, 3 rain barrels, subtle stucco aging shader, Great Oak fairy ring & 9 bioluminescent shelf mushrooms, forest-spirit shrine at (6.41, -6.12), 2 vista benches); Pass 4 — Bridge of Ribbons, Canopy Wind & Soaring Cranes (10 viaduct pier mossy collars, climbing ivy & animated foam ripples, 40 outer handrail silk wish-ribbons, 16 shimmering night water reflection patches, 160/80 tumbling oak leaves & petals, 8/5 soaring white cranes, Golden Island eave streamers & prayer-motes); Pass 5 — Treehouse Canopy Charm & Cross-Pass Cohesion (5 hanging woven ivy baskets, 5 amber balcony lanterns, 3 wind-chime clusters on cottages 3/4/6/7/8, tightened meadow exclusions around Pass 3 props, unified dusk/night lantern glow curve).",
+    "built": "Passes 1–5 (5 visual-only modules, zero collision/GLB/billboard/Supabase/multiplayer regressions): makeSkyIslandRoots, makeLivingMeadow, makeMillstreamAndHearth (with spatial mill WebAudio), makeBridgeAndSkyLife, and makeCanopyCharm, all wired with unified dusk/night glow, tent/underwater isolation, and Film Mode support."
+  },
+  {
     "id": "entry-6",
     "date": "2026-12-17",
     "title": "The 6-Act Living Village Film & Cinema Marquee",

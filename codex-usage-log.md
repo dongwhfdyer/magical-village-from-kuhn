@@ -18,3 +18,4 @@
 | 2026-12-17 11:40 | `manual` | `pass3-cinema` | **94.0%** | 6.0% | `2026-12-24 09:10:00` | 62.0% | Pass 3: Procedural 6-act WebAudio film score, 56 sky lanterns, volumetric god-rays & Act VI Patronus |
 | 2026-12-17 12:00 | `manual` | `pass4-tuning` | **92.0%** | 8.0% | `2026-12-24 09:10:00` | 49.0% | Pass 4: Hide billboards in Film Mode, fix all 6 act framings, true Dawn/Golden Hour sky, feathered god-rays, snow, cottage/balloon glow & gorge mist |
 | 2026-12-17 15:21 | `manual` | `pass5-6-cinema` | **90.0%** | 10.0% | `2026-12-24 09:10:00` | 95.0% | Pass 5+6: Surgical Act I/III/IV polish, clickable Village Cinema Marquee Billboard & Artist Chronicle entry-6 |
+| 2026-12-18 22:48 | `daily` | `entry-7` | **88.0%** | 12.0% | `2026-12-07 09:52:29` | 100.0% | Passes 1-5: Laputa roots, living meadow, turning waterwheel, cottage storytelling, bridge ribbons, cranes & treehouse canopy charm |
