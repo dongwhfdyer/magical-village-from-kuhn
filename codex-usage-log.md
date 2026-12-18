@@ -22,3 +22,4 @@
 | 2026-12-18 23:12 | `manual` | `entry-8` | **69.0%** | 31.0% | `2026-12-24 09:10:00` | 61.0% | Chapter 1: Cerulean Ghibli sky, 3D cumulus clouds, night-reflective stream, stratified cliffs, open arrival & OG share cards |
 | 2026-12-18 23:30 | `manual` | `entry-9` | **64.0%** | 36.0% | `2026-12-24 09:10:00` | 30.0% | Chapter 2: Aolong 64.26m Jade-Gold Cloud Dragon & 12.58m Dragon-Gate floating spire-islet |
 | 2026-12-18 23:40 | `manual` | `entry-10` | **62.0%** | 38.0% | `2026-12-24 09:10:00` | 20.0% | Chapter 3: Wish Lantern release, Sky-style Chime Call & 6-mood Atmosphere & Weather Dial |
+| 2026-12-18 23:52 | `manual` | `entry-11` | **61.0%** | 39.0% | `2026-12-24 09:10:00` | 10.0% | Chapter 4: 1-Click Postcard Camera (16:9 & 4:5 PNG) & Kuhn's Starlight Hollow root alcove + keeper-notes.json |
