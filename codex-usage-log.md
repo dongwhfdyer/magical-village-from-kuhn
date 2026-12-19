@@ -27,3 +27,4 @@
 | 2026-12-19 04:29 | `manual` | `entry-13` | **52.0%** | 48.0% | `2026-12-24 09:10:00` | 44.0% | Chapter 6: Grand Visual Polish (moonlit Aolong, oak uplight, kiosk backs, slate stepping stones, smooth sakura/ginkgo, camera framing) |
 | 2026-12-19 04:45 | `manual` | `entry-14` | **50.0%** | 50.0% | `2026-12-24 09:10:00` | 34.0% | Finale: Crescent moon with halo, shooting stars (night + Rainy Dusk), Water/Chimes/Music soundscape toggles, honey-gold ginkgo & launch README |
 | 2026-12-19 22:08 | `manual` | `7139648` | **99.0%** | 1.0% | `2026-12-26 21:13:36` | 94.0% | Stage 1: Remove dragon (keep serene Sky-Gate + mist), declutter plaza awnings/garlands, add 360 phone virtual analog joystick |
+| 2026-12-19 22:22 | `manual` | `1d42f6e` | **98.0%** | 2.0% | `2026-12-26 21:13:36` | 84.0% | Stage 2: Bough-Nest 4-story stacked apartments, 7 furnished treehouses, 13 balcony residents, cat, water troughs, pulley baskets, balloon ferries & ground micro-stories |
