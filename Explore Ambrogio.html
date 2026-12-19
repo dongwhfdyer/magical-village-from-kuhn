@@ -40,6 +40,8 @@
   footer:has(.wardrobe[open],.explore-toggle[aria-expanded=true]){max-height:55dvh}
 }
 @media (max-width:700px), (pointer:coarse) and (max-height:600px){
+aside .joy-base{grid-area:1/1/3/2;align-self:center;display:grid;place-items:center;width:88px;height:88px;pointer-events:auto;touch-action:none;border-radius:50%;border:1px solid #fff8dca8;background:#243d384f;backdrop-filter:blur(7px);box-shadow:inset 0 3px 12px #14251e66,0 2px 9px #18221740}
+aside .joy-knob{width:44px;height:44px;padding:0;border-radius:50%;border:1px solid #fff5da;background:radial-gradient(circle at 34% 25%,#fffef4 4%,#f5deb0 38%,#c79c65 72%,#85633d);box-shadow:0 4px 7px #20241770,0 0 0 3px #fff3ce42,0 0 12px #ffe8b599;touch-action:none}
   :root{--edge-left:max(8px,env(safe-area-inset-left));--edge-right:max(8px,env(safe-area-inset-right));--edge-top:max(8px,env(safe-area-inset-top));--edge-bottom:max(8px,env(safe-area-inset-bottom))}
   header{left:var(--edge-left);top:calc(var(--edge-top) + 50px)}
   h1{font-size:19px}.sky-clock{font-size:13px}
@@ -58,10 +60,9 @@
   .village-people{top:var(--edge-top);right:var(--edge-right);max-width:min(312px,calc(100vw - var(--edge-left) - var(--edge-right)));max-height:calc(100dvh - var(--edge-top) - var(--edge-bottom));overflow:auto;overscroll-behavior:contain}
   .village-people summary{display:block;max-width:min(52vw,240px);line-height:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .village-people input,.explore-panel select{font-size:16px}
-  aside:not([hidden]){bottom:var(--edge-bottom);left:var(--edge-left);right:var(--edge-right);display:grid;grid-template-columns:44px 44px 44px 1fr auto;grid-template-rows:44px 44px;gap:3px;margin:0;pointer-events:none;user-select:none;-webkit-user-select:none}
+  aside:not([hidden]){bottom:var(--edge-bottom);left:var(--edge-left);right:var(--edge-right);display:grid;grid-template-columns:88px 1fr auto;grid-template-rows:44px 44px;gap:3px;margin:0;pointer-events:none;user-select:none;-webkit-user-select:none}
   aside button{min-width:44px;min-height:44px;pointer-events:auto;touch-action:none;padding:0 7px;background:#fff7e8ed;font:600 15px system-ui}
-  aside [data-key=w]{grid-area:1/2}aside [data-key=a]{grid-area:2/1}aside [data-key=s]{grid-area:2/2}aside [data-key=d]{grid-area:2/3}
-  aside [data-key=shift],aside [data-key=r]{grid-area:1/5}aside .jump,aside [data-key=f]{grid-area:2/5}
+  aside [data-key=shift],aside [data-key=r]{grid-area:1/3}aside .jump,aside [data-key=f]{grid-area:2/3}
   .course-notice:not(:empty){left:var(--edge-left);bottom:calc(var(--edge-bottom) + 98px);max-width:min(320px,calc(100vw - var(--edge-left) - var(--edge-right)));margin:0;padding:4px 8px;background:#fff6e9ee;border-radius:6px;font-size:14px;pointer-events:none}
 }
 body::before{content:"";position:fixed;inset:-24px;z-index:4;pointer-events:none;background:linear-gradient(#10193661,#101936ae),var(--poster,url("./artist-photos/2026-12-18-night-hero.jpg")) center/cover #101936;filter:blur(12px);opacity:0;visibility:hidden;transition:opacity .65s,visibility 0s .65s}
@@ -1867,7 +1868,7 @@ function lightVillage(ms,underwater){
 const views = {
   'Golden island':[-3,2.8,74,61,2.71,.29], Waterfall:[13,-22,33,110,.48,.14], Reservoir:[-2,19,32,299,1.06,.48],
   Village: [-.8,11.3,0,105.5,.08,.18], 'Whole oak': [0,29,-3,230,.28,.22],
-  'Dragon Gate':[-18,24,19,76*Math.max(1,1.36/Math.max(.84,innerWidth/innerHeight)),1.43,.10],
+  'Sky Gate':[-25.5,24,21,52*Math.max(1,1.36/Math.max(.84,innerWidth/innerHeight)),1.09,.10],
   'Sky-Bell Grove':[30,13.45,21.6,58.5,1.168,.075],
   Square: [-8,3,7,53,.20,.41], Treehouses: [6,21,-13,57,.25,.12]
 };
@@ -7777,13 +7778,13 @@ walkingCamera.setAttribute('aria-label','Walking camera');
 for(const [value,label] of [['rear','Behind me'],['front','Facing me'],['eye','First person']]){
   walkingCamera.add(new Option(label,value));
 }
-walkingCamera.onchange=()=>{walkingCamera.blur();draw()};
+walkingCamera.onchange=()=>{resetJoy();walkingCamera.blur();draw()};
 nav.after(walkingCamera);
 let followCamera=savedVisit.followCamera===true;
 const followButton=document.createElement('button');followButton.textContent='Follow camera';walkingCamera.after(followButton);
 followButton.onclick=()=>{
   followCamera=!followCamera;if(followCamera)yaw=facing;
-  keys.clear();followButton.blur();hud();draw();persistVisit();
+  keys.clear();resetJoy();followButton.blur();hud();draw();persistVisit();
 };
 function tiltLook(delta){
   if(walkingCamera.value==='eye')pitch=THREE.MathUtils.clamp(pitch+delta,-Math.PI/2,Math.PI/2);
@@ -8596,7 +8597,7 @@ document.body.append(wishDialog,wishToast);
 const wishInput=wishDialog.querySelector('input'),plazaOrigin=new THREE.Vector3(-8,1,7);
 let swimChimeStart=0;
 function openWish(){
-  keys.clear();swimChimeStart=0;setMenu(false);mood.open=false;wishDialog.showModal();
+  keys.clear();resetJoy();swimChimeStart=0;setMenu(false);mood.open=false;wishDialog.showModal();
 }
 wishButton.onclick=openWish;
 wishDialog.querySelector('.close').onclick=()=>wishDialog.close();
@@ -9904,7 +9905,9 @@ function openArtistJournal(){
         label.style.cssText='display:block;font-size:12px;margin-bottom:5px;color:'+color;
         label.textContent=badge;figure.append(label);
       }
-      const img=document.createElement('img');img.src=url;img.alt=paired?badge:e.title||'Artist tour photo';
+      const img=document.createElement('img');
+      if(location.protocol === 'http:' || location.protocol === 'https:')img.src=url;
+      img.alt=paired?badge:e.title||'Artist tour photo';
       img.style.cssText='display:block;box-sizing:border-box;width:100%;max-height:240px;object-fit:cover;border-radius:9px;border:1px solid #c9b286';
       img.onerror=()=>img.remove();figure.append(img);
       if(caption){
@@ -10185,12 +10188,12 @@ document.body.append(keeper);
 keeper.querySelector('.close').onclick=()=>keeper.close();
 let keeperLoaded=false;
 async function openKeeper(){
-  keys.clear();swimChimeStart=0;canvas.style.cursor='';keeper.showModal();
+  keys.clear();resetJoy();swimChimeStart=0;canvas.style.cursor='';keeper.showModal();
   if(keeperLoaded)return;
   keeperLoaded=true;
   const topics=keeper.querySelector('.keeper-topics'),body=keeper.querySelector('p');
   try{
-    if(location.protocol==='file:')throw Error();
+    if(!(location.protocol === 'http:' || location.protocol === 'https:'))throw Error();
     const notes=await (await fetch('./keeper-notes.json')).json();
     if(!Array.isArray(notes)||!notes.length)throw Error();
     for(const note of notes){
@@ -10284,14 +10287,14 @@ broomButton.onclick=()=>{
   if(broomClaim){board();return}
   if(airborne||piloting||!atPerch()||remoteBroom||!networkReady)return;
   swimming=false;broomClaim=Date.now();piloting=true;position.copy(perch);position.y+=.55;returnPoint=null;
-  keys.clear();networkChanged();hud();draw();
+  keys.clear();resetJoy();networkChanged();hud();draw();
 };
 function spawnBalloon(){
   if(piloting||airborne)return;
   courseProgress(-1);const fromWater=swimming;swimming=false;
   basket.copy(position);basket.y=fromWater?lakeY+.95:basket.y+.58;
   personalBalloon=true;visitorBalloons.add(basket);placeBalloon(basket);position.copy(basket);piloting=true;returnPoint=null;
-  keys.clear();networkChanged();hud();draw();
+  keys.clear();resetJoy();networkChanged();hud();draw();
 }
 const wardrobe=document.createElement('details');wardrobe.className='wardrobe';
 wardrobe.innerHTML='<summary>Character</summary><div><label>Coat <select aria-label="Coat color"><option value="0">Fern</option><option value="1">Rosewood</option><option value="2">Lake blue</option><option value="3">Plum</option><option value="4">Amber</option></select></label> <label>Headwear <select aria-label="Headwear"><option value="none">Bareheaded</option><option value="hat">Traveler’s hat</option><option value="crown">Leaf circlet</option></select></label> <label><input type="checkbox"> Cape</label></div><div><button type="button">Wave</button> <button type="button">Dance</button></div>';
@@ -10868,7 +10871,7 @@ function makeSkyBellGrove(){
   }
   function sit(o){
     if(!canSit(o))return;
-    keys.clear();releaseJump();seat=o.userData;since=performance.now();
+    keys.clear();resetJoy();releaseJump();seat=o.userData;since=performance.now();
     start.copy(position);heading=facing;turn=Math.atan2(sin(seat.yaw-facing),cos(seat.yaw-facing));
     courseNotice.textContent=breathe;
   }
@@ -12124,34 +12127,27 @@ function makeCanopyCharm(){
 }
 const animateCanopyCharm=makeCanopyCharm();
 
-// Chapter 2 · Dragon-Gate Isle and Aolong
-function makeDragonGate(){
+// Chapter 2 · Sky Gate Isle
+function makeSkyGate(){
   const group=new THREE.Group(),mobile=phoneLayout.matches;
-  group.name='Dragon Gate';scene.add(group);
+  group.name='Sky Gate';scene.add(group);
   const {sin,cos,PI,pow}=Math,tau=2*PI,V=THREE.Vector3;
   let seed=48357;
   const rand=()=>((seed=seed*16807%2147483647)/2147483647);
-  const gold=0xe8b85a,cream=0xffedbe,ink=0x193737,jade=0x3e9b87,deep=0x2b7a6c;
+  const gold=0xe8b85a;
   const uniforms={time:atmos.time,night:atmos.night,glow:lanternLight,sunDir:atmos.sunDir};
-  // gait.x is distance along the spine, shared across every ring and its ornaments.
-  // Negative distances are stationary. gait.y adds free motion at the tips of strands.
   const lacquer=new THREE.ShaderMaterial({
-    side:THREE.DoubleSide,vertexColors:true,uniforms:{...uniforms,alpha:{value:1}},
+    side:THREE.DoubleSide,vertexColors:true,uniforms,
     vertexShader:`
-      attribute vec3 gait;
+      attribute vec2 sway;
       uniform float time;
       varying vec3 paint,n,eye,local;
       varying float light;
       void main(){
         vec3 p=position;
-        if(gait.x>=0.){
-          float a=time*1.14-gait.x*.31;
-          p.y+=.47*sin(a)+.14*sin(a*1.71);
-          p.xz+=vec2(.27,.58)*cos(.81*a);
-        }
-        float wind=time*1.62-gait.y*3.+position.z*.65;
-        p+=gait.y*vec3(.33*sin(wind),.21*cos(wind),.3*sin(.72*wind));
-        paint=color;light=gait.z;local=position;
+        float wind=time*1.62-sway.x*3.+position.z*.65;
+        p+=sway.x*vec3(.33*sin(wind),.21*cos(wind),.3*sin(.72*wind));
+        paint=color;light=sway.y;local=position;
         n=mat3(modelMatrix)*normal;
         vec4 world=modelMatrix*vec4(p,1.);
         eye=cameraPosition-world.xyz;
@@ -12160,7 +12156,7 @@ function makeDragonGate(){
     fragmentShader:`
       varying vec3 paint,n,eye,local;
       varying float light;
-      uniform float night,glow,alpha;
+      uniform float night,glow;
       uniform vec3 sunDir;
       void main(){
         vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.),V=normalize(eye);
@@ -12177,29 +12173,17 @@ function makeDragonGate(){
         }
         vec3 col=mix(base,base*vec3(.13,.21,.33),night);
         col+=paint*max(light,0.)*(.25+1.65*glow);
-        #ifdef AOLONG
-          // Only the eyes and the ends of the antlers carry their own light.
-          float luma=dot(col,vec3(.21,.72,.07));
-          vec3 moon=mix(col,vec3(luma),.19)*vec3(.51,.58,.76);
-          moon*=1.-.48*smoothstep(.4,.96,light); // Keep the fine gold whiskers in shadow.
-          col=mix(col,moon,night*(1.-smoothstep(.98,1.,light)));
-          col+=night*rim*smoothstep(.36,.94,N.y)*vec3(.014,.046,.075);
-        #endif
-        gl_FragColor=vec4(col,alpha);
+        gl_FragColor=vec4(col,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
   });
-  const scales=lacquer.clone();scales.uniforms=lacquer.uniforms;scales.defines={AOLONG:1};
-  const veil=scales.clone();veil.uniforms={...uniforms,alpha:{value:.36}};
-  veil.transparent=true;veil.depthWrite=false;
 
   // Stitch rings into one indexed surface per moving part. All modelling is load-time.
-  const xyz=[],rgb=[],gait=[],indices=[],tint=new THREE.Color();
-  let station=-1;
+  const xyz=[],rgb=[],sway=[],indices=[],tint=new THREE.Color();
   function vertex(p,color,light=0,wind=0,shade=1){
     tint.setHex(color).multiplyScalar(shade);
-    xyz.push(p.x,p.y,p.z);rgb.push(tint.r,tint.g,tint.b);gait.push(station,wind,light);
+    xyz.push(p.x,p.y,p.z);rgb.push(tint.r,tint.g,tint.b);sway.push(wind,light);
   }
   function surface(rows,sides,point,closed=true){
     const start=xyz.length/3;
@@ -12210,14 +12194,14 @@ function makeDragonGate(){
       indices.push(a-sides,b-sides,a,a,b-sides,b);
     }
   }
-  function finish(name,parent=group,material=lacquer){
+  function finish(name,parent){
     const geo=new THREE.BufferGeometry();
-    for(const [key,data] of [['position',xyz],['color',rgb],['gait',gait]]){
-      geo.setAttribute(key,new THREE.Float32BufferAttribute(data,3));data.length=0;
+    for(const [key,data] of [['position',xyz],['color',rgb],['sway',sway]]){
+      geo.setAttribute(key,new THREE.Float32BufferAttribute(data,key==='sway'?2:3));data.length=0;
     }
     geo.setIndex(indices);indices.length=0;geo.computeVertexNormals();
     geo.computeBoundingSphere();geo.boundingSphere.radius+=2;
-    const mesh=new THREE.Mesh(geo,material);mesh.name=name;parent.add(mesh);return mesh;
+    const mesh=new THREE.Mesh(geo,lacquer);mesh.name=name;parent.add(mesh);return mesh;
   }
   function oval(x,y,z,w,h,d,color,light=0,tilt=0,steps=6,wind=0){
     if(mobile)steps=Math.max(3,Math.ceil(steps*.68));
@@ -12347,161 +12331,38 @@ function makeDragonGate(){
   }
   finish('Vermilion gate',isle);
 
-  // From the brow to the tail. The low saddle passes between the two uprights.
-  const spine=new THREE.CatmullRomCurve3([
-    [-13,24.9,43],[-16.9,27.4,42],[-19.6,27,40],[-20.8,23.6,38],
-    [-22,20.3,36],[-24.6,20.3,33],[-24.7,25,29],[-25.5,26.6,21],
-    [-29.5,26.1,17],[-33,28,13],[-34,30,9],[-32,28.5,5],[-30,25.2,2],[-29,25.7,-1]
-  ].map(p=>new V(...p)));
-  const count=80,length=spine.getLength(),centers=spine.getSpacedPoints(count);
-  const back=[],flank=[],up=new V(0,1,0);
-  for(let i=0;i<=count;i++){
-    const tangent=spine.getTangentAt(i/count);
-    flank.push(new V().crossVectors(tangent,up).normalize());
-    back.push(new V().crossVectors(flank[i],tangent));
-  }
-  function skin(i,a,r){
-    station=length*i/count;
-    const k=Math.min(count-1,Math.floor(i)),f=i-k;
-    const radius=r*(1.35-1.18*pow(i/count,1.7));
-    const p=centers[k].clone().lerp(centers[k+1],f);
-    return p.addScaledVector(back[k],radius*cos(a)*(1-f)).addScaledVector(back[k+1],radius*cos(a)*f)
-      .addScaledVector(flank[k],radius*sin(a)*(1-f)).addScaledVector(flank[k+1],radius*sin(a)*f);
-  }
-  const sectors=mobile?14:20;
-  surface(count,sectors,(u,a,i,j)=>{
-    vertex(skin(i,a,1),cos(a)<-.62?0x98571e:0x165f59,.07);
-  });
-  // Stagger the scallops, with individually raised edges and a continuous plated belly.
-  for(let i=0;i<count-2;i++){
-    for(let j=0;j<sectors;j++){
-      const angle=tau*(j+(i%2)*.5)/sectors,belly=cos(angle)<-.62;
-      const color=belly?gold:(i+j)%3?jade:deep;
-      surface(2,mobile?3:5,(u,a,k,l)=>{
-        const f=l*(mobile?1:.5)-1,edge=k===2;
-        const p=skin(i+u*(belly?1.15:1.58-.46*f*f),angle+f*PI/sectors*1.09,1+(edge?.045:.09*u)+.02);
-        vertex(p,edge&&!belly?0x78d5b7:color,edge?.29:.09,0,edge?1.16:.82+.24*u);
-      },false);
-    }
-    const h=1-i/count;
-    surface(3,mobile?4:6,(u,a)=>{
-      const p=skin(i+u*1.96+.31*(1+cos(a))*(1-u),.145*sin(a)*(1-u),1+u*(.68+.39*h+.16*sin(i*3)));
-      vertex(p,u<.5?gold:cream,.36);
-    });
-  }
-  finish('Aolong · jade scales',group,scales);
-  // The rigid head follows the first ring, including the pearl and its sprite.
-  station=-1;
-  const head=new THREE.Group();head.position.copy(centers[0]);head.rotation.y=-.86;group.add(head);
-  const antler=base=>u=>THREE.MathUtils.lerp(base,1.08,THREE.MathUtils.smoothstep(u,.74,1));
-  oval(.2,0,0,2.19,1.71,1.68,jade,.12,-.27,16);
-  oval(1.93,-.31,0,2.04,.99,1.14,deep,.1,-.13,14);
-  oval(2.17,-1.1,0,1.97,.56,1.07,cream,.12,-.09,12);
-  oval(3.52,-.43,0,.91,.73,1.13,jade,.13,.1,12);
-  for(const s of [-1,1]){
-    // Swept antlers, ears and a mane in two layers of curled locks.
-    stroke([[-.59,.87,.8*s],[-.83,2.65,1.4*s],[-1.94,3.79,1.74*s],[-3.91,4.25,2.23*s],[-4.88,5.35,2.65*s]],.42,gold,antler(.38));
-    for(let k=0;k<3;k++){
-      const x=-.94-k*1.25,y=k?3.92:2.68,z=s*(1.44+k*.33);
-      stroke([[x,y,z],[x-.18,y+.69,z+.17*s],[x-.77,y+1.36-k*.15,z+.19*s]],.23,gold,antler(.71));
-    }
-    stroke([[-.53,.62,1.2*s],[-1.45,1.64,1.99*s],[-2.31,1.82,2.47*s]],.51,deep,.12,.02,0,.5);
-    for(let i=0;i<10;i++){
-      const a=i*.312,y=1.47*cos(a),z=s*(.24+1.32*sin(a)),d=3.1+1.75*sin(a)+.54*sin(i*4);
-      stroke([[-.49,y,z],[-1.83,y*1.48,z*1.37],[-d*.79,y*1.34+.54,z*1.52],[-d-.92,y*1.28+1.49,z*1.61]],
-        .6,i%3?cream:gold,.23,.016,.66,.68);
-    }
-    oval(1.12,.27,s*1.29,.68,.44,.28,ink,.04,-.28,10);
-    oval(1.2,.28,s*1.38,.48,.34,.24,0xffb931,1,-.28,10);
-    oval(1.36,.29,s*1.56,.137,.27,.085,ink,0,-.17,8);
-    oval(1.44,.41,s*1.62,.077,.078,.05,0xfffae1,1.7);
-    stroke([[1.85,.55,s],[1.19,.88,1.42*s],[.32,1.13,1.69*s],[-.74,1.62,1.75*s]],.17,cream,.35);
-    oval(3.86,-.03,.82*s,.27,.17,.12,ink,0,.42);
-    stroke([[4.08,-.83,.61*s],[3.22,-.99,1.01*s],[2,-.91,1.12*s],[.93,-.66,1.43*s]],.064,ink);
-    stroke([[3.66,-.38,s],[3,.08,2.21*s],[1.09,-.98,2.9*s],[-1.68,-2.92,s*3.32],
-      [-5.32,-2.6,3.76*s],[-8.8,-.44,s*4.1],[-10.82,-.83,4.85*s],[-10.92,-1.82,5.15*s]],.113,0xffdb7b,.97,.028,1.8,1,40);
-  }
-  finish('Aolong · antlers and cloud mane',head,scales);
-  const pearl=new THREE.Group();head.add(pearl);
-  oval(0,0,0,.76,.76,.76,0xffb333,1.7,0,14);
-  for(let j=0;j<2;j++){
-    surface(56,6,(u,a)=>{
-      const r=1.16+j*.36+.026*cos(a);
-      vertex(new V(r*cos(u*tau),r*sin(u*tau),.026*sin(a)),gold,.93);
-    });
-  }
-  finish('Spirit pearl',pearl);
-  station=length;
-  for(let i=-4;i<=4;i++){
-    const p=centers[count],f=i/4,d=4-2*f*f;
-    stroke([[p.x,p.y,p.z],[p.x+.9*f,p.y-1.2+.67*f,p.z-1.44],
-      [p.x+1.46*f,p.y-2.17+1.66*f,p.z-3.24],[p.x+2*f,p.y-1.47+3.18*f,p.z-d-3]],
-      .48,i%2?cream:gold,.36,.013,1.16,.76);
-  }
-  finish('Aolong · tail fan',group,scales);
-  for(const i of [10,60])for(const s of [-1,1]){
-    const p=skin(i,1.45*s,1),h=i===12?1:-1;
-    stroke([[p.x,p.y,p.z],[p.x+1.7*s,p.y+.7*h,p.z-2],[p.x+2*s,p.y+2.6*h,p.z-4],
-      [p.x+2.74*s,p.y+2.24*h,p.z-7],[p.x+3*s,p.y+3.31*h,p.z-9],
-      [p.x+3.25*s,p.y+4.36*h,p.z-8.48],[p.x+3.5*s,p.y+3.81*h,p.z-7.56]],
-      .62,cream,.36,.05,1.06,.47,32);
-  }
-  finish('Cloud scrolls',group,veil);
-
   const mist=new THREE.SpriteMaterial({map:mistDisc,transparent:true,depthWrite:false});
-  const aura=halo(0xffac39),paper=halo(0xff8a32);
-  craftGlow(pearl,0,0,0,5,aura);
+  const paper=halo(0xff8a32);
   for(const x of [-6.17,-2.93,2.93,6.17])craftGlow(isle,x,6.23,0,3.3,paper);
   for(const b of satellites){
     b.puff=new THREE.Sprite(mist);b.puff.scale.set(9,2.15,1);b.rock.add(b.puff);
   }
-  // Thin broken caustics, just above the lake. Leave the bridge footings clear.
-  const reflections=[],ripples=villagePaint(c=>{
-    for(let i=0;i<54;i++){
-      const y=i/53,x=256+52*sin(i*.61)+rand()*60-30,w=(24+rand()*174)*sin(y*PI);
-      const wash=c.createRadialGradient(0,0,0,0,0,1);
-      wash.addColorStop(0,'#fff');wash.addColorStop(1,'rgba(255,255,255,0)');
-      c.save();c.translate(x,y*512);c.scale(w,5+rand()*13);
-      c.fillStyle=wash;c.fillRect(-1,-1,2,2);c.restore();
-    }
+  const wisps=Array.from({length:mobile?7:12},(_,i)=>{
+    const puff=new THREE.Sprite(mist.clone());
+    puff.scale.set(7+3*rand(),1.6+rand(),1);
+    isle.add(puff);
+    return puff;
   });
-  for(let i=0;i<3;i++){
-    const mat=new THREE.MeshBasicMaterial({map:ripples,transparent:true,depthWrite:false,
-      color:i===1?0xffb342:0x51efd2,blending:THREE.AdditiveBlending});
-    const wisp=craftMesh(group,new THREE.PlaneGeometry(7,15),mat,-16-i*2,lakeY+.03,36+i*5);
-    wisp.rotation.x=-PI/2;wisp.renderOrder=2;reflections.push(wisp);
-  }
-  group.traverse(o=>{o.raycast=()=>{}});
   return (t,underwater)=>{
     group.visible=!underwater&&(!inTent||movie.active);
     if(!group.visible)return;
     const glow=lanternLight.value,night=atmos.night.value;
-    const a=t*1.14,drift=cos(.81*a);
-    head.position.copy(centers[0]);
-    head.position.x+=.27*drift;head.position.z+=.58*drift;
-    head.position.y+=.47*sin(a)+.14*sin(1.71*a);
-    pearl.position.set(3.2+.35*sin(t),2.64+.23*sin(2*t),.43*cos(t));
-    pearl.rotation.y=.22+.2*sin(t*.9);
-    pearl.scale.setScalar(1+.066*sin(t*2.6));
-    aura.opacity=.43+.38*glow+.08*sin(t*2.6);
     paper.opacity=.14+glow*(.64+.07*sin(4.2*t));mist.opacity=.54-.36*night;
     for(let i=0;i<satellites.length;i++){
       const b=satellites[i],phase=t*.57+i*1.82;
       b.rock.position.y=b.y+.65*sin(phase);
       b.puff.position.set(1.6*cos(phase*.63),-.52+.26*cos(phase),.62);
     }
-    for(let i=0;i<reflections.length;i++){
-      const wisp=reflections[i];
-      wisp.visible=night>0;
-      wisp.material.opacity=night*(.48+.13*sin(2.75*t+i));
-      wisp.scale.x=.81+.23*sin(t*2.3+i*2);
-      wisp.position.x=-16-i*2+.9*cos(t*.63+i);
+    for(let i=0;i<wisps.length;i++){
+      const puff=wisps[i],u=(t/(29+i%4*4)+i/wisps.length)%1;
+      puff.position.set(18*u-9,1+i%4+.36*sin(t*.32+i),5*u-2.5+1.4*cos(i*2.4));
+      puff.material.opacity=(.32-.19*night)*sin(PI*u)**2;
     }
   };
 }
-const animateDragonGate=makeDragonGate();
+const animateSkyGate=makeSkyGate();
 
-phoneLayout.addEventListener('change',()=>{setMenu(false);hud()});
+phoneLayout.addEventListener('change',()=>{resetJoy();setMenu(false);hud()});
 broomHome();
 function hud(){
   visitTemple.hidden=topButton.hidden=courseButton.hidden=swimButton.hidden=piloting;
@@ -12516,9 +12377,6 @@ function hud(){
   visitTemple.textContent=returnPoint?(returnPoint.crown?'Return from crown':returnPoint.meetup?'Return from meetup':'Return from temple'):'Visit Lotus Temple';
   walkingCamera.hidden=followButton.hidden=!walking;
   followButton.setAttribute('aria-pressed',String(followCamera));
-  for(const [key,label,alt] of [['a','Step left','Turn left'],['d','Step right','Turn right']]){
-    pad.querySelector('[data-key="'+key+'"]').setAttribute('aria-label',followCamera?alt:label);
-  }
   ride.hidden=!walking || Boolean(broomClaim) || inTent;
   const inside=(Math.abs(position.x+13)<5&&Math.abs(position.z+4.4)<5&&position.y<5)||roomAt(position.x,position.z,position.y,onCanopy)?.floor!=null ||
     (onCanopy&&Math.abs(position.x+3)<2.9&&Math.abs(position.z+12)<2.9&&position.y<16) ||
@@ -12551,9 +12409,9 @@ function hud(){
   pad.hidden=!walking;
   for(const control of pad.querySelectorAll('[data-flight]'))control.hidden=!(piloting||swimming);
   hint.textContent=phoneLayout.matches ? (!walking?'Drag to orbit · Pinch to zoom':
-    piloting?'Hold the arrows to steer · Rise or Down changes altitude · '+Math.round(position.y)+' m':
-    swimming?'Hold arrows to swim · Down to dive underwater · Rise to surface · Explore below for a secret!':
-    'Hold the arrows to walk · Drag to look · Hold Jump to go farther') : !walking?'Drag to orbit · Scroll or pinch to zoom':
+    piloting?'Tilt the stick to steer · Rise or Down changes altitude · '+Math.round(position.y)+' m':
+    swimming?'Tilt the stick to swim · Down to dive underwater · Rise to surface · Explore below for a secret!':
+    'Tilt the stick to walk or run · Drag to look · Hold Jump to go farther') : !walking?'Drag to orbit · Scroll or pinch to zoom':
     piloting?(followCamera?'W/S to fly · A/D to turn · ↑/↓ to look':'WASD to steer')+' · R to rise · F to descend · '+Math.round(position.y)+' m relative to square':
     swimming?'WASD to swim · F or hold C to dive · Tap C to chime · R/Space to rise · Explore below for a secret passage!':
     followCamera?'W/S to move · A/D to turn · ↑/↓ to look · Shift to run · Space to jump':
@@ -12572,7 +12430,7 @@ function board(){
     courseProgress(-1);swimming=false;position.copy(basket);facing=yaw;
   }
   if(!piloting)returnPoint=null;
-  piloting=!piloting;keys.clear();networkChanged();hud();draw();
+  piloting=!piloting;keys.clear();resetJoy();networkChanged();hud();draw();
 }
 function fly(dx,dy,dz){
   const at=broomClaim?position:basket;
@@ -12628,7 +12486,7 @@ function draw(){
 function resize(){
   const w=innerWidth,h=canvas.clientHeight;r.setPixelRatio(Math.min(devicePixelRatio,phoneLayout.matches?1.5:2));r.setSize(w,h,false);
   cam.aspect=w/h;
-  // Account for draw's portrait zoom and the extra depth from the grove to the pearl.
+  // Account for draw's portrait zoom and the extra depth from the grove to the isle.
   const aspect=Math.max(.84,cam.aspect);
   views.Village[3]=105.5*Math.max(1,1.6/aspect);
   views.Reservoir[3]=299*Math.max(1,1.04/aspect);
@@ -12637,7 +12495,7 @@ function resize(){
 }
 function view(k){
   grove.rise();
-  walking=k==='Walk';keys.clear();fingers.clear();if(!walking)releaseJump();
+  walking=k==='Walk';keys.clear();resetJoy();fingers.clear();if(!walking)releaseJump();
   if(!walking){const [x,y,z,d,a,e]=views[k];target.set(x,y,z);dist=d;az=a;el=e}
   cam.fov=walking?70:36;cam.near=walking?.055:.25;cam.updateProjectionMatrix();
   for(const [name,b] of buttons)b.setAttribute('aria-pressed',name===k);
@@ -12649,7 +12507,35 @@ function placeBalloon(at){
 for(const k of ['Walk',...Object.keys(views)]){
   const b=document.createElement('button');b.textContent=k;b.onclick=()=>view(k);buttons.set(k,b);nav.append(b);
 }
-for(const [key,label,symbol] of [['w','Walk forward','↑'],['a','Step left','←'],['s','Walk backward','↓'],['d','Step right','→'],['r','Rise','↑ Rise'],['f','Descend','↓ Down'],['shift','Hold to run','Run']]){
+const joyBase=document.createElement('div'),joyKnob=document.createElement('button');
+joyBase.className='joy-base';joyKnob.className='joy-knob';
+joyKnob.setAttribute('aria-label','Walk forward');joyBase.append(joyKnob);pad.append(joyBase);
+let joyPointer=null,joyX=0,joyY=0,joyRun=0;
+function resetJoy(){
+  joyPointer=null;joyX=joyY=joyRun=0;joyKnob.style.transform='';
+}
+function steer(e){
+  if(e.pointerId!==joyPointer)return;
+  const rect=joyBase.getBoundingClientRect();
+  const x=e.clientX-rect.left-rect.width/2,y=e.clientY-rect.top-rect.height/2;
+  const length=Math.hypot(x,y),radius=Math.min(1,length/22);
+  const scale=22*radius/(length||1);
+  joyKnob.style.transform='translate('+x*scale+'px,'+y*scale+'px)';
+  const amount=Math.max(0,radius-.12)/.88/(length||1);
+  joyX=x*amount;joyY=-y*amount;
+  joyRun=THREE.MathUtils.smoothstep(radius,.82,1);
+}
+joyBase.onpointerdown=e=>{
+  e.preventDefault();
+  if(joyPointer!==null)return;
+  e.target.setPointerCapture(e.pointerId);joyPointer=e.pointerId;
+  grove.rise();steer(e);
+};
+joyBase.onpointermove=steer;
+joyBase.onpointerup=joyBase.onpointercancel=joyBase.onlostpointercapture=e=>{
+  if(e.pointerId===joyPointer)resetJoy();
+};
+for(const [key,label,symbol] of [['r','Rise','↑ Rise'],['f','Descend','↓ Down'],['shift','Hold to run','Run']]){
   const b=document.createElement('button');b.textContent=symbol;b.setAttribute('aria-label',label);
   b.dataset.key=key;if(key==='r'||key==='f')b.dataset.flight='';
   b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);if(key!=='shift')grove.rise();keys.add(key)};
@@ -12691,7 +12577,7 @@ onkeyup=e=>{
     swimChimeStart=0;
   }
   keys.delete(e.key.toLowerCase());if(e.code==='Space')releaseJump()};
-onblur=()=>{swimChimeStart=0;keys.clear();fingers.clear();releaseJump()};
+onblur=()=>{swimChimeStart=0;keys.clear();resetJoy();fingers.clear();releaseJump()};
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,[e.clientX,e.clientY])};
 function gap(){const [a,b]=fingers.values();return Math.hypot(a[0]-b[0],a[1]-b[1])}
 const zoom=k=>dist=Math.max(composition ? .35 : 12,Math.min(410,dist*k));
@@ -13268,7 +13154,7 @@ function VillageMovieDirector(){
     closeCamera();if(keeper.open)keeper.close();
     saved={fov:cam.fov,near:cam.near,visible:player.visible,ring:swimRing.visible,boards:boards.map(b=>b.visible)};
     for(const board of boards)board.visible=false;
-    keys.clear();fingers.clear();releaseJump();player.visible=swimRing.visible=false;
+    keys.clear();resetJoy();fingers.clear();releaseJump();player.visible=swimRing.visible=false;
     cam.near=.08;time=0;chapter=-1;lastSky=-Infinity;
     transport.insertBefore(soundButton,leave);
     document.body.classList.add('filming');ui.showModal();playButton.blur();
@@ -13342,7 +13228,7 @@ filmButtons.style.whiteSpace='nowrap';watchFilm.after(filmButtons);filmButtons.a
 guide.id='cropGuide';bar.id='cameraBar';bar.hidden=guide.hidden=true;
 bar.setAttribute('role','group');bar.ariaLabel='Postcard Mode';
 bar.innerHTML=`<select aria-label="Frame"><option>Here</option><option value="Village">Lantern Village</option>
-  <option>Dragon Gate</option><option>Sky-Bell Grove</option><option value="Reservoir">Floating Diorama</option></select>
+  <option>Sky Gate</option><option>Sky-Bell Grove</option><option value="Reservoir">Floating Diorama</option></select>
   <button aria-pressed="true">16:9</button><button aria-pressed="false">4:5</button>
   <button class="save">Download PNG</button><button>Copy</button><button>Close</button><output></output>`;
 document.body.append(guide,bar);
@@ -13363,7 +13249,7 @@ postcard.onclick=()=>{
   composition={orbit,eye:cam.position.clone(),rotation:cam.quaternion.clone(),start:performance.now(),
     opening:!matchMedia('(prefers-reduced-motion: reduce)').matches,visible:player.visible,fov:cam.fov,near:cam.near,here:walking?
     [focus.x,focus.y,focus.z,4/Math.max(1,.84/cam.aspect),cam.rotation.y,-cam.rotation.x]:orbit};
-  keys.clear();fingers.clear();swimChimeStart=0;canvas.style.cursor='';
+  keys.clear();resetJoy();fingers.clear();swimChimeStart=0;canvas.style.cursor='';
   document.body.classList.add('composing');bar.hidden=guide.hidden=false;
   preset.value='Sky-Bell Grove';chooseFrame();preset.focus();
 };
@@ -13433,7 +13319,7 @@ const LivingVillageLife=(()=>{
   const aura=new THREE.MeshBasicMaterial({map:softPuffTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
   const wake=new THREE.MeshBasicMaterial({color:0xc1fff8,transparent:true,opacity:.42,depthWrite:false,side:THREE.DoubleSide});
   const ripple=new THREE.RingGeometry(.488,.5,32);
-  const wood=0x784328,bark=0x492c26,honey=0xc58646,linen=0xffe9bf,red=0xbc4532,jade=0x39847a,gold=0xffba50;
+  const wood=0x784328,bark=0x492c26,honey=0xc58646,linen=0xffe9bf,red=0xbc4532,jade=0x39847a;
   function joint(parent,x=0,y=0,z=0){
     const o=new THREE.Object3D();parent.add(o);o.position.set(x,y,z);return o;
   }
@@ -13484,21 +13370,37 @@ const LivingVillageLife=(()=>{
     box(fixed,bark,x,y+.57,z,.81,.18,.82);
     plume(x,y+.65,z,1.48,x+32);
   }
+  const cloth=new THREE.MeshLambertMaterial({map:villagePaint(c=>{
+    const wg=c.createLinearGradient(0,0,512,0);
+    ['#eadcc5','#fffaf2','#efeadc','#fffcf4','#e6dac4'].forEach((v,i)=>wg.addColorStop(i/4,v));
+    c.fillStyle=wg;c.fillRect(0,0,512,512);
+    for(let i=0;i<512;i+=4){
+      c.fillStyle='rgba(103,76,47,.12)';c.fillRect(i,0,1,512);
+      c.fillStyle='rgba(255,255,245,.42)';c.fillRect(0,i,512,2);
+    }
+    grain(c,14);
+  },3,1)});
   function canopy(base,c){
     for(const s of [-1,1]){
       post(base,wood,s*1.38,1.19,0,.12,2.58);
       beam(base,honey,s*1.38,1.87,0,s*1.38,2.36,.77,.08);
     }
     box(base,bark,0,2.45,0,3.18,.11,.14);
-    for(let j=-5;j<=5;j++){
-      const dye=j%2?c:linen;
-      for(const s of [-1,1])box(base,dye,j*.3,2.39,s*.48,.301,.064,1.02).rotation.x=s*.27;
-      oval(base,dye,j*.3,2.23,.96,.304,.34,.07);
+    for(const s of [-1,1]){
+      box(base,c,0,2.39,s*.48,3.3,.064,1.02,cloth).rotation.x=s*.27;
+      box(base,c,0,2.18,s*.96,3.3,.21,.04,cloth);
+      box(base,linen,0,2.09,s*.96,3.31,.026,.05);
     }
     lamp(base,1.36,1.91,.83,.48);
   }
-  const tea=site(-16.9,5.55),cart=site(3.85,12.2,-PI/2),rack=site(-6.54,2.02);
-  canopy(tea,red);canopy(cart,jade);
+  const tea=site(-16.9,5.55),cart=site(3.85,12.2,-PI/2);
+  canopy(tea,0xf5deb6);canopy(cart,0xbac29b);
+  for(const s of [-1,1]){
+    const glaze=s<0?0x91af99:0xe9c99c;
+    oval(tea,glaze,s*1.09,1.15,.14,.32,.38,.32);
+    post(tea,glaze,s*1.09,1.34,.14,.19,.09);
+    post(tea,bark,s*1.09,1.39,.14,.13,.012);
+  }
   box(tea,wood,0,.46,.32,2.56,.9,.72);
   box(tea,honey,0,.93,.32,2.84,.11,.92);
   for(let j=-5;j<=5;j++)box(tea,j%2?wood:0x995739,j*.22,.45,.7,.202,.79,.05);
@@ -13539,39 +13441,12 @@ const LivingVillageLife=(()=>{
       }
     }
   }
-  for(const s of [-1,1])post(rack,wood,s*1.62,1.3,0,.13,2.6);
-  for(const y of [1.37,2.45]){
-    box(rack,honey,0,y,0,3.68,.09,.11);
-    for(let j=0;j<4;j++)lamp(rack,(j-1.5)*.67,y-.4,0,.64,[0xff4633,0xffcf55,0x64ffbe][(j+(y>2?1:0))%3]);
-  }
-  for(const s of [-1,1]){
-    const silk=joint(moving,rack.position.x+s*1.64,rack.position.y+2.44,rack.position.z+.13);
-    box(silk,s>0?jade:red,0,-.94,0,.41,1.88,.032);
-    box(silk,linen,0,-.94,.02,.303,1.66,.014);
-    for(let i=0;i<4;i++){
-      const y=-.35-i*.38;
-      box(silk,gold,0,y,.033,.17,.17,.02).rotation.z=PI/4;
-      box(silk,red,0,y,.046,.092,.092,.01).rotation.z=PI/4;
-    }
-    box(silk,honey,0,-1.88,0,.5,.063,.075);
-    actions.push(()=>silk.rotation.x=-.15+.12*sin(skyWind.value*2+s));
-  }
-  // Five spans skirt the landing, leaving open sky over the balloon.
-  const poles=[[-19.48,7.1],[-17.5,13.4],[-9.1,13.6],[-6.4,5.35],[1.55,10.2],[2,18.1]];
-  for(const [x,z] of poles){
-    const p=site(x,z);post(p,wood,0,2.48,0,.133,5);
-    post(p,honey,0,4.84,0,.21,.14);oval(p,gold,0,5.03,0,.22,.24,.22);
-  }
-  for(let i=1;i<poles.length;i++){
-    const [x,z]=poles[i-1],[X,Z]=poles[i];
-    let a=x,b=4.82,c=z;
-    for(let k=1;k<=32;k++){
-      const u=k/32,px=x+u*(X-x),pz=z+u*(Z-z),py=4.82+1.4*(Math.cosh(2*u-1)-Math.cosh(1));
-      beam(fixed,bark,a,b,c,px,py,pz,.027);
-      if(k%4===2)lamp(fixed,px,py-.18,pz,.32,k%8===2?0xff7040:0xffdf89);
-      else if(k<32)oval(fixed,0xffdd91,px,py-.035,pz,.086,.105,.086,gardenGlass);
-      a=px;b=py;c=pz;
-    }
+  for(const x of [-13,-3]){
+    const plinth=site(x,.6);
+    box(plinth,0x81796a,0,.32,0,.38,.64,.38);
+    box(plinth,0xa59b83,0,.67,0,.54,.1,.54);
+    lamp(plinth,0,1,0,.38);
+    box(plinth,0x686b59,0,1.28,0,.6,.11,.6);
   }
 
   const coats=[jade,0xb54b36,0x4d6991,0xeaa13e,0x897195,0x718740,0x287078];
@@ -13822,22 +13697,25 @@ const LivingVillageLife=(()=>{
   };
 })();
 
-let last=performance.now(), lastAmbient=-Infinity, needsRender=true;
+let last=performance.now(), lastAmbient=-Infinity;
+var needsRender=true;
 function updateVisitor(now,dt){
   if(grove.rest(now))return;
   if(swimming&&swimChimeStart&&now-swimChimeStart>=200){keys.add('c');swimChimeStart=0}
   const beforeX=position.x,beforeZ=position.z;
-  if((walking && keys.size)||airborne){
+  if((walking && (keys.size||joyX||joyY))||airborne){
     const held=(a,b)=>Number(keys.has(a)||keys.has(b));
     const lateral=held('d','arrowright')-held('a','arrowleft');
-    const forward=followCamera?Number(keys.has('w'))-Number(keys.has('s')):held('w','arrowup')-held('s','arrowdown');
-    const side=followCamera?0:lateral;
+    const direction=walkingCamera.value==='front'?-1:1;
+    const forward=direction*joyY+(followCamera?Number(keys.has('w'))-Number(keys.has('s')):held('w','arrowup')-held('s','arrowdown'));
+    const side=direction*joyX+(followCamera?0:lateral);
     if(followCamera){
       yaw-=lateral*dt*2.25;facing=yaw;
       tiltLook((Number(keys.has('arrowup'))-Number(keys.has('arrowdown')))*dt*1.6);draw();
     }
     const pace=airborne?4.9:swimming?3.4:wadingStream?2.5:onCanopy?2.25:3.6;
-    const speed=piloting?10:pace*(keys.has('shift')?1.65:1);
+    const run=keys.has('shift')?1:swimming?0:joyRun;
+    const speed=piloting?10:pace*(1+.65*run);
     const step=dt*speed/Math.max(1,Math.hypot(forward,side));
     const dx=step*(side*Math.cos(yaw)-forward*Math.sin(yaw)),dz=step*(-side*Math.sin(yaw)-forward*Math.cos(yaw));
     if(piloting){
@@ -13913,7 +13791,7 @@ function frame(now){
     millstream.animate(elapsed,underwater);millstream.hollow.tick(elapsed,underwater);
     animateBridgeAndSkyLife(elapsed,underwater);
     animateCanopyCharm(elapsed,underwater);
-    animateDragonGate(elapsed,underwater);
+    animateSkyGate(elapsed,underwater);
     if(!movie.active)lightCinema(elapsed);
     if(inTent&&!movie.active){
       sun.intensity=.18;rimLight.intensity=.12;ambient.intensity=.62;ambient.color.setHex(0xffd9a3);
