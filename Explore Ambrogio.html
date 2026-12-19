@@ -6838,7 +6838,7 @@ for(const [i,[role,x,z,angle]] of villagers.entries()){
 }
 for(const [i,bounds] of passengerSpots.entries()){
   const passenger=createVisitor(i.toString(16).padStart(4,'0'));
-  bounds.getCenter(passenger.position);passenger.position.y=bounds.min.y;
+  bounds.getCenter(passenger.position);passenger.position.y=bounds.min.y;passenger.position.x+=.27;
   passenger.scale.setScalar((bounds.max.y-bounds.min.y)/1.72);scene.add(passenger);
   scenicBalloons.push({part:passenger,origin:passenger.position.clone(),phase:i+2});
 }
@@ -7243,6 +7243,11 @@ const glazeTileTex=new THREE.CanvasTexture(tileCanvas);glazeTileTex.colorSpace=T
 glazeTileTex.wrapS=glazeTileTex.wrapT=THREE.RepeatWrapping;glazeTileTex.repeat.set(5,3);
 
 // Painted surfaces use a shared palette of cinnabar, aged gold and kingfisher blue.
+function grain(c,length=3){
+  for(let i=0;i<27000;i++){
+    c.fillStyle=i%2?'#fff4bd16':'#2d101016';c.fillRect(Math.random()*512,Math.random()*512,1,Math.random()*length);
+  }
+}
 function villagePaint(paint,rx=1,ry=1){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=512;
   paint(canvas.getContext('2d'));
@@ -7289,11 +7294,6 @@ const gilt='#ffda82',ink='#35171b',jade='#11616a';
 function wash(c,...colors){
   const g=c.createLinearGradient(0,0,512,0);
   colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));c.fillStyle=g;c.fillRect(0,0,512,512);
-}
-function grain(c,length=3){
-  for(let i=0;i<27000;i++){
-    c.fillStyle=i%2?'#fff4bd16':'#2d101016';c.fillRect(Math.random()*512,Math.random()*512,1,Math.random()*length);
-  }
 }
 function ring(c,r,color,width){
   c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.strokeStyle=color;c.lineWidth=width;c.stroke();
@@ -13122,13 +13122,6 @@ function VillageMovieDirector(){
     cam.position.y+=.046*Math.sin(time*1.28);
     cam.position.y+=.55*smooth(time,38,40)*(1-smooth(time,46,48));
     cam.lookAt(aim);
-    for(const {part,origin,phase} of scenicBalloons){
-      part.position.copy(origin);
-      // Drift the eastern basket and its rider clear of the oak branch during the ascent.
-      if(phase===4)part.position.z+=7*smooth(time,72,84);
-      part.position.x+=1.1*Math.sin(.17*time+phase);
-      part.position.y+=.65*Math.sin(.42*time+phase);
-    }
     const lens=THREE.MathUtils.lerp(s.from,s.to,smooth(f,0,1));
     cam.fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(lens/2))*1.78/Math.min(2.39,cam.aspect)));
     cam.updateProjectionMatrix();
@@ -13451,14 +13444,14 @@ const LivingVillageLife=(()=>{
 
   const coats=[jade,0xb54b36,0x4d6991,0xeaa13e,0x897195,0x718740,0x287078];
   let serial=0;
-  function person(parent,role){
+  function person(parent,role,posed=false){
     const id=serial++,coat=coats[id%7],trim=coats[(id+3)%7],skin=[0xf3be8e,0xd79b69,0xffcea2][id%3];
-    const child=role==='child',sip=role==='tea',pray=role==='pray',row=role==='row',seated=sip||row;
+    const child=role==='child',sip=role==='tea',pray=role==='pray',row=role==='row',seated=sip||row||role==='elder'||role==='paint';
     const root=joint(parent),body=joint(root,0,.62),head=joint(body,0,.81,.025);
     root.scale.setScalar(child?.67:seated?1:.94+.034*(id%5));
     oval(body,coat,0,.31,0,.55,.81,.42);
     post(body,trim,0,.18,0,.524,.079);
-    if(id%3===1)box(body,linen,0,.19,.207,.34,.53,.042);
+    if(id%3===1||role==='baker'||role==='paint')box(body,linen,0,.19,.207,.34,.53,.042);
     oval(body,trim,0,.637,0,.47,.144,.42);
     oval(head,skin,0,0,0,.46,.49,.433);
     oval(head,bark,0,.109,-.048,.49,.362,.45);
@@ -13469,7 +13462,18 @@ const LivingVillageLife=(()=>{
     if(row||role==='vendor'||id%4===0)part(head,cone,0xe6ad58,0,.28,0,.78,.27,.78);
     else if(id%2)oval(head,bark,0,.249,-.119,.22,.21,.22);
     else oval(head,trim,0,.195,-.031,.52,.248,.49);
+    if(role==='elder'){
+      oval(head,0xcac7b8,0,.13,-.05,.51,.39,.47);
+      oval(head,0xebe1cf,0,-.16,.13,.34,.25,.19);
+    }else if(role==='baker'){
+      post(head,linen,0,.26,0,.49,.21);
+      oval(head,linen,0,.41,0,.64,.34,.58);
+    }else if(id%3===2){
+      part(body,cone,trim,0,.58,0,.74,.31,.56);
+      box(body,trim,-.17,.42,.21,.13,.44,.07).rotation.z=-.25;
+    }
     const limbs=[];
+    root.userData={body,head,limbs};
     for(const s of [-1,1]){
       const hip=joint(root,s*.122,.62),arm=joint(body,s*.272,.543,0);
       const knee=joint(hip,0,-.267,0),elbow=joint(arm,0,-.255,0);
@@ -13480,6 +13484,7 @@ const LivingVillageLife=(()=>{
       oval(elbow,coat,0,-.096,0,.158,.281,.16);
       oval(elbow,skin,0,-.239,0,.145,.156,.146);
       if(seated){hip.rotation.x=-PI/2;knee.rotation.x=PI/2}
+      if(role==='elder'){hip.rotation.z=s*.73;knee.rotation.x=.74}
       if(row){
         const grip=joint(elbow,0,-.239,0),oar=joint(grip);
         box(oar,honey,s*1.21,0,0,2.65,.068,.07);
@@ -13512,7 +13517,7 @@ const LivingVillageLife=(()=>{
       head.rotation.y=.32*sin(t*1.23+id);
       head.rotation.x=.077*talk;
       if(pray){body.rotation.x=.07+.61*(.5+.5*sin(t*1.36+id))**3;return}
-      if(row)return;
+      if(row||posed)return;
       if(sip){body.rotation.x=.09*drink;head.rotation.y=.24*drink}
       if(!seated){
         body.position.y=.62+.032*stride*stride;
@@ -13614,8 +13619,8 @@ const LivingVillageLife=(()=>{
   }
   actions.push(t=>{
     const a=2.3+.084*t;
-    boat.position.set(32.5+9.5*cos(a),lakeY,65+20*sin(a));
-    boat.rotation.y=atan2(-9.5*sin(a),20*cos(a));
+    boat.position.set(22+18*cos(a),lakeY,49+10*sin(a));
+    boat.rotation.y=atan2(-18*sin(a),10*cos(a));
   });
   for(let i=0;i<5;i++){
     const duck=joint(moving),feather=i?0xffd472:linen;
@@ -13657,6 +13662,372 @@ const LivingVillageLife=(()=>{
     });
   }
 
+  // Share the village's instance buffers, clock and dusk materials.
+  function makeTreehouseEcosystem(){
+    const V=THREE.Vector3,brass=0xe5af52,rope=0xd8b579,moss=0x789644,clayRed=0xc45f39;
+    const cedar=new THREE.MeshLambertMaterial({map:villagePaint(c=>{
+      c.fillStyle='#f4d2ac';c.fillRect(0,0,512,512);
+      for(let i=0;i<512;i++){
+        c.fillStyle=i%64<3?'#754737':'rgba(110,53,28,.23)';
+        c.fillRect(0,i,512,1+sin(i*13));
+      }
+    })});
+    const plaster=new THREE.MeshLambertMaterial({map:villagePaint(c=>{
+      c.fillStyle='#fff3cd';c.fillRect(0,0,512,512);
+      c.fillStyle='#f0dab2';
+      for(let i=0;i<1700;i++)c.fillRect(256+255*sin(i*73),256+255*cos(i*17),3,2);
+    })});
+    const pane=new THREE.MeshLambertMaterial({emissive:0xff982e,map:villagePaint(c=>{
+      const g=c.createRadialGradient(256,270,20,256,270,340);
+      g.addColorStop(0,'#fff6bb');g.addColorStop(1,'#dd7034');c.fillStyle=g;c.fillRect(0,0,512,512);
+    })});
+    pane.emissiveMap=pane.map;
+    actions.push(()=>pane.emissiveIntensity=.18+2.5*lanternLight.value);
+    function herbs(p,x,y,z){
+      box(p,clayRed,x,y,z,1.18,.28,.39);
+      box(p,0xed9261,x,y+.12,z,1.26,.08,.43);
+      for(let i=-4;i<=4;i++)oval(p,i%2?moss:0x377851,x+.12*i,y+.29,z+.07*sin(i),.17,.39+.14*cos(i*4),.21).rotation.z=sin(i)*.78;
+    }
+    const lift=(t,i)=>THREE.MathUtils.smoothstep(.5-.5*cos(t*.34+i*2),.13,.85);
+    function neighbor(x,y,z,angle,task,line=-1,size=.88){
+      const p=person(moving,task,true),{body,head,limbs}=p.userData;
+      p.scale.setScalar(size);p.rotation.y=angle;
+      const phase=serial*1.7;
+      actions.push(t=>{
+        const pulse=sin(t*1.4+phase),arrival=line<0?.5+.5*pulse:lift(t,line);
+        const step=task==='wave'?.34*(1-arrival):0;
+        p.position.set(x-step*sin(angle),y,z-step*cos(angle));
+        head.rotation.x=task==='child'?-.78:task==='watch'?.61:.16+.13*pulse;
+        body.rotation.x=task==='tend'?.36+.23*pulse:task==='watch'?.27:.05;
+        for(const {s,arm,elbow,hip} of limbs){
+          if(task==='wave')hip.rotation.x=s*.19*sin(step*18);
+          arm.rotation.x=-.49;elbow.rotation.x=-.56;
+          if(task==='watch'||task==='tend'||task==='paint'||task==='elder'||task==='baker'){
+            arm.rotation.x=-1.04+.23*pulse;
+            elbow.rotation.x=-.38+.24*sin(3*t+phase);
+          }
+          if(task==='elder'){
+            const reach=.5+.5*sin(t*1.12+angle);
+            body.rotation.x=.13+.43*reach;
+            arm.rotation.x=s>0?-.8-.85*reach:-.7;
+          }
+          if(task==='child'||(s===1&&(task==='wave'||task==='watch'))){
+            arm.rotation.z=s*(.21+arrival*1.86);
+            elbow.rotation.z=s*arrival*(.66+.55*sin(t*5+phase));
+          }
+        }
+      });
+      return p;
+    }
+
+    // Bough-Nest Commons. Rope collars follow the flare of the south root.
+    for(const [y,r] of [[3.4,6.55],[3.66,6.48],[5.2,6.1],[5.46,6.05]]){
+      part(fixed,hoop,rope,10,y,-14,r*2.12,r*2.12,2.1).rotation.x=PI/2;
+    }
+    const floors=[[10,6.4,-3.9,.05],[11,9.65,-3.8,-.07],[9.8,12.9,-3.95,.07],[10.7,16.15,-3.8,-.06]];
+    for(const s of [-1,1]){
+      beam(fixed,bark,10+s*1.7,3.52,-7.7,10+s*2.4,6.27,-1.6,.34);
+      beam(fixed,wood,10+s*1.7,5.34,-8,10+s*2.4,6.27,-4.8,.38);
+    }
+    floors.forEach(([x,y,z,a],i)=>{
+      const home=joint(fixed,x,y,z);home.rotation.y=a;
+      const roof=[0xb85538,0x51817b,0xbe663b,0x40716c][i];
+      box(home,wood,0,-.13,0,6.8,.26,4.8,cedar);
+      box(home,0xfff5dc,0,1.39,0,5.35,2.77,3.28,plaster);
+      for(const s of [-1,1]){
+        box(home,wood,0,1.37,s*1.66,.89,2.62,.13,cedar);
+        oval(home,brass,.29,1.14,s*1.75,.1,.1,.1);
+        for(const h of [.22,2.45])box(home,bark,0,h,s*1.66,5.55,.15,.13);
+        for(const k of [-1,1]){
+          box(home,bark,s*2.65,1.4,k*1.64,.2,2.87,.21);
+          beam(home,honey,s*2.62,1.93,k*1.6,s*3.24,2.64,k*1.98,.16);
+          beam(home,wood,s*1.94,-.85,k*1.45,s*3.16,-.16,k*2.22,.21);
+        }
+        const bay=joint(home,s*1.57,1.38,1.84);
+        box(bay,wood,0,0,0,1.56,1.61,.56);
+        box(bay,0xffffff,0,0,.3,1.34,1.36,.06,pane);
+        for(const k of [-1,1])box(bay,bark,k*.235,0,.35,.057,1.4,.06);
+        box(bay,bark,0,.19,.35,1.4,.063,.06);
+        box(bay,honey,0,-.8,.09,1.77,.13,.8);
+        box(home,roof,0,2.82,s*1.17,6.43,.18,2.49,cedar).rotation.x=s*.185;
+        box(home,bark,0,2.56,s*2.37,6.6,.15,.17);
+        box(home,0xffffff,s*2.69,1.42,0,.07,1.32,1.7,pane);
+        box(home,bark,s*2.74,1.42,0,.08,1.39,.08);
+      }
+      // Rounded plank gallery with alternating stair openings.
+      for(let j=-10;j<=10;j++){
+        const u=j*.32,d=3.52-.085*u*u;
+        box(home,j%2?honey:0xb97340,u,-.081,(d+2)/2,.312,.16,d-2);
+        if(j%2===0){
+          post(home,bark,u,.43,d,.092,.95);
+          if(j<10&&!(Math.abs(j+1)===7)){
+            for(const h of [.44,.86])beam(home,h===.86?wood:rope,u,h,d,u+.64,h,3.52-.085*(u+.64)**2,h===.86?.1:.044);
+          }
+        }
+      }
+      herbs(home,-1.93,.87,3.2);lamp(home,2.68,1.97,2.38,.52);
+      beam(home,bark,2.68,2.59,2.38,2.68,2.27,2.38,.04);
+      neighbor(x-.74,y,z+2.84,-.36,i===2?'tend':'wave',i===3?0:-1);
+      if(i%2===0)neighbor(x+1.48,y,z+2.7,.48,'wave');
+      for(const side of [-1,1]){
+        for(let j=-2;j<=2;j++)post(home,wood,side*3.31,.42,j*1.17,.09,.91);
+        for(const h of [.42,.85])box(home,h===.85?wood:rope,side*3.31,h,0,.082,.072,4.79);
+      }
+      if(i<3){
+        const s=i%2?1:-1;
+        for(let j=0;j<=14;j++){
+          const u=j/14,X=10.4+s*(2.4-u*4.8),Y=y+3.25*u;
+          box(fixed,wood,X,Y-.075,.26,.36,.15,1.02);
+          if(j%2===0)post(fixed,bark,X,Y+.44,.75,.072,.92);
+          if(j===0||j===14)box(fixed,honey,X,Y-.09,-.57,1,.17,1.56);
+        }
+        for(const h of [-.17,.88])beam(fixed,h<0?wood:rope,10.4+s*2.4,y+h,.75,10.4-s*2.4,y+h+3.25,.75,h<0?.18:.061);
+      }
+    });
+    for(const s of [-1,1]){
+      const x=10.7+s*2.28;
+      for(let j=0;j<6;j++)box(fixed,j%2?0x946853:0xad856e,x+.055*s*j,19.16+j*.28,-4.6,.6,.3,.58);
+      box(fixed,bark,x+s*.3,20.78,-4.6,.81,.17,.78);
+      plume(x+s*.3,20.9,-4.6,1.13,3+s);herbs(fixed,x-s*.84,19.21,-3);
+    }
+    for(const x of [8.75,12.65])post(fixed,wood,x,19.75,-2.8,.08,1.53);
+    beam(fixed,rope,8.75,20.4,-2.8,12.65,20.4,-2.8,.036);
+    for(let j=0;j<6;j++){
+      const pin=joint(moving,9.1+j*.63,20.4,-2.8);
+      box(pin,[linen,0xbadad0,0xffcd99][j%3],0,-.41,0,.54,.83,.025,cloth);
+      actions.push(t=>pin.rotation.x=-.4+.32*sin(2.5*t+j*.71));
+    }
+    const cat=joint(moving,11.1,10.62,-.31),ginger=0xe48336;
+    oval(cat,ginger,0,.09,0,.84,.43,.41);
+    oval(cat,ginger,-.28,.19,.11,.4,.37,.34);
+    for(const s of [-1,1]){
+      part(cat,cone,ginger,-.28+s*.13,.39,.1,.14,.17,.14);
+      box(cat,bark,-.28+s*.075,.19,.267,.076,.016,.018);
+    }
+    const tail=joint(cat,.37,.12,.11);
+    for(let j=0;j<6;j++)oval(tail,j===5?linen:j%2?ginger:0xb55621,-j*.083,-.09*sin(.61*j),.09,.155,.107,.11);
+    actions.push(t=>tail.rotation.z=.24*sin(t*2.3));
+
+    // Seven existing circular decks, ordered by the embedded cottage numbers.
+    const decks=[[-8,21,-18,4.65],[6,23,-9,4.91],[21,19,-12,4.39],[31,23,-18,4.65],
+      [21,32,-20,4.91],[-3,32,-23,4.39],[7,37,-27,4.65]];
+    decks.forEach(([x,y,z,r],i)=>{
+      const loft=joint(fixed,x,y,z);
+      neighbor(x-.83,y,z+r-.62,-.24,i%4===0?'tend':'wave',i===1?1:i===2?2:-1);
+      const trade=i%4;
+      if(trade===0||trade===2){
+        for(const s of [-1,1]){
+          part(loft,hoop,trade?brass:jade,0,1.19,r-1.18+s*.44,4.48,4.38,2);
+          if(!trade)box(loft,0xb1e8de,s*.98,2.83,r-1.19,2.35,.055,1.03).rotation.z=-s*.53;
+        }
+        if(!trade){
+          herbs(loft,-1.26,.88,r-.17);
+          for(const s of [-1,1]){
+            post(loft,rope,s*1.73,2.09,r-.76,.032,.81);
+            post(loft,clayRed,s*1.73,1.66,r-.76,.43,.32);
+            for(let j=-3;j<=3;j++)oval(loft,moss,s*1.73+j*.092,1.57,r-.52,.13,.74,.14).rotation.z=j*.24;
+          }
+        }else{
+          post(loft,brass,0,3.96,r-1.23,.073,1.37);
+          const vane=joint(moving,x,y+4.48,z+r-1.23);
+          box(vane,brass,0,0,0,1.78,.067,.08);
+          part(vane,cone,brass,.93,0,0,.36,.5,.36).rotation.z=-PI/2;
+          box(vane,red,-.72,.05,0,.4,.42,.075);
+          actions.push(t=>vane.rotation.y=t*.47+sin(.83*t));
+        }
+      }else if(trade===1){
+        for(let j=-4;j<=4;j++){
+          const h=2.58+.028*j*j;
+          if(j<4)beam(loft,rope,j*.58,h,r-.95,(j+1)*.58,2.58+.028*(j+1)**2,r-.95,.035);
+          lamp(loft,j*.58,h-.31,r-.95,.49,j%2?0xff8651:0xffdc81);
+        }
+      }else{
+        // Turn the jetty east of the low fork at (30,24,-10).
+        loft.rotation.y=.28;
+        for(let j=0;j<16;j++)box(loft,j%2?honey:wood,0,-.13,4.37+j*.292,3.53,.24,.283);
+        for(const s of [-1,1]){
+          post(loft,bark,s*1.48,.61,8.62,.19,1.69);lamp(loft,s*1.48,1.66,8.62,.56);
+          beam(loft,wood,s*1.43,-.28,8.62,s*1.43,-2,3,.21);
+          for(let j=0;j<4;j++)part(loft,hoop,rope,s, .06+j*.055,5.55,.68,.68,.83).rotation.x=PI/2;
+        }
+        post(loft,bark,1.58,1.56,5,.22,3.36);
+        beam(loft,wood,1.58,3,5,1.58,3.58,7.84,.18);
+        beam(loft,wood,1.58,1.74,5,1.58,3.44,7.08,.15);
+        post(loft,rope,1.58,2.83,7.76,.045,1.42);
+        part(loft,hoop,brass,1.58,2.04,7.76,.32,.32,1);
+      }
+    });
+
+    // Front shortcuts below the baked galleries. The anchors stay still.
+    function footbridge(from,to){
+      const start=new V(...from),end=new V(...to),span=end.clone().sub(start);
+      const yaw=atan2(span.x,span.z),n=24,length=Math.hypot(span.x,span.z)/n;
+      for(let j=0;j<n;j++){
+        const u=(j+.5)/n,belly=sin(PI*u),p=start.clone().lerp(end,u);
+        const plank=joint(moving,p.x,p.y-.88*belly,p.z);
+        plank.rotation.set(-Math.atan((span.y-.88*PI*cos(PI*u))/(n*length)),yaw,0,'YXZ');
+        box(plank,j%2?honey:wood,0,-.06,0,1.13,.11,length);
+        for(const s of [-1,1]){
+          for(const h of [-.11,.81])box(plank,rope,s*.49,h,0,.054,.054,length*1.26);
+          if(j%3===0)post(plank,rope,s*.49,.38,0,.04,.88);
+        }
+        if(j===0||j===n-1)lamp(plank,.49,1.07,0,.41);
+        actions.push(t=>{
+          plank.rotation.z=.052*belly*sin(1.6*t+start.x);
+          plank.position.x=p.x+.09*belly*sin(1.6*t+start.x);
+        });
+      }
+    }
+    footbridge([9,23,-5.22],[19,19,-8.16]);
+    footbridge([23.9,19,-8.86],[29.2,23,-13.75]);
+
+    // A · Open cedar flumes step down the east root to the overshot wheel.
+    const outlet=millstream.source;
+    const run=[[18.1,18.8,-8.76],[15.76,16.9,-7],[15.76,12,-7],[15.7,10,-3],
+      [15.7,7,-3],[16,5.3,3],[16.7,3.7,9],[outlet.x,outlet.y+2.82,outlet.z-.36],
+      [outlet.x,outlet.y+1.95,outlet.z-.36]].map(a=>new V(...a));
+    for(let i=1;i<run.length;i++){
+      const a=run[i-1],b=run[i],d=b.clone().sub(a),len=d.length();
+      if(Math.hypot(d.x,d.z)>.1){
+        const flume=joint(fixed,...a.toArray());
+        flume.rotation.set(-Math.asin(d.y/len),atan2(d.x,d.z),0,'YXZ');
+        box(flume,wood,0,-.09,len/2,.52,.13,len,cedar);
+        box(flume,0x66cacc,0,0,len/2,.32,.047,len);
+        for(const s of [-1,1]){
+          box(flume,honey,s*.23,.023,len/2,.1,.19,len,cedar);
+          for(let k=0;k<7;k++)oval(flume,moss,s*.23,.116,len*(k+.5)/7,.16,.1,.31);
+        }
+        box(flume,0x97a750,0,-.07,len-.27,.34,.19,.69);
+        for(const z of [len-.62,len-.11])box(flume,rope,0,-.09,z,.54,.26,.05);
+      }
+      for(let j=0;j<6;j++){
+        const drop=oval(moving,0xbfffff,0,0,0,.091,.19,.09);
+        drop.quaternion.setFromUnitVectors(drop.up,d.clone().normalize());
+        actions.push(t=>drop.position.lerpVectors(a,b,(t*3.2/len+j/6)%1));
+      }
+    }
+    for(const {x,y,z} of [run[3],run[5],run[6]]){
+      post(fixed,wood,x,y/2-.09,z,.18,y);
+      beam(fixed,wood,x,y-1.3,z,x,y-.63,z+1.6,.14);
+    }
+
+    // B · Each lift reverses only after a dwell at both landing posts.
+    function wicker(p){
+      for(let j=0;j<6;j++)post(p,j%2?honey:rope,0,j*.056,0,.61+.03*j,.057);
+      for(let j=0;j<14;j++){
+        const a=j*tau/14;
+        beam(p,wood,.31*sin(a),0,.31*cos(a),.39*sin(a),.31,.39*cos(a),.026);
+      }
+    }
+    const lines=[[-17.25,8.59,8.2,16.15,-.78],[-.68,.03,5.4,23,-3.88],[14,8,20.56,19,-7.42]];
+    lines.forEach(([x,z,X,Y,Z],i)=>{
+      const base=new V(x,2.04,z),top=new V(X,Y+2.01,Z);
+      beam(fixed,rope,...base.toArray(),...top.toArray(),.055);
+      for(const at of [base,top]){
+        post(fixed,bark,at.x+.35,at.y-1,at.z,.14,2.17);
+        box(fixed,wood,at.x+.15,at.y,at.z,.66,.14,.16);
+        const pulley=joint(moving,at.x,at.y,at.z);
+        part(pulley,hoop,brass,0,0,0,.5,.5,1.44);
+        for(let j=0;j<3;j++)box(pulley,brass,0,0,0,.43,.042,.078).rotation.z=j*PI/3;
+        actions.push(t=>pulley.rotation.z=lift(t,i)*39);
+      }
+      const cargo=joint(moving);
+      wicker(cargo);
+      for(const s of [-1,1]){
+        beam(cargo,rope,s*.36,.26,0,0,1.08,0,.035);
+        oval(cargo,0xf3ac42,-.12,.41,s*.12,.24,.23,.44).rotation.y=.71;
+      }
+      post(cargo,jade,.18,.44,.07,.22,.36);post(cargo,brass,.18,.64,.07,.23,.06);
+      lamp(cargo,0,.71,-.23,.25);
+      actions.push(t=>{cargo.position.lerpVectors(base,top,lift(t,i));cargo.position.y-=1.08});
+    });
+
+    // C · Baked balloons, burners, riders and mail share a single displacement.
+    for(const [i,bounds] of passengerSpots.entries()){
+      const phase=i+2,center=bounds.getCenter(new V()),crew=joint(moving);
+      const pilot=neighbor(0,0,0,.35,'pilot',-1,.77);
+      crew.add(pilot);
+      const mail=joint(crew,.34,.38,.33);mail.scale.setScalar(.62);wicker(mail);
+      for(let j=0;j<3;j++)box(mail,linen,.14*j-.14,.43,0,.12,.36,.36).rotation.z=.17*j;
+      const scarf=joint(crew,0,.95,0);
+      oval(scarf,red,0,0,0,.46,.13,.39);
+      box(scarf,red,-.37,0,0,.59,.12,.068);
+      actions.push(t=>{
+        scarf.rotation.z=.19*sin(t*4+phase);
+      });
+      scenicBalloons.push({part:crew,origin:new V(center.x-.34,bounds.min.y,center.z),phase});
+    }
+    actions.push(t=>{
+      for(const {part,origin,phase} of scenicBalloons){
+        const u=THREE.MathUtils.smoothstep(.5-.5*cos(t*.079+phase*1.43),.045,.955);
+        part.position.copy(origin);
+        if(phase===2){part.position.x+=3*u;part.position.z+=5+6*u;part.position.y+=13*u}
+        if(phase===3){part.position.x-=15*u;part.position.z+=1.7+11*u}
+        if(phase===4){part.position.x+=2.7+3*u;part.position.z+=1+14*u;part.position.y+=.58}
+        if(phase===5){part.position.x-=10*u;part.position.z+=26*u}
+        part.position.y+=3.2*sin(PI*u)+.13*sin(t*1.4+phase);
+      }
+    });
+
+    // Hearth, workbench, shade and bridge.
+    const winch=joint(moving,-16.9,1.21,8.59);
+    part(winch,hoop,brass,0,0,0,.57,.57,1.6);
+    box(winch,wood,0,0,0,.57,.064,.08);
+    box(winch,honey,.24,0,.13,.074,.074,.26);
+    actions.push(t=>winch.rotation.z=lift(t,0)*48);
+    const oven=site(-19.29,8.62);
+    oval(oven,0x987b67,0,.89,0,1.66,1.86,1.34);
+    for(let j=0;j<9;j++){
+      const a=j*PI/8;
+      box(oven,j%2?0xb98e6c:0xd8b392,.53*cos(a),.71+.53*sin(a),.57,.23,.212,.3).rotation.z=a;
+    }
+    oval(oven,bark,0,.73,.655,.92,.94,.14);
+    oval(oven,0xff8524,0,.71,.72,.73,.69,.12,pane);
+    box(oven,wood,0,.58,.86,1.34,.13,.68);
+    for(const s of [-1,1])oval(oven,honey,s*.24,.74,.94,.39,.24,.48);
+    post(oven,0x825743,0,1.81,0,.38,.91);plume(-19.29,2.3,8.62,.74,2);
+    const baker=neighbor(-17.78,.1,9.12,2.36,'baker');
+    const loaf=oval(baker.userData.limbs[1].elbow,0xffba58,0,-.32,0,.34,.21,.23);
+    actions.push(t=>{
+      const away=lift(t,0);
+      baker.rotation.y=2.36+2.38*away;loaf.scale.setScalar(.32*away+.01);
+    });
+    neighbor(-16.34,.1,9.18,1.9,'child',-1,.62);
+    const bench=site(3.73,10.79);
+    box(bench,wood,0,.44,0,.72,.88,.68);
+    box(bench,honey,0,.82,.63,1.28,.12,.51);
+    lamp(bench,.24,1.18,.63,.43);
+    const painter=neighbor(3.73,.35,10.79,0,'paint');
+    beam(painter.userData.limbs[1].elbow,bark,0,-.11,.17,0,-.47,-.09,.03);
+    for(const x of [.9,2.7])post(bench,0xb99c54,x,1,0,.092,2);
+    box(bench,rope,1.8,1.94,0,2.13,.076,.084);
+    for(let j=0;j<3;j++)lamp(bench,1.26+j*.54,1.61,0,.47,j===1?0xff8961:0xffcf77);
+
+    const table=joint(fixed,28.76,0,4.14);
+    box(table,wood,0,.22,0,.75,.44,.72);
+    box(table,honey,0,.48,0,1.29,.12,1.06);
+    box(table,0xe8b664,0,.57,0,.79,.06,.79);
+    for(let j=-4;j<=4;j++){
+      box(table,bark,j*.085,.603,0,.008,.006,.68);
+      box(table,bark,0,.603,j*.085,.68,.006,.008);
+    }
+    for(const [j,k] of [[0,0],[1,0],[0,1],[2,-1],[-1,1],[1,1],[2,2],[-1,-2],[0,-2]]){
+      post(table,(j+k)%2?linen:0x242234,j*.085,.623,k*.085,.072,.036);
+    }
+    for(const s of [-1,1]){
+      oval(table,red,s*.97,.11,0,.8,.24,.77);
+      neighbor(28.76+s*.97,-.22,4.14,-s*PI/2,'elder');
+      post(table,jade,s*.51,.63,s*.29,.17,.19);
+      post(table,wood,s*.51,.73,s*.29,.14,.01);
+      plume(28.76+s*.51,.74,4.14+s*.29,.21,s+2);
+    }
+    const watcher=neighbor(-1.32,ground(-1.32,49),49,PI/2,'watch',-1,1);
+    actions.push(()=>watcher.rotation.y=atan2(boat.position.x+1.32,boat.position.z-49));
+  }
+  makeTreehouseEcosystem();
+
+  const outdoors=new THREE.Group();
+  outdoors.name='LivingVillageLife · Treehouse Ecosystem';scene.add(outdoors);
   fixed.updateMatrixWorld();
   const updates=[],billboard=new THREE.Matrix4(),center=new THREE.Vector3(),scale=new THREE.Vector3();
   for(const {shape,mat,items} of batches.values()){
@@ -13684,10 +14055,13 @@ const LivingVillageLife=(()=>{
         mesh.instanceMatrix.needsUpdate=true;
       });
     }
-    scene.add(mesh);
+    outdoors.add(mesh);
   }
   let previous;
   return t=>{
+    outdoors.visible=(!inTent||movie.active)&&cam.position.y>=lakeY-.05;
+    for(const {part} of scenicBalloons)part.visible=outdoors.visible;
+    if(!outdoors.visible){previous=undefined;return}
     if(movie.active&&!movie.playing&&t===previous)return;
     previous=t;
     aura.opacity=.23+.72*Math.max(atmos.night.value,.61*atmos.twilight.value);
