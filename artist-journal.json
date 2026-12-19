@@ -1,5 +1,17 @@
 [
   {
+    "id": "entry-15",
+    "date": "2026-12-19",
+    "title": "Four-Seasons Living Ecosystem, Bough-Nest Commons & Cozy Oak Underworld",
+    "photo": "./artist-photos/2026-12-19-fourseasons-boughnest.jpg",
+    "photoCaption": "The 4-story Bough-Nest Commons stacked timber apartments nestled into the Great Oak, with waving balcony residents, rope walkways, pulley baskets, and hot-air balloon sky-ferries.",
+    "photoAfter": "./artist-photos/2026-12-19-fourseasons-winter-night.jpg",
+    "photoAfterCaption": "Act VIII Winter Lantern Night finale: snow-dusted roofs & glowing Bough-Nest windows, 56 rising sky lanterns, Crescent Moon, and the serene floating Sky-Gate.",
+    "notes": "Guided by Kuhn's Little-Prince-meets-Ghibli vision of a tiny, self-explanatory living ecosystem, we removed the dragon to leave the serene Sky-Gate alone in the clouds, decluttered the plaza, added a 360° phone virtual analog joystick, built the 4-story Bough-Nest Commons stacked apartments and A→B→C causal ecosystem (rain-troughs → waterwheel → pulley baskets → balloon sky-ferries), crafted one museum-grade Cozy Oak Underworld room beneath the oak roots, built a true Four Seasons engine, and directed & polished an 8-Act 144-second Four-Seasons Film across 4 live screening rounds.",
+    "command": "Stages 1–6C: Serene Sky-Gate (dragon removed), 360° phone virtual analog joystick, decluttered cedar/linen plaza, 4-story Bough-Nest Commons stacked apartments, lived-in treehouses & residents, A→B→C causal ecosystem, Cozy Oak Underworld pocket sanctuary, true Four Seasons shader engine, and 8-Act 144s Four-Seasons Film with 4-season score, upgraded 1-click Record Clip, and 3 screening-driven craft polish passes.",
+    "built": "8 verified passes (Stages 1–5A + Passes 6A–6C, 0 console/WebGL errors, 2/2 pytest passed each pass): Serene Sky-Gate, phone virtual joystick, Bough-Nest Commons, A→B→C ecosystem, Cozy Oak Underworld, Four Seasons engine, and 8-Act 144s Four-Seasons Film (?v=fourseasons)."
+  },
+  {
     "id": "entry-14",
     "date": "2026-12-19",
     "title": "Finale: Crescent Moon, Shooting Stars, Soundscape & Launch README",
