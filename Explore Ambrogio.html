@@ -112,6 +112,9 @@ body.filming>:is(header,footer,.avatar-tags,.village-people){opacity:0;pointer-e
 #mood section{position:absolute;top:calc(100% + 6px);left:0;padding:12px;width:212px}
 #mood select{display:block;width:100%;margin:0 0 10px;color:#192343;font-size:16px}
 #mood label{display:inline-flex;align-items:center;gap:4px;width:48%;cursor:pointer;min-height:30px}
+#mood .seasons{display:flex;gap:2px;margin-bottom:5px}
+#mood .seasons button{flex:1;padding:6px 0;min-width:0;font:600 11px system-ui;border:0;border-radius:7px;background:#ffffff14;color:inherit;cursor:pointer}
+#mood .seasons button[aria-pressed=true]{background:#ffcf89;color:#20233c}
 #mood input{accent-color:#ffca75}
 #mood .layers{display:flex;justify-content:space-between;border-top:1px solid #ebcb924d;margin-top:3px;padding-top:3px}
 #mood .layers label{width:auto;font-size:11px}
@@ -310,6 +313,87 @@ const materials=g.materials.map(m=>{
   return new THREE.MeshStandardMaterial({map:t?textures[source]:null,vertexColors:!t,flatShading:true,
     ...surface,alphaTest:m.alphaCutoff||0,side:THREE.DoubleSide});
 });
+// Seasons share one set of mutable uniforms, including across material variants.
+const weights=new THREE.Vector4(1,0,0,0),seasonUniforms={uSeason:{value:weights},uWinter:{value:0}};
+const seasons=(()=>{
+  const names=['spring','summer','autumn','winter'];
+  let choice=0,seasonPos=0,film=false;
+  function parse(v){
+    if(typeof v==='string')v=names.indexOf(v.toLowerCase());
+    if(!Number.isFinite(v)||v<0||v>4)throw new RangeError('Expected a season name or 0–4');
+    return v%4;
+  }
+  function apply(v){
+    seasonPos=v;
+    const i=Math.floor(v),f=v-i,w=f*f*(3-2*f);
+    weights.set(0,0,0,0).setComponent(i,1-w).setComponent((i+1)%4,w);
+    seasonUniforms.uWinter.value=weights.w;
+  }
+  try{choice=parse(Number(localStorage.getItem('villageSeason')))}catch{}
+  apply(choice);
+  return {
+    get choice(){return choice},
+    set(v){
+      choice=parse(v);
+      if(!film&&typeof v==='number')apply(choice);
+      try{localStorage.setItem('villageSeason',String(choice))}catch{}
+      showSeason();
+    },
+    setFilmSeason(v){apply(parse(v));film=true},
+    clearFilmSeason(){film=false;apply(choice)},
+    current(){return {name:names[Math.round(seasonPos)%4],value:seasonPos,weights:weights.toArray()}},
+    tick(dt){
+      if(film||choice===seasonPos)return;
+      let d=choice-seasonPos;
+      if(Math.abs(d)>2)d-=Math.sign(d)*4;
+      const step=dt*.92;
+      apply(Math.abs(d)<=step?choice:(seasonPos+Math.sign(d)*step+4)%4);
+    }
+  };
+})();
+
+// Chain wind, painted textures and lantern patches. Keep the original key even
+// when Three derives it from onBeforeCompile.toString().
+function seasonSurface(mat,kind='snow'){
+  const original=mat.onBeforeCompile,key=mat.customProgramCacheKey();
+  mat.customProgramCacheKey=()=>key+'-season-'+kind;
+  mat.onBeforeCompile=function(shader,renderer){
+    original.call(this,shader,renderer);
+    Object.assign(shader.uniforms,seasonUniforms);
+    const palette={
+      oak:`
+        float wash=.5+.27*sin(dot(seasonPoint,vec3(.35,.24,-.21)))+.22*sin(seasonPoint.z*.59+seasonPoint.y*.41);
+        vec3 flame=mix(vec3(.64,.019,.009),vec3(.94,.165,.015),smoothstep(.16,.56,wash));
+        flame=mix(flame,vec3(1.,.61,.052),smoothstep(.54,.88,wash));
+        diffuseColor.rgb=lightness*(uSeason.x*vec3(.39,.68,.078)+uSeason.y*vec3(.043,.31,.088)
+          +uSeason.z*flame+uWinter*vec3(.39,.51,.49));`,
+      meadow:`
+        diffuseColor.rgb=lightness*(uSeason.x*vec3(.29,.48,.085)+uSeason.y*vec3(.064,.295,.085)
+          +uSeason.z*vec3(.58,.32,.063)+uWinter*vec3(.51,.59,.62));`,
+      grove:`
+        float pink=smoothstep(.0,.11,diffuseColor.b-diffuseColor.g*.45);
+        vec3 spring=mix(vec3(.42,.67,.086)*lightness,diffuseColor.rgb*vec3(1.2,1.,1.04),pink);
+        vec3 fall=mix(vec3(1.,.58,.025),vec3(.83,.023,.018),pink);
+        diffuseColor.rgb=spring*uSeason.x+lightness*(uSeason.y*vec3(.05,.36,.083)+uSeason.z*fall+uWinter*vec3(.49,.58,.58));`,
+      drift:`
+        float gold=step(.42,diffuseColor.g)*step(diffuseColor.b,.46);
+        diffuseColor.rgb=uSeason.x*mix(vec3(1.,.31,.49),vec3(1.,.7,.77),gold)+uSeason.y*diffuseColor.rgb
+          +uSeason.z*mix(vec3(.92,.021,.006),vec3(1.,.51,.012),gold);`
+    };
+    shader.fragmentShader='uniform vec4 uSeason; uniform float uWinter;\n'+shader.fragmentShader.replace('#include <normal_fragment_maps>',`
+      #include <normal_fragment_maps>
+      {
+        vec3 seasonPoint=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
+        float lightness=.24+1.9*dot(diffuseColor.rgb,vec3(.27,.61,.12));
+        ${palette[kind]||''}
+        ${kind==='drift'?'':`
+        vec3 worldNormal=inverseTransformDirection(normal,viewMatrix);
+        float flurry=sin(dot(seasonPoint,vec3(2.9,.7,3.4)))*sin(seasonPoint.z*6.7-seasonPoint.x*4.2);
+        float blanket=uWinter*smoothstep(.45,.82,worldNormal.y)*(.93+.07*flurry);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.83,.903,.985)+.031*flurry,blanket);`}
+      }`);
+  };
+}
 const bridgeGlow={value:0},goldNight={value:0};
 function gildedMountainMaterial(){
   const material=new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.28,metalness:.45,side:THREE.DoubleSide});
@@ -449,6 +533,7 @@ for(const mesh of g.meshes){if(['Priest','Teacher','Pupil','Blacksmith'].include
    part.material=gildedMountainMaterial();part.name=mesh.name;part.geometry.computeBoundingBox();goldMeshes.push(part);
  }
  if(materials[primitive.material].map && ['Ancient oak','Oak crown'].includes(mesh.name) && g.images[g.textures[g.materials[primitive.material].pbrMetallicRoughness.baseColorTexture.index].source].name==='bark')woodMeshes.push(part);
+ if(mesh.name==='Bridge of lotus lanterns'||mesh.name==='Gilded mountain ridges')seasonSurface(part.material);
  if(mesh.name.startsWith('Passenger balloon ')&&mesh.name!=='Passenger balloon 1'){
    if(mesh.name==='Passenger balloon 4')part.position.copy(easternDrift);
    scenicBalloons.push({part,origin:part.position.clone(),phase:Number(mesh.name.split(' ').pop())});
@@ -593,6 +678,7 @@ function gorgeGranite(){
       float dry=smoothstep(-47.5,-45.4,cliff.y+patchiness);
       diffuseColor.rgb=mix(slate,moss,turf*dry)*(.68+.56*grain)*mix(.39,1.,dry);`);
   };
+  seasonSurface(stone);
   return stone;
 }
 
@@ -686,6 +772,7 @@ function makeGorge(){
     }
   }
 
+  seasonSurface(needles.material);
   const pads=batch('Water lilies',new THREE.CylinderGeometry(1,1,.045,14,1,false,0,5.94),new THREE.MeshStandardMaterial({color:0x589950}),240);
   const petals=batch('Dawn lotus',new THREE.SphereGeometry(1,6,4),new THREE.MeshStandardMaterial({color:0xffb8bf,emissive:0xfd7651}),384);
   const reeds=batch('Reed beds',new THREE.ConeGeometry(.045,1,4),new THREE.MeshStandardMaterial({color:0x97aa45}),960);
@@ -726,6 +813,8 @@ function makeGorge(){
   }
   for(let i=0;i<7;i++)bank(-42+14*i,-7-9*(i%2),36+4*sin(i),36,true);
   return time=>{
+    petals.material.color.setRGB(1,.48-.31*weights.y,.54-.16*weights.y);
+    petals.material.emissiveIntensity=.18+.57*weights.y;
     for(const {puff,ribbon,x,y,z,w,phase} of mist){
       if(ribbon){
         puff.visible=movie.active&&time>97;
@@ -1361,6 +1450,9 @@ const mood=document.createElement('details');mood.id='mood';mood.className='sky-
 mood.innerHTML=`<summary aria-label="Mood and weather"><span></span></summary><section>
   <select aria-label="Mood"><option>Lantern Night</option><option>Golden Hour</option><option>Cerulean Day</option>
     <option>Misty Dawn</option><option>Live Cycle</option><option>Rainy Dusk</option></select>
+  <div class="seasons" role="group" aria-label="Season">
+    <button>Spring</button><button>Summer</button><button>Autumn</button><button>Winter</button>
+  </div>
   <label><input type="checkbox"> Rain</label><label><input type="checkbox"> Snow</label>
   <div class="layers" role="group" aria-label="Ambient sound">
     <label><input type="checkbox" checked> Water</label>
@@ -1369,6 +1461,13 @@ mood.innerHTML=`<summary aria-label="Mood and weather"><span></span></summary><s
   </div></section>`;
 document.querySelector('header').append(mood,skyClock);
 const moodSelect=mood.querySelector('select'),[rainToggle,snowToggle,waterToggle,chimesToggle,musicToggle]=mood.querySelectorAll('input');
+const seasonButtons=mood.querySelectorAll('.seasons button');
+function showSeason(){
+  seasonButtons.forEach((button,i)=>button.setAttribute('aria-pressed',i===Math.round(seasons.choice)%4));
+}
+seasonButtons.forEach(button=>button.onclick=()=>seasons.set(button.textContent));
+showSeason();
+window.villageSeasons=seasons;
 const moodTimes=[252000,202000,100000,6000,null,206000];
 try{
   const saved=JSON.parse(localStorage.getItem('villageMood'));
@@ -1462,20 +1561,26 @@ const postGeometry=new THREE.BufferGeometry();
 postGeometry.setAttribute('position',new THREE.Float32BufferAttribute(bridgePosts,3));
 postGeometry.setAttribute('spark',new THREE.BufferAttribute(new Float32Array(bridgePosts.length/3).fill(1),1));
 const postHalos=new THREE.Points(postGeometry,haloMaterial);postHalos.name='Bridge lamplight';scene.add(postHalos);
-const moteCount=110,motePos=new Float32Array(moteCount*3),moteSeed=new Float32Array(moteCount*3);
+const moteCount=350,motePos=new Float32Array(moteCount*3),moteSeed=new Float32Array(moteCount*3);
 for(let i=0;i<moteCount;i++){
   const a=i*2.39996,rad=4+(i*37%42),band=i%5;
   const x=band===0?-3+Math.sin(a)*5:Math.cos(a)*rad,z=band===0?24+((i*17)%38):Math.sin(a)*rad;
   const y=band===1?10+(i*13%26):1.2+((i*19)%14)*.55;
   motePos[i*3]=x;motePos[i*3+1]=y;motePos[i*3+2]=z;
-  moteSeed[i*3]=(i*.618034)%1;moteSeed[i*3+1]=(i*.754878)%1;moteSeed[i*3+2]=(i*.56984)%1;
+  if(i>=110){
+    const stream=i%3===0,bridge=i%3===1;
+    motePos[i*3]=stream?19+3*Math.sin(a):bridge?-3+5*Math.cos(a):x*.79;
+    motePos[i*3+1]=.84+(i%13)*.18+(bridge?2.7:0);
+    motePos[i*3+2]=stream?-19+i*17%46:bridge?24+i*11%39:z*.68;
+  }
+  moteSeed[i*3]=(i*.618034)%1;moteSeed[i*3+1]=(i*.754878)%1+(i>=110?1:0);moteSeed[i*3+2]=(i*.56984)%1;
 }
 const moteGeo=new THREE.BufferGeometry();
 moteGeo.setAttribute('position',new THREE.BufferAttribute(motePos,3));
 moteGeo.setAttribute('aSeed',new THREE.BufferAttribute(moteSeed,3));
 const fireflies=new THREE.Points(moteGeo,new THREE.ShaderMaterial({
   transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
-  uniforms:{uTime:atmos.time,uNight:atmos.night,uTwilight:atmos.twilight,uPixelHeight:atmos.pixelHeight},
+  uniforms:{uSeason:seasonUniforms.uSeason,uTime:atmos.time,uNight:atmos.night,uTwilight:atmos.twilight,uPixelHeight:atmos.pixelHeight},
   vertexShader:`attribute vec3 aSeed;uniform float uTime,uNight,uTwilight,uPixelHeight;varying float vPulse,vKind;
   void main(){
     float t=uTime*(.55+aSeed.x*.55)+aSeed.y*6.2831;
@@ -1487,15 +1592,19 @@ const fireflies=new THREE.Points(moteGeo,new THREE.ShaderMaterial({
     gl_PointSize=clamp(sz,1.5,24.0);
     gl_Position=projectionMatrix*mv;
   }`,
-  fragmentShader:`uniform float uNight,uTwilight;varying float vPulse,vKind;
+  fragmentShader:`uniform vec4 uSeason;uniform float uNight,uTwilight;varying float vPulse,vKind;
   void main(){
     float r=length(gl_PointCoord-.5)*2.0;
     float core=pow(max(0.0,1.0-r),2.6);
     vec3 dayCol=vec3(1.0,.94,.72);
-    vec3 nightCol=mix(vec3(1.0,.78,.28),vec3(.92,1.0,.46),vKind);
+    vec3 nightCol=mix(vec3(1.0,.78,.28),vec3(.92,1.0,.46),fract(vKind));
     float nightness=max(uNight,uTwilight*.65);
     vec3 col=mix(dayCol,nightCol,nightness);
     float alpha=core*mix(.22,vPulse*.85,nightness);
+    if(vKind>=1.){
+      col=vec3(1.7,.85,.14);
+      alpha=core*vPulse*uSeason.y*nightness;
+    }else alpha*=1.-uSeason.w;
     gl_FragColor=vec4(col,alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -1549,7 +1658,7 @@ const sunDayPos=new THREE.Vector3(-50,105,55),sunDuskPos=new THREE.Vector3(-96,3
 const rimDayCol=new THREE.Color(0xcfe0ff),rimDuskCol=new THREE.Color(0xffb58a),rimNightCol=new THREE.Color(0x5d7bb8);
 const windows=materials.find(m=>m.map?.image===textures[g.images.findIndex(i=>i.name==='window')]?.image);
 if(windows?.map){windows.emissiveMap=windows.map;windows.emissive.setHex(0xdd9251);windows.emissiveIntensity=0}
-let lastPhase='',lastSky=-1;
+let lastPhase='',lastSky=-1,lastSeasonSky=-1,lastWinterSky=-1;
 const skyState={seconds:0,night:false,glow:0,twilight:0};
 function skyPhase(ms){
   const seconds=((ms/1000)%300+300)%300;
@@ -1811,6 +1920,9 @@ function lightVillage(ms,underwater){
   scene.background.copy(noon).lerp(dusk,twilight*.62).lerp(midnight,glow);
   scene.fog.color.copy(dayMist).lerp(warmMist,twilight).lerp(dusk,twilight*.40).lerp(nightMist,glow);
   sun.color.copy(daylight).lerp(sunset,twilight).lerp(moonlight,glow);
+  const dayHeat=(1-glow)*(1-twilight*.6);
+  sun.color.lerp(amberSun,dayHeat*(.21*weights.y+.46*weights.z)).lerp(deepMist,dayHeat*.16*weights.w);
+  scene.fog.color.lerp(amberMistColor,.47*weights.z*dayHeat).lerp(skyHorDay,.45*weights.w*dayHeat);
   const duskWeight=twilight*(1-glow);
   if(movie.active){
     scene.fog.color.lerp(dawnMist,dawn*.8).lerp(amberMistColor,sunsetMix*(1-glow)*.85);
@@ -1847,21 +1959,23 @@ function lightVillage(ms,underwater){
   shafts.visible=!indoors&&!underwater&&lowSun>0;
   shafts.material.uniforms.strength.value=.16*lowSun;
   const duskLight=seconds>194&&seconds<240 ? .86*THREE.MathUtils.smoothstep(twilight,.28,1) : 0;
-  hearthGlow.value=Math.max(glow,seconds>150 ? .76*duskWeight : 0);
+  hearthGlow.value=Math.max(glow,seconds>150 ? .76*duskWeight : 0)+.62*weights.w;
   burnerLight.opacity=hearthGlow.value*(.92+.08*Math.sin(atmos.time.value*9));
   floatLanterns(atmos.time.value,Math.max(glow,duskLight));
   flyFinale(movie.active?movie.time:0);
-  if(!movie.active&&!window.__artistFreeze&&ms-lastSky>=0 && ms-lastSky<85)return;
-  lastSky=ms;
+  if(!movie.active&&!window.__artistFreeze&&ms-lastSky>=0 && ms-lastSky<85&&lastSeasonSky===weights.z&&lastWinterSky===weights.w)return;
+  lastSky=ms;lastSeasonSky=weights.z;lastWinterSky=weights.w;
   atmos.skyTop.value.copy(skyTopDay).lerp(skyTopDusk,twilight).lerp(skyTopNight,glow);
   atmos.skyMid.value.copy(skyMidDay).lerp(skyMidDusk,twilight).lerp(skyMidNight,glow);
   atmos.skyHorizon.value.copy(skyHorDay).lerp(skyHorDusk,twilight).lerp(skyHorNight,glow);
   atmos.skyMid.value.lerp(dawnSky,dawn*.83).lerp(amberSky,sunsetMix*(1-glow)*.85);
   atmos.skyHorizon.value.lerp(dawnSun,dawn*.65).lerp(amberSun,sunsetMix*(1-glow)*.72);
+  atmos.skyHorizon.value.lerp(amberMistColor,dayHeat*.49*weights.z);
+  atmos.skyMid.value.lerp(skyHorDay,dayHeat*.55*weights.w);
   atmos.fogColor.value.copy(scene.fog.color);
   atmos.pixelHeight.value=r.domElement.height;
   for(let j=0;j<ridgeMats.length;j++)ridgeMats[j].color.copy(ridgeDay[j]).lerp(ridgeDusk[j],twilight).lerp(ridgeNight[j],glow);
-  if(windows?.map)windows.emissiveIntensity=glow*.88+twilight*(1-glow)*.32;
+  if(windows?.map)windows.emissiveIntensity=glow*.88+twilight*(1-glow)*.32+.86*weights.w;
   goldNight.value=glow;bridgeGlow.value=glow;postHalos.visible=night;
   haloMaterial.uniforms.intensity.value=glow;
   haloMaterial.uniforms.pixelHeight.value=r.domElement.height;
@@ -8683,20 +8797,27 @@ const phoneLayout=matchMedia('(max-width:700px), (pointer:coarse) and (max-heigh
 // Wrap a fixed world-space lattice around the camera so motion has parallax.
 function villageWeather(rain){
   const small=phoneLayout.matches;
-  const n=rain?(small?280:600):(small?160:360);
+  const nearCount=small?160:360,n=rain?(small?280:600):nearCount*3;
   const geo=new THREE.BufferGeometry(),points=new THREE.BufferAttribute(new Float32Array(n*(rain?6:3)),3);
   geo.setAttribute('position',points.setUsage(THREE.DynamicDrawUsage));
   const layer=rain?new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:0xc5dafa,opacity:.26,transparent:true,depthWrite:false})):
-    new THREE.Points(geo,new THREE.PointsMaterial({color:0xfffaff,size:.065,opacity:.76,transparent:true,depthWrite:false}));
-  layer.frustumCulled=false;layer.visible=false;scene.add(layer);
+    new THREE.Points(geo,new THREE.PointsMaterial({color:0xfffaff,size:.065,opacity:0,transparent:true,depthWrite:false}));
+  layer.frustumCulled=false;layer.visible=!rain;scene.add(layer);
   return (enabled,t)=>{
-    layer.visible=enabled;if(!enabled)return;
+    if(rain)layer.visible=enabled;
+    else{
+      // Keep the snow program resident through summer without drawing flakes.
+      layer.material.opacity=.76*enabled;
+      geo.setDrawRange(0,enabled?n:0);
+    }
+    if(!enabled)return;
     const p=cam.position,wrap=THREE.MathUtils.euclideanModulo;
     for(let i=0;i<n;i++){
       const wind=rain?t*1.3:t*.32+Math.sin(t+i)*.55;
-      const x=p.x+wrap(i*19.37+wind-p.x,32)-16;
-      const y=p.y+wrap(i*7.31-t*((rain?10:1)*(1+i%7*.058))-p.y,24)-12;
-      const z=p.z+wrap(i*11.83+t*.21-p.z,32)-16;
+      const span=rain||i<nearCount?32:144,height=span*.75;
+      const x=p.x+wrap(i*19.37+wind-p.x,span)-span*.5;
+      const y=p.y+wrap(i*7.31-t*((rain?10:1)*(1+i%7*.058))-p.y,height)-height*.5;
+      const z=p.z+wrap(i*11.83+t*.21-p.z,span)-span*.5;
       if(rain){points.setXYZ(i*2,x,y,z);points.setXYZ(i*2+1,x-.05,y+.46,z)}
       else points.setXYZ(i,x,y,z);
     }
@@ -8705,8 +8826,9 @@ function villageWeather(rain){
 }
 const villageRain=villageWeather(true),villageSnow=villageWeather(false);
 function animateRituals(now,underwater){
-  const outside=!movie.active&&!inTent&&!underwater;
-  villageRain(outside&&rainToggle.checked,now*.001);villageSnow(outside&&snowToggle.checked,now*.001);
+  const outside=!inTent&&!underwater&&!oakUnderworld.active();
+  fireflies.visible=narniaSnow.visible=outside;
+  villageRain(outside&&!movie.active&&rainToggle.checked,now*.001);
   rituals.visible=!movie.active;
   const smooth=THREE.MathUtils.smoothstep;
   for(let i=0;i<wishes.length;i++){
@@ -8942,12 +9064,13 @@ function animateCraft(t){
   votiveFlames.forEach((m,i)=>{m.scale.y=.092+.018*Math.sin(t*13+i)+.012*Math.sin(t*22);m.rotation.z=.16*Math.cos(t*9+i)});
   const light=Math.max(atmos.night.value,.61*atmos.twilight.value);
   gardenMist.opacity=light*.86;gardenGlass.emissiveIntensity=.16+light*2.5;
-  fallingLeaves.visible=cam.position.y>-3&&atmos.night.value<.5&&(!inTent||movie.active);
+  fallingLeaves.visible=cam.position.y>-3&&atmos.night.value<.5&&!inTent&&!oakUnderworld.active();
+  fallingLeaves.material.color.setRGB(1,.74-.54*weights.z,.87*weights.x+.04);
   if(!fallingLeaves.visible)return;
   for(let i=0;i<fallingLeaves.count;i++){
     const f=(i*.618+t*(.041+i%4*.008))%1,a=t*.83+i;
     leafPose.position.set(-22+i*17.32%32+f*6+Math.sin(a),.2+(1-f)*11,-13+i*9.87%34+1.6*Math.cos(a*.8));
-    leafPose.scale.set(.038,.011,.087).multiplyScalar(Math.sin(f*Math.PI)**.35);
+    leafPose.scale.set(.038,.011,.087).multiplyScalar((1-weights.w)*Math.sin(f*Math.PI)**.35);
     leafPose.rotation.set(a*.7,a*1.62,.7*Math.sin(2*a));leafPose.updateMatrix();fallingLeaves.setMatrixAt(i,leafPose.matrix);
   }
   fallingLeaves.instanceMatrix.needsUpdate=true;
@@ -11213,6 +11336,7 @@ function makeSkyBellGrove(){
   // crown a scalloped silhouette, then break its outline with loose blossoms.
   const trunk=new THREE.CylinderGeometry(.68,1,1,7),leaf=new THREE.CircleGeometry(1,8,.55,2.04);
   const foliage=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.91});
+  seasonSurface(foliage,'grove');
   function canopy(pink,detail){
     const geo=new THREE.IcosahedronGeometry(1,detail),{position:p,normal:n}=geo.attributes;
     const tint=new THREE.Color(),low=new THREE.Color(pink?0x883753:0xc97e1c),high=new THREE.Color(pink?0xffd4db:0xffdf73),rgb=[];
@@ -11299,7 +11423,8 @@ function makeSkyBellGrove(){
   }
   bake(mallet,striker);
 
-  const petals=new THREE.InstancedMesh(new THREE.SphereGeometry(1,6,4),matte,mobile?30:60);
+  const petals=new THREE.InstancedMesh(new THREE.SphereGeometry(1,6,4),matte.clone(),mobile?48:96);
+  seasonSurface(petals.material,'drift');
   petals.name='Sakura and ginkgo drift';petals.frustumCulled=false;
   petals.instanceMatrix.setUsage(THREE.DynamicDrawUsage);group.add(petals);
   const pose=new THREE.Object3D();
@@ -11411,11 +11536,12 @@ function makeSkyBellGrove(){
       w.position.set(.111*v*sin(5*v+t),v*.61,.061*v*cos(8*v-t));
       w.scale.setScalar(.1+.23*v);w.material.opacity=.29*sin(PI*v);
     }
+    petals.visible=!inTent&&!oakUnderworld.active();
     for(let j=0;j<petals.count;j++){
       const tree=trees[j%trees.length],p=j*2.41,v=(j*.618+t*(.071+.005*(j%7)))%1;
       pose.position.set(tree[0]+2.37*cos(p)+.79*sin(t*.73+p),.09+(1-v)*5.6*tree[2],tree[1]+2.21*sin(p)+.62*cos(t*.84+p));
       pose.rotation.set(t*1.5+p,p+t*.6,.69*sin(t*2+p));
-      const w=.074*min(1,.01+12*min(v,1-v));
+      const w=.094*(weights.x+weights.z)*min(1,.01+12*min(v,1-v));
       pose.scale.set(w,.139*w,j%2?.9*w:.56*w);pose.updateMatrix();petals.setMatrixAt(j,pose.matrix);
     }
     petals.instanceMatrix.needsUpdate=true;
@@ -11641,6 +11767,8 @@ function makeLivingMeadow(){
       outgoingLight+=diffuseColor.rgb*vec3(.62,.49,.18)*lightThrough*lightThrough*tip*(1.-grassNight);
       #include <opaque_fragment>`);
   };
+  seasonSurface(grass,'meadow');
+  seasonSurface(meadow,'meadow');
   const lawn=new THREE.InstancedMesh(geometry(blades,greens,tri),grass,mobile?1160:2560);
   lawn.name='Windblown grass and clover';lawn.receiveShadow=true;group.add(lawn);
   const pose=new THREE.Object3D(),green=new THREE.Color(0x739545),golden=new THREE.Color(0xc2bb54),color=new THREE.Color();
@@ -11683,8 +11811,8 @@ function makeLivingMeadow(){
   return (t,underwater)=>{
     group.visible=!underwater&&(!inTent||movie.active);
     if(!group.visible)return;
-    const day=1-smooth(max(atmos.night.value,atmos.twilight.value),.24,.93);
-    wings.visible=day>0;
+    const day=(1-smooth(max(atmos.night.value,atmos.twilight.value),.24,.93))*(1.24*weights.x+weights.y+.45*weights.z);
+    wings.visible=!inTent&&!oakUnderworld.active()&&max(atmos.night.value,atmos.twilight.value)<.93;
     if(!wings.visible)return;
     for(let i=0;i<wings.count/2;i++){
       const a=t*(.53+.043*(i%6))+i*2.4,b=2*a+.35*sin(a*.53),lift=3*a+i;
@@ -11814,6 +11942,9 @@ function makeMillstreamAndHearth(){
   }
   for(const [x,r,h,c] of [[0,.223,1.1,wood],[-.46,.245,.105,iron],[.46,.245,.105,iron],[.57,.14,.065,brass]])
     round(rotor,c,x,0,0,r,h).rotation.z=PI/2;
+  seasonSurface(grain);
+  seasonSurface(matte);
+  let angle=0,previousTime;
   bake(rotor,wheel);
   // Two bearings on the raised bank carry a short overhanging axle.
   round(mill,bark,-2.47,hub,0,.113,2.82).rotation.z=PI/2;
@@ -12135,7 +12266,10 @@ function makeMillstreamAndHearth(){
     aura.opacity=glow*(.39+.018*sin(t*5));
     fungi.emissiveIntensity=.04+glow*(.92+.071*sin(t*2));
     // At the bottom of the wheel negative rotation carries a paddle downstream.
-    const angle=t*speed;
+    // Integrate speed changes to avoid jumping by hours of wall-clock phase.
+    const delta=previousTime===undefined?0:t-previousTime;
+    angle=previousTime===undefined||delta<0||delta>1?t*speed:angle+delta*speed*(1-.69*weights.w);
+    previousTime=t;
     wheel.rotation.x=-angle;
     for(let i=0;i<drops.count;i++){
       const u=(angle/step+i*.618)%1,arc=sin(PI*u),size=.001+arc*(.012+.003*(i%4));
@@ -12145,7 +12279,7 @@ function makeMillstreamAndHearth(){
     }
     drops.instanceMatrix.needsUpdate=true;
   }
-  return {animate,hollow,source,beat:speed*blades};
+  return {animate,hollow,source,get beat(){return angle*blades}};
 }
 const millstream=makeMillstreamAndHearth();
 
@@ -12362,8 +12496,14 @@ function makeBridgeAndSkyLife(){
   leaf.indices.push(0,1,2,0,2,3,1,4,2,2,5,3,4,6,2,2,6,5);
   const leaves=craftInstances(group,leaf.geometry(),new THREE.MeshLambertMaterial({
     side:THREE.DoubleSide,vertexColors:true
-  }),mobile?80:160,(o,i,m)=>{
-    const src=i%3?crown:oak,gorge=i%4===0;
+  }),mobile?170:340,(o,i,m)=>{
+    if(i%2===0){
+      const bridge=i%4===0;
+      seeds.push({x:bridge?-9+rand()*7:-28+rand()*24,y:bridge?13:16,z:bridge?23+rand()*37:-6+rand()*24,
+        dx:bridge?6:14,dz:4,fall:bridge?11:15.7,rate:.067+.06*rand(),phase:rand(),size:.105+.085*rand()});
+      m.setColorAt(i,tint.setHex(i%8<4?0xe54725:0xffce43));return;
+    }
+    const src=i%3?crown:oak,gorge=i%8===1;
     let k;
     do{k=3*Math.floor(rand()*src.length/3)}while(i%5&&src[k+2]<-13);
     const x=src[k],y=src[k+1],z=src[k+2],floor=gorge?waterY+1:.27;
@@ -12372,6 +12512,7 @@ function makeBridgeAndSkyLife(){
       fall:y-floor,rate:(.86+rand()*.72)/(y-floor),phase:rand(),size:petal?.089:.108+rand()*.053});
     m.setColorAt(i,tint.setHex(petal?0xffe0d7:[0xb4c950,0xe4c853,0x98ad42][i%3]));
   });
+  seasonSurface(leaves.material,'drift');
   leaves.name='Oak leaves and blossom';leaves.frustumCulled=false;
   leaves.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 
@@ -12481,7 +12622,7 @@ function makeBridgeAndSkyLife(){
       }
       const dx=x-cam.position.x,dy=y-cam.position.y,dz=z-cam.position.z;
       const fade=smooth(min(f,1-f),0,.095)*smooth(dx*dx+dy*dy+dz*dz,1,10);
-      place(leaves,i,x,y,z,a*.84+.61*sin(2*a),a*(1+.13*(i%6)),.95*cos(1.42*a),max(.0001,b.size*fade));
+      place(leaves,i,x,y,z,a*.84+.61*sin(2*a),a*(1+.13*(i%6)),.95*cos(1.42*a),max(.0001,b.size*fade*(weights.x+1.24*weights.z+.22*weights.y)));
     }
     leaves.instanceMatrix.needsUpdate=true;
   }
@@ -12490,7 +12631,8 @@ function makeBridgeAndSkyLife(){
     if(!group.visible)return;
     const night=atmos.night.value,dusk=atmos.twilight.value;
     glints.visible=lanternLight.value>0;
-    drift(t);
+    leaves.visible=!inTent&&!oakUnderworld.active();
+    if(leaves.visible)drift(t);
     plumage.opacity=1-smooth(night,.4,.98);flock.visible=plumage.opacity>0;
     if(!flock.visible)return;
     plumage.color.setHex(0xffffff).lerp(rose,dusk*.68).multiplyScalar(1-.53*night);
@@ -13376,7 +13518,7 @@ function updateAudio(now){
     const d=millDelta.subVectors(millstream.source,ear).length();
     millDelta.applyQuaternion(millView.copy(cam.quaternion).invert());
     const near=Math.max(0,1-d/15)**2*(indoors||submerged?.06:1);
-    const beat=atmos.time.value*millstream.beat,catchWater=(.5+.5*Math.cos(beat))**4;
+    const beat=millstream.beat,catchWater=(.5+.5*Math.cos(beat))**4;
     millPan.pan.setTargetAtTime(millDelta.x/Math.max(1,d),t,.08);
     millSplash.gain.setTargetAtTime(waterToggle.checked?near*(.083+.16*catchWater):0,t,.066);
     millTimber.flt.frequency.setTargetAtTime(168+21*Math.sin(beat*.5),t,.09);
@@ -13651,6 +13793,7 @@ function VillageMovieDirector(){
   function stop(){
     if(!saved)return;
     if(recorder?.state==='recording')recorder.stop();
+    seasons.clearFilmSeason();
     oakUnderworld.setFilmIndoor(false);
     score.hush();skyClock.after(soundButton);
     playing=false;clearTimeout(timeout);ui.close();document.body.classList.remove('filming');
@@ -13849,8 +13992,8 @@ const LivingVillageLife=(()=>{
       const puff=part(moving,plane,linen,x,y,z,1,1,1,haze);
       actions.push(t=>{
         const u=(t/(size*3+1.4)+i/8+seed)%1,a=skyWind.value*1.6+seed+5*u;
-        puff.position.set(x+size*u*(u+.24*sin(a)),y+size*2.5*u,z+size*.23*u*cos(a));
-        puff.scale.setScalar(size*(.45+1.4*u)*sin(PI*u)**.45);
+        puff.position.set(x+size*u*(u+.24*sin(a)),y+size*(2.5+weights.w)*u,z+size*.23*u*cos(a));
+        puff.scale.setScalar(size*(.45+1.4*u)*(1+.38*weights.w)*sin(PI*u)**.45);
       });
     }
   }
@@ -14177,8 +14320,9 @@ const LivingVillageLife=(()=>{
       const g=c.createRadialGradient(256,270,20,256,270,340);
       g.addColorStop(0,'#fff6bb');g.addColorStop(1,'#dd7034');c.fillStyle=g;c.fillRect(0,0,512,512);
     })});
+    seasonSurface(cedar);
     pane.emissiveMap=pane.map;
-    actions.push(()=>pane.emissiveIntensity=.18+2.5*lanternLight.value);
+    actions.push(()=>pane.emissiveIntensity=.18+2.5*lanternLight.value+1.12*weights.w);
     function herbs(p,x,y,z){
       box(p,clayRed,x,y,z,1.18,.28,.39);
       box(p,0xed9261,x,y+.12,z,1.26,.08,.43);
@@ -14560,6 +14704,7 @@ const LivingVillageLife=(()=>{
     if(!outdoors.visible){previous=undefined;return}
     if(movie.active&&!movie.playing&&t===previous)return;
     previous=t;
+    haze.opacity=.33+.18*weights.w;
     aura.opacity=.23+.72*Math.max(atmos.night.value,.61*atmos.twilight.value);
     for(const animate of actions)animate(t);
     moving.updateMatrixWorld();
@@ -14636,6 +14781,7 @@ function updateVisitor(now,dt){
 }
 function frame(now){
   const dt=Math.min(.08,(now-last)/1000);last=now;
+  seasons.tick(dt);
   if(movie.active)movie.tick(now);
   else if(!composition)updateVisitor(now,dt);
   else if(composition.opening)draw();
@@ -14841,11 +14987,20 @@ function frame(now){
     lastAmbient=now;needsRender=true;
   }
   if(!document.hidden){
+    const outside=!inTent&&!oakUnderworld.active()&&cam.position.y>=lakeY-.05;
+    villageSnow(outside?Math.max(weights.w,Number(!movie.active&&snowToggle.checked)):0,movie.active?movie.time:now*.001);
     LivingVillageLife(movie.active?movie.time:now/1000);
     needsRender=true;
   }
   if(needsRender){focusSun();skyDome.position.copy(cam.position);oakUnderworld.render();placeAvatarNames();needsRender=false}
   requestAnimationFrame(frame);
+}
+for(const [i,m] of g.materials.entries()){
+  const texture=m.pbrMetallicRoughness.baseColorTexture;
+  if(!texture)continue;
+  const kind=g.images[g.textures[texture.index].source].name;
+  if(kind==='leaves')seasonSurface(materials[i],'oak');
+  if(kind==='tile'||kind==='bark'||kind==='paving')seasonSurface(materials[i]);
 }
 onresize=resize;resize();view(restoreVisit());persistVisit();
 if(new URLSearchParams(location.search).get('movie')==='1')window.villageMovie.start();
