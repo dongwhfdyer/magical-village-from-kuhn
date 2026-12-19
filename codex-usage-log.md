@@ -26,3 +26,4 @@
 | 2026-12-19 04:15 | `manual` | `entry-12` | **56.0%** | 44.0% | `2026-12-24 09:10:00` | 71.0% | Chapter 5: Eastern Meadow Lantern & Sky-Bell Grove (pavilion, clickable bronze bell, meditation cushions, sakura/ginkgo, footbridge) |
 | 2026-12-19 04:29 | `manual` | `entry-13` | **52.0%** | 48.0% | `2026-12-24 09:10:00` | 44.0% | Chapter 6: Grand Visual Polish (moonlit Aolong, oak uplight, kiosk backs, slate stepping stones, smooth sakura/ginkgo, camera framing) |
 | 2026-12-19 04:45 | `manual` | `entry-14` | **50.0%** | 50.0% | `2026-12-24 09:10:00` | 34.0% | Finale: Crescent moon with halo, shooting stars (night + Rainy Dusk), Water/Chimes/Music soundscape toggles, honey-gold ginkgo & launch README |
+| 2026-12-19 22:08 | `manual` | `7139648` | **99.0%** | 1.0% | `2026-12-26 21:13:36` | 94.0% | Stage 1: Remove dragon (keep serene Sky-Gate + mist), declutter plaza awnings/garlands, add 360 phone virtual analog joystick |
