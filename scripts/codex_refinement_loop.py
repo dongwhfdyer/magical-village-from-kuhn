@@ -155,7 +155,7 @@ def run_codex(prompt: str, sandbox: str, image_path: Path | None = None, out_fil
     return proc.returncode, combined
 
 
-def run_playwright_gate() -> tuple[bool, str]:
+def run_playwright_gate(run_dir: Path) -> tuple[bool, str]:
     proc = subprocess.run(
         [PYTHON_PW, "-m", "pytest", "tests/test_world.py", "tests/test_phone.py", "-v"],
         cwd=ROOT,
@@ -163,7 +163,18 @@ def run_playwright_gate() -> tuple[bool, str]:
         capture_output=True,
     )
     out = (proc.stdout or "") + "\n" + (proc.stderr or "")
-    return proc.returncode == 0, out
+    if proc.returncode != 0:
+        return False, out
+    # Also verify all 8 Film Acts render with 0 runtime/console errors before committing.
+    verify_dir = run_dir / "_verify_film"
+    proc2 = subprocess.run(
+        [PYTHON_PW, str(ROOT / "scripts/capture_film_sheet.py"), "--out-dir", str(verify_dir), "--sheet", str(verify_dir / "sheet.jpg")],
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+    )
+    out2 = (proc2.stdout or "") + "\n" + (proc2.stderr or "")
+    return proc2.returncode == 0, out + "\n" + out2
 
 
 def capture_sheet(run_dir: Path, pass_idx: int) -> Path:
@@ -325,7 +336,7 @@ def main() -> int:
         # STEP C: Playwright Verification Gate (with up to 2 targeted auto-fix retries)
         passed = False
         for attempt in range(3):
-            ok, test_out = run_playwright_gate()
+            ok, test_out = run_playwright_gate(run_dir)
             if ok:
                 passed = True
                 print(f"[Pass {pass_idx}] Playwright PASSED (attempt {attempt + 1}).")

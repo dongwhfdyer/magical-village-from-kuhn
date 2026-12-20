@@ -14040,7 +14040,7 @@ soundButton.onclick=async()=>{
 function skiffPosition(t,out,film){
   const a=2.3+.084*t;
   // Track parallel to the viaduct, inside the eastern rock shelf.
-  if(film&&t>=72&&t<90)return out.set(19,lakeY,56-(t-78)+.16*cos(2.2*t));
+  if(film&&t>=72&&t<90)return out.set(19,lakeY,56-(t-78)+.16*Math.cos(2.2*t));
   return out.set(22+18*Math.cos(a),lakeY,49+10*Math.sin(a));
 }
 function breadTravel(t){
