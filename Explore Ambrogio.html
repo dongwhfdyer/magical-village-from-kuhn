@@ -288,7 +288,7 @@ function makeCumulus(){
     o.position.set(depth*Math.cos(a)-along*Math.sin(a),y+h*.76+rand()*2,depth*Math.sin(a)+along*Math.cos(a));
     o.rotation.y=-a;o.scale.set(9+rand()*8,h,8+rand()*9);
   });
-  clouds.name='Drifting cumulus';
+  material.userData.noSnow=true;clouds.name='Drifting cumulus';
 }
 makeCumulus();
 const textures=await Promise.all(g.images.map(async image=>{
@@ -355,6 +355,11 @@ const seasons=(()=>{
 
 // Chain wind, painted textures and lantern patches. Keep the original key even
 // when Three derives it from onBeforeCompile.toString().
+// Use the exported wall footprints for both snowfall and surface accumulation.
+const rooms=g.meshes.filter(m=>m.extras?.room&&m.name!=='Chapel').map(m=>({...m.extras.room,name:m.name}));
+const shelters=rooms.map(({x,y,z,w,d,cabin})=>[x,y,z,w/2,d/2,cabin?3.42:3.8]);
+shelters.push([-13,0,-4.4,4.41,4.21,4.45],[37.4,0,13.6,3.32,3.32,3.7],
+  [-3,12,-12,2.8,2.65,4.7],[-3,0,87,4.75,4.5,7.9],[-16.9,0,5.55,1.52,.94,2.08],[5.75,0,14.6,.94,1.52,2.08]);
 const snowGLSL=`
   uniform float uSnow;
   uniform vec3 uFlurry;
@@ -366,6 +371,8 @@ const snowGLSL=`
   float snowCover(vec3 p,float up){
     float depth=accumulation(p);
     if(depth<=0.)return 0.;
+    if(up<=.01)return 0.;
+    ${shelters.map(([x,y,z,w,d,h])=>`if(all(lessThan(abs(p-vec3(${x.toFixed(3)},${(y+h/2).toFixed(3)},${z.toFixed(3)})),vec3(${w.toFixed(3)},${(h/2+.08).toFixed(3)},${d.toFixed(3)}))))return 0.;`).join('\n')}
     float edge=sin(dot(p,vec3(2.9,.7,3.4)))*sin(p.z*6.7-p.x*4.2);
     float exposure=smoothstep(-47.1,-46.86,p.y);
     return depth*exposure*smoothstep(.035,.31,up+.052*edge)*smoothstep(.01,.075,up);
@@ -379,6 +386,21 @@ function seasonSurface(mat,kind='snow'){
   mat.onBeforeCompile=function(shader,renderer){
     original.call(this,shader,renderer);
     Object.assign(shader.uniforms,seasonUniforms);
+    if(mat.isShaderMaterial){
+      // Solid custom meshes without Three's lighting chunks.
+      shader.uniforms.uSnowNight=atmos.night;
+      shader.vertexShader='varying vec3 vSnowPoint;\n'+shader.vertexShader.replace(/void main\s*\(\s*\)\s*{/, `$&
+        vec4 snowVertex=vec4(position,1.);
+        #ifdef USE_INSTANCING
+          snowVertex=instanceMatrix*snowVertex;
+        #endif
+        vSnowPoint=(modelMatrix*snowVertex).xyz;`);
+      shader.fragmentShader=snowGLSL+'varying vec3 vSnowPoint; uniform float uSnowNight;\n'+shader.fragmentShader.replace(/}\s*$/, `
+        vec3 faceUp=normalize(cross(dFdx(vSnowPoint),dFdy(vSnowPoint)));
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(vec3(.95,.97,1.),vec3(.32,.41,.55),uSnowNight),snowCover(vSnowPoint,faceUp.y));
+      }`);
+      return;
+    }
     if(mat.isMeshBasicMaterial){
       // Unlit surfaces lack the lighting normal chunks. Recover the face from world coordinates.
       shader.uniforms.uSnowNight=atmos.night;
@@ -1257,6 +1279,11 @@ function makeWaterfall(){
     sounding.ray.origin.set(x,-45,z);
     return sounding.intersectObject(seabed,false)[0].point.y;
   }
+  // Continue the ten exported pier feet below their submerged cut line.
+  craftInstances(grotto,new THREE.BoxGeometry(),archMat,10,(o,i)=>{
+    const x=-3+(i%2?2.2:-2.2),z=25+10*Math.floor(i/2),bed=reefFloor(x,z)-.55;
+    o.position.set(x,(bed-52)/2,z);o.scale.set(1.92,-52-bed,2.35);
+  });
   const kelpGeo=new THREE.PlaneGeometry(.61,1,2,18);kelpGeo.translate(0,.5,0);
   const kelpMat=new THREE.MeshStandardMaterial({color:0x239472,emissive:0x073b37,side:THREE.DoubleSide,flatShading:true});
   kelpMat.onBeforeCompile=shader=>{
@@ -1799,8 +1826,10 @@ function focusSun(){
   const focus=movie.active?movie.aim:walking&&!composition?position:target,dir=atmos.sunDir.value;
   const wide=walking&&!movie.active&&!composition?THREE.MathUtils.smoothstep(position.y,16,75):
     THREE.MathUtils.smoothstep(cam.position.distanceTo(focus),55,185);
-  const half=38+57*wide,c=sun.shadow.camera;
-  if(movie.active&&c.right===half&&sun.target.position.distanceToSquared(focus)<.0025&&shadowDirection.equals(dir))return false;
+  // One stable frustum for all four panoramic moves. Only relight when the sun changes.
+  const half=movie.panoramic?82:38+57*wide,c=sun.shadow.camera;
+  if(movie.active&&c.right===half&&shadowDirection.equals(dir)&&
+     (movie.panoramic||sun.target.position.distanceToSquared(focus)<.0025))return false;
   shadowDirection.copy(dir);
   if(c.right!==half){
     c.left=c.bottom=-half;c.right=c.top=half;c.updateProjectionMatrix();
@@ -2048,7 +2077,7 @@ function animateSkyLights(glow,twilight,seconds){
   hearthGlow.value=Math.max(glow,seconds>150 ? .76*twilight*(1-glow) : 0)+.62*weights.w;
   burnerLight.opacity=.46*hearthGlow.value*(.92+.08*Math.sin(atmos.time.value*9));
   floatLanterns(atmos.time.value,Math.max(glow,duskLight));
-  flyFinale(movie.active?movie.time:0);
+  flyFinale(movie.panoramic?movie.time-13.5:movie.active?movie.time:0);
 }
 function lightVillage(ms,underwater,now){
   const {seconds,night,glow,twilight:nativeTwilight}=skyPhase(movie.active||window.__artistFreeze?ms:(moodTimes[moodSelect.selectedIndex]??ms)),phase=night?'Night':'Day';
@@ -7145,7 +7174,6 @@ function barkHeight(x,z,low,high){
   }
   return best;
 }
-const rooms=g.meshes.filter(m=>m.extras?.room&&m.name!=='Chapel').map(m=>({...m.extras.room,name:m.name}));
 // All room dimensions are exported with the meshes. Floor height null denotes a wall or furniture.
 function roomAt(x,z,level,canopyOnly){
   for(const room of rooms){
@@ -7665,7 +7693,7 @@ const addM=(geo,mat,x,y,z,solid=false,rx=0,ry=0,rz=0)=>{
   m.castShadow=m.receiveShadow=true;mahavira.add(m);if(solid)mSolid.push(m);return m;
 };
 // 1. Two-tier carved white-marble Sumpa platform (须弥座台基) + 4-step central staircase.
-addM(new THREE.BoxGeometry(10.4,.34,11.6),marbleMat,0,.17,0,true);
+addM(new THREE.BoxGeometry(10.4,.46,11.6),marbleMat,0,.11,0,true);
 addM(new THREE.BoxGeometry(9.6,.34,10.8),marbleMat,0,.51,0,true);
 for(let s=0;s<4;s++)addM(new THREE.BoxGeometry(3.8,.17,.36),marbleMat,0,.085+s*.17,6.35-s*.34,true);
 // Marble front balustrades flanking the stairs.
@@ -8007,6 +8035,41 @@ mSolid.push(throne,lotusBase,bTorso);
 mahavira.updateMatrixWorld(true);
 for(const m of mSolid)solidMeshes.push(m);
 }
+// Follow the actual fan rim, leaving the waterfall, dam and bridge approach intact.
+function addMeadowTerraces(){
+  const fan=g.meshes.find(m=>m.name==='Cliff and falls').primitives[1];
+  const a=g.accessors[fan.attributes.POSITION],rim=new Float32Array(raw,start+g.bufferViews[a.bufferView].byteOffset,a.count*3);
+  const turf=[],rock=[],uv=[];
+  function rings(x,z){
+    const angle=Math.atan2(z,x);
+    const spread=THREE.MathUtils.smoothstep(-x-z*1.24,4,27)*(.484+.046*Math.sin(7*angle)+.027*Math.cos(13*angle));
+    return [[x,0,z],[x*(1+.47*spread),-.36*spread,z*(1+.47*spread)],
+      [x*(1+spread),-.93*spread,z*(1+spread)],[x*(1+spread),-6*spread,z*(1+spread)],
+      [x*.86,-23*spread,z*.86]];
+  }
+  for(let i=0;i<rim.length;i+=9){
+    if(rim[i]||rim[i+1]||rim[i+2])continue;
+    const a=rings(rim[i+3],rim[i+5]),b=rings(rim[i+6],rim[i+8]);
+    if(!a[1][1]&&!b[1][1])continue;
+    for(let j=0;j<4;j++)for(const p of [a[j],a[j+1],b[j],b[j],a[j+1],b[j+1]]){
+      if(j<2){turf.push(...p);uv.push(p[0]/9,p[2]/9)}
+      else rock.push(...p);
+    }
+  }
+  function surface(points,mat){
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+    geo.computeVertexNormals();
+    const mesh=new THREE.Mesh(geo,mat);mesh.receiveShadow=true;scene.add(mesh);
+    return mesh;
+  }
+  const top=surface(turf,materials[fan.material]);
+  top.geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  surface(rock,gorgeGranite());
+  solidMeshes.push(top);
+  return buildWorldCollision([top]);
+}
+const terraces=addMeadowTerraces();
 const lakeFloor=buildWorldCollision([seabed]);
 const scenery=buildWorldCollision(solidMeshes),balloonHull=buildWorldCollision(shuttle);
 const visitorBalloons=new Set(),visitorBodies=new Set(residents.values());
@@ -8219,7 +8282,11 @@ function ground(x,z) {
   }
   const room=roomAt(x,z,0,false);if(room)return room.floor;
   if(Math.abs(x+15.72)<.99 && Math.abs(z-21.39)<.50)return null;
-  if ((x/40)**2+(z/29)**2>=1 || x>15 || Math.hypot(x-10,z+14)<5.8) return null;
+  if((x/40)**2+(z/29)**2>=1){
+    const h=terraces.floor(x,z,-1,0,0);
+    return h===null?null:h+.1;
+  }
+  if (x>15 || Math.hypot(x-10,z+14)<5.8) return null;
 
   return Math.abs(x+3)<2.35 && Math.abs(z-13)<1.8 ? .34 : .1;
 }
@@ -8981,7 +9048,14 @@ function villageWeather(rain){
       const y=p.y+wrap(i*7.31-t*((rain?10:1)*(1+i%7*.058))-p.y,height)-height*.5;
       const z=p.z+wrap(i*11.83+t*.21-p.z,span)-span*.5;
       if(rain){points.setXYZ(i*2,x,y,z);points.setXYZ(i*2+1,x-.05,y+.46,z)}
-      else points.setXYZ(i,x,y,z);
+      else{
+        let covered=false;
+        if(y>-.1&&y<41)for(let j=0;j<shelters.length;j++){
+          const b=shelters[j];
+          if(y>=b[1]&&y<b[1]+b[5]&&Math.abs(x-b[0])<b[3]&&Math.abs(z-b[2])<b[4]){covered=true;break}
+        }
+        points.setXYZ(i,x,covered?-100:y,z);
+      }
     }
     points.needsUpdate=true;
   };
@@ -9692,6 +9766,21 @@ function leaveWizardTent(){
 }
 tentButton.onclick=()=>{if(inTent)leaveWizardTent();else enterWizardTent();tentButton.blur()};
 // The root cellar has its own render scene. Only the threshold belongs to the meadow.
+const gazePoint=new THREE.Vector3(),gazeFrame=new THREE.Quaternion();
+function acknowledge(head,t,phase,available=1){
+  // Measure in the parent's frame, without folding the previous head turn into the next.
+  head.getWorldPosition(gazePoint);
+  gazePoint.subVectors(cam.position,gazePoint);
+  const range=movie.panoramic?172:10,d=gazePoint.length();
+  if(d>=range||!available)return 0;
+  head.parent.getWorldQuaternion(gazeFrame);
+  gazePoint.applyQuaternion(gazeFrame.invert());
+  const {x,y,z}=gazePoint,angle=Math.atan2(x,z),smooth=THREE.MathUtils.smoothstep;
+  const weight=available*(1-smooth(d,.52*range,range))*(1-smooth(Math.abs(angle),1.24,2.38));
+  head.rotation.y+=weight*(THREE.MathUtils.clamp(angle,-.91,.91)-head.rotation.y);
+  head.rotation.x+=weight*(THREE.MathUtils.clamp(-Math.atan2(y,Math.hypot(x,z)),-.42,.35)-head.rotation.x);
+  return weight*smooth(Math.sin(t*1.13+phase),.24,.83);
+}
 function makeOakUnderworld(){
   const V=THREE.Vector3,center=new V(220,80,-220),inside=new THREE.Scene();
   const {sin,cos,PI}=Math,room=new THREE.Group(),entry=new THREE.Group();
@@ -10062,6 +10151,7 @@ function makeOakUnderworld(){
     }
     const nod=joint(room,0,1.06,0),reply=joint(room,0,1.06,0);
     const toast=joint(room,0,.974,0),hands=joint(toast,0,-.974,0);
+    const greeting=joint(room,-.18,.974,0),freeHand=joint(greeting,.18,-.974,0);
     function reader(p,host){
       const skin=host?0xb57246:0xe4ad78,hair=host?bark:linen,coat=host?0x53736a:leather;
       orb(p,coat,0,.81,0,.246,.363,.18);
@@ -10070,6 +10160,7 @@ function makeOakUnderworld(){
       if(host){
         for(let k=0;k<3;k++)vine(p,0x69897b,.009,[-.17,.83+k*.04,.13],[0,.76+k*.046,.18],[.16,.82+k*.043,.13]);
       }
+      if(host)p.add(greeting);
       const pivot=host?nod:reply;
       p.add(pivot);
       const face=joint(pivot,0,-1.06,0);
@@ -10104,7 +10195,7 @@ function makeOakUnderworld(){
         if(host&&s>0){
           vine(p,coat,.075,[.18,.974,0],[.248,.86,.08],[.266,.753,.19]);
         }else{
-          const arms=host?p:hands;
+          const arms=host?freeHand:hands;
           vine(arms,coat,.075,[s*.18,.974,0],[s*.266,.753,.19],hand);
           orb(arms,linen,hand[0]*.74+s*.069,hand[1]-.012,hand[2]-.064,.083,.079,.056);
           orb(arms,skin,...hand,.061,.055,.069);
@@ -10114,6 +10205,7 @@ function makeOakUnderworld(){
     const host=furnish(-1.304,-.46,.65,.67,1.55,PI/2,.03);
     legs(host,.48,.39,.48);reader(host,true);
     nod.traverse(o=>o.userData.moving=true);
+    greeting.traverse(o=>o.userData.moving=true);
     for(const s of [-1,1]){
       const chair=furnish(s*1.51,1.06,1.13,1.3,1.43,-s*2.57,.03);
       legs(chair,1,.277,.86);
@@ -10182,6 +10274,11 @@ function makeOakUnderworld(){
       reply.rotation.x=film?.27*sin(PI*ease(phase,.75,2.33))-.08*ease(phase,2.3,3.7):0;
       reply.rotation.y=film?-.28*(1-ease(phase,.64,2.3)):0;
       toast.rotation.x=film?-.39*ease(phase,1.12,1.68)*(1-ease(phase,4.14,5.56)):0;
+      const welcome=film?1-ease(phase,-4.4,-2.5):1-tilt;
+      const hello=acknowledge(nod,t,2.9,welcome);
+      acknowledge(reply,t,0,welcome*.72);
+      greeting.rotation.x=-hello*(1.93+.17*sin(7*t));
+      greeting.rotation.z=-hello*(.54+.29*sin(7*t));
       pot.rotation.z=-.08-.46*tilt;
       pot.position.set(-.667+.022*tilt,.814-.035*tilt,cup.z);
       wrist.position.set(-.238,0,0).applyQuaternion(pot.quaternion).add(pot.position);
@@ -11612,13 +11709,13 @@ function makeSkyBellGrove(){
   }
   for(let i=0;i<8;i++){
     const a=i*PI/4,side=joint(hall,0,0,0,-a),hip=joint(hall,0,0,0,-a-PI/8);
-    board(side,dark,3.83,.245,0,.16,.29,3.23);
+    board(side,dark,3.83,.173,0,.16,.45,3.23);
     board(side,gold,3.916,.297,0,.016,.028,3.24);
     board(side,dark,2.62,3.42,0,.24,.28,2.43);
     board(side,cedar,2.62,3.64,0,.33,.16,2.66);
     board(side,gold,2.75,3.47,0,.028,.039,2.38);
     board(hip,dark,2.24,3.83,0,4.52,.19,.197);
-    post(hip,0x78796b,2.84,.28,0,.29,.56);
+    post(hip,0x78796b,2.84,.23,0,.29,.68);
     piece(hip,column,cedar,2.84,0,0);
     for(const y of [.67,.76,3.04,3.24])post(hip,gold,2.84,y,0,.192,.044,metal);
     for(let j=0;j<3;j++){
@@ -11945,11 +12042,11 @@ function makeLivingMeadow(){
   const square=(x,z)=>hypot(x+8,z-9)-11.09,oak=(x,z)=>hypot(x-10,z+14)-5.8;
   // Half extents, including counters, temple terrace and steps, anvil and landing lamps.
   const boxes=[[-13,-4.4,5.3,5.9],[-13,1.7,3.1,1.1],[-16.9,5.55,1.7,1.6],
-    [3.85,12.2,1.1,1.75],[-6.54,2.02,1.9,1],[-15.72,21.39,1.1,.56],
+    [5.75,14.6,1.55,2.05],[28.76,4.14,2.1,1.54],[6.45,-5.58,1.54,1.63],[-17.25,8.59,2.5,1.85],[-6.54,2.02,1.9,1],[-15.72,21.39,1.1,.56],
     [-3,13,2.35,1.8],[-3,27,3,3.9],[-8.8,26.5,2.6,4.3],[2,18.1,.22,.22],[-19.48,7.1,.22,.22],
     [-26.33,3.62,.33,.735],[-23.92,12.36,.33,.735]];
   // The bank and cottage margins already clear the mill, lattices and school supplies.
-  const circles=[[-26.392,5.36,.394],[-23.858,16.29,.394],[6.41,-6.12,.54]];
+  const circles=[[-23.5,-15.5,.82],[13.76,-.62,.92],[-.68,.03,.84],[-26.392,5.36,.394],[-23.858,16.29,.394],[6.41,-6.12,.54]];
   for(const [x,z] of grove.trees)circles.push([x,z,.62]);
   for(const [x,z] of fairyRings)circles.push([x,z,.41]);
   for(let i=0;i<3;i++){
@@ -11964,7 +12061,9 @@ function makeLivingMeadow(){
   const fixtures=[[tinyTent,2.25,3.25],[noticeBoardGroup,1.3,.7],[teacherBoardGroup,2.5,.82],
     [welcomeBoardGroup,2.8,.82],[kuhnBoardGroup,3.75,.95],[artistBoardGroup,2.9,.82],[cinemaBoardGroup,2.8,.94]];
   function clear(x,z,pad){
-    if(x>15){
+    if((x/46)**2+(z/33)**2>1&&terraces.floor(x,z,-1,0,0)!==null){
+      if(terraces.floor(x+Math.sign(x)*pad,z+Math.sign(z)*pad,-1,0,0)===null)return false;
+    }else if(x>15){
       if(z<0||(x/43)**2+(z/27)**2>=1)return false;
     }else if((x/39.3)**2+(z/28.3)**2>=1||ground(x,z)!==.1)return false;
     if(grove.floor(x,z,pad)||square(x,z)<pad||
@@ -11982,7 +12081,7 @@ function makeLivingMeadow(){
     return true;
   }
   // ground() includes a 10 cm walking allowance. The bare fan is at y=0.
-  const turf=(x,z)=>x>15?0:ground(x,z)-.1;
+  const turf=(x,z)=>x>15&&z>=0?0:ground(x,z)-.1;
   // Bake the damp banks and shelter once, independent of the repeating GLB UVs.
   const pixels=new Uint8Array(256*192*4);
   for(let j=0,k=0;j<192;j++)for(let i=0;i<256;i++,k+=4){
@@ -12137,14 +12236,15 @@ function makeLivingMeadow(){
   };
   seasonSurface(grass,'meadow');
   seasonSurface(meadow,'meadow');
-  const lawn=new THREE.InstancedMesh(geometry(blades,greens,tri),grass,mobile?1160:2560);
+  const lawn=new THREE.InstancedMesh(geometry(blades,greens,tri),grass,mobile?1660:3660);
   lawn.name='Windblown grass and clover';lawn.receiveShadow=true;group.add(lawn);
   const pose=new THREE.Object3D(),green=new THREE.Color(0x739545),golden=new THREE.Color(0xc2bb54),color=new THREE.Color();
   for(let i=0;i<lawn.count;){
-    const east=i>=(mobile?1000:2200);
-    const x=east?23+rand()*19:rand()*54-39,z=east?rand()*21:rand()*56-28;
+    const outer=i>=(mobile?1160:2560),east=!outer&&i>=(mobile?1000:2200);
+    const x=outer?rand()*106-72:east?23+rand()*19:rand()*54-39,z=outer?rand()*86-56:east?rand()*21:rand()*56-28;
+    if(outer&&terraces.floor(x,z,-1,0,0)===null)continue;
     if(!clear(x,z,.39)||stones.some(([u,v,r])=>(x-u)**2+(z-v)**2<(r+.36)**2))continue;
-    const edge=east?27*(1-hypot(x/43,z/27)):28*(1-hypot(x/40,z/29)),lush=1-smooth(min(edge,bank(x,z)-1.25,oak(x,z),eaves(x,z),square(x,z)),.2,3.6);
+    const edge=outer?3:east?27*(1-hypot(x/43,z/27)):28*(1-hypot(x/40,z/29)),lush=1-smooth(min(edge,bank(x,z)-1.25,oak(x,z),eaves(x,z),square(x,z)),.2,3.6);
     const patch=.5+.25*sin(x*1.3+sin(z))+.25*cos(z*1.76-x*.47);
     if(rand()>.27+.44*patch+.35*lush)continue;
     const w=.78+.42*rand();
@@ -13465,6 +13565,7 @@ function fly(dx,dy,dz){
   }
   position.copy(at);facing=yaw;if(!broomClaim)placeBalloon(basket);
 }
+let walkScale=1,walkTarget=1;
 function draw(){
   if(movie.active)return;
   if(broomClaim){villageBroom.position.copy(position);villageBroom.position.y+=.65;villageBroom.rotation.y=facing}
@@ -13482,7 +13583,7 @@ function draw(){
     const radius=broomClaim?6.2:piloting?11.5:inTent?3.4:4.8;
     cameraFocus.copy(player.position);cameraFocus.y+=piloting&&!broomClaim?3.1:1.16;
     cameraArm.set(Math.sin(angle)*Math.cos(elevation),Math.sin(elevation),Math.cos(angle)*Math.cos(elevation));
-    let reach=worldCollision.cast(cameraFocus,cameraArm,radius);
+    let reach=worldCollision.cast(cameraFocus,cameraArm,radius*(inTent?Math.min(1,walkScale):walkScale));
     if(swimming)reach=lakeFloor.cast(cameraFocus,cameraArm,reach);
     const followDistance=Math.max(.035,reach-.16);
     if(followDistance<.82)player.visible=false;
@@ -13600,17 +13701,20 @@ onkeyup=e=>{
 onblur=()=>{swimChimeStart=0;keys.clear();resetJoy();fingers.clear();releaseJump()};
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,[e.clientX,e.clientY])};
 function gap(){const [a,b]=fingers.values();return Math.hypot(a[0]-b[0],a[1]-b[1])}
-const zoom=k=>dist=Math.max(composition ? .35 : 12,Math.min(410,dist*k));
+function zoom(k){
+  if(!walking||composition)dist=Math.max(composition ? .35 : 12,Math.min(410,dist*k));
+  else if(walkingCamera.value!=='eye')walkTarget=THREE.MathUtils.clamp(walkTarget*k,.45,inTent?1:2.8);
+}
 canvas.onpointermove=e=>{
   const p=fingers.get(e.pointerId);if(!p)return;
   const old=fingers.size===2?gap():0,dx=e.clientX-p[0],dy=e.clientY-p[1];fingers.set(e.pointerId,[e.clientX,e.clientY]);
-  if(walking&&!composition){yaw-=dx*.004;if(piloting||followCamera)facing=yaw;tiltLook(-dy*.005)}
-  else if(old)zoom(old/Math.max(1,gap()));
+  if(old)zoom(old/Math.max(1,gap()));
+  else if(walking&&!composition){yaw-=dx*.004;if(piloting||followCamera)facing=yaw;tiltLook(-dy*.005)}
   else {az-=dx*.007;el=THREE.MathUtils.clamp(el+dy*.006,-Math.PI/2,Math.PI/2)}
   draw();
 };
 canvas.onpointerup=canvas.onpointercancel=e=>fingers.delete(e.pointerId);
-canvas.onwheel=e=>{if(!walking||composition){e.preventDefault();zoom(Math.exp(e.deltaY*.001));draw()}};
+canvas.onwheel=e=>{if(!walking||composition||walkingCamera.value!=='eye'){e.preventDefault();zoom(Math.exp(e.deltaY*.001));draw()}};
 // Meet on a nearby walkable patch, on the same floor as the other visitor.
 function meetVisitor(peer,angle){
   if(piloting||airborne)return 'Land before meeting a friend';
@@ -13990,23 +14094,22 @@ function filmScore(acts,short=false){
   }
   const home=[38,57,64,66],grove=[43,54,59,62],minor=[35,54,57,62],open=[45,52,59,62];
   if(short){
-    chord(.06,'piano',home,4.7,.063);
-    phrase(.42,'flute',theme,[.44,1.06,.37,.71,1.28,.54,.44,1.41],.078,.19);
-    chord(4.1,'strings',grove,4.5,.038);
-    phrase(5.31,'piano',theme.slice(0,2).map(n=>n-12),[.44,1.02],.042,.11);
-    phrase(8.56,'harp',theme.slice(0,4),[.29,.45,.42,.97],.048,-.28);
-    chord(8.35,'strings',home,5.24,.043);
-    phrase(10.96,'oboe',theme.map(n=>n-5),[.65,1.3,.52,.84,1.45,.58,.73,1.36],.075,-.17);
-    chord(14.7,'strings',minor,4.7,.04);
-    chord(21.9,'strings',[43,54,59],3.7,.024);
-    phrase(25.42,'piano',theme.map(n=>n-12),[.34,.86,.28,.49,.83,.32,.37,.98],.054,.08);
-    chord(27.16,'strings',home,2.55,.036);
-    cues.push([0,3.72,0,'rain',-.22,.04],[6.42,.32,56,'creak',-.23,.046],
-      [11.25,3.75,0,'breeze',-.4,.041],[20.61,.047,0,'click',.13,.39],
-      [20.61,.115,83,'wood',.13,.103],[21.23,1.74,62,'bell',.36,.042],
-      [22.5,3.75,0,'fire',0,.095],[22.56,2.88,0,'pour',-.17,.066],[28.1,1.86,86,'bell',-.33,.031]);
+    const breath=[.55,1.34,.48,.85,1.53,.62,.54,1.39];
+    chord(.06,'piano',home,5.9,.067);
+    phrase(.28,'flute',theme,breath,.078,.19);
+    chord(4.6,'strings',grove,5.2,.034);
+    phrase(7.5,'harp',[50,57,62,66,69],[.39,.39,.48,.61,1],.05,-.28);
+    phrase(8,'oboe',theme.map(n=>n-5),breath,.072,-.17);
+    chord(9.6,'strings',minor,6,.042);
+    chord(15,'strings',grove,4.7,.039);
+    phrase(15.42,'piano',[57,62,64,66,69,66],[.68,1.55,.61,1.18,1.8,1.24],.058,.09);
+    chord(19.34,'strings',open,3.7,.036);
+    chord(22.5,'strings',[38,57,62,66],7.38,.042);
+    phrase(22.74,'harp',[69,66,64,62],[1.08,.87,1.13,2.6],.054,-.15);
+    chord(26,'piano',[50,57,66,74],3.94,.045);
+    cues.push([11,7,0,'breeze',-.4,.032],[26.36,3.59,86,'bell',.33,.027]);
   }else{
-  chord(.7,'piano',home,5,.061);
+  chord(.08,'piano',home,5.6,.061);
   phrase(.84,'piano',[57,62,64,66],[.37,.83,.32,.68],.047,.08);
   phrase(3.16,'flute',theme,[.71,1.93,.43,1.28,2.22,.82,.96,2.83],.093,.19);
   chord(7.6,'piano',grove,5,.063);
@@ -14069,8 +14172,7 @@ function filmScore(acts,short=false){
     cues.push([t,.056+.021*Math.sin(t),0,'pop',.34*Math.sin(3*t),.16+.046*Math.cos(t)]);
   cues.push([102.51,4.6,62,'bell',.32,.035]);
   }
-  const toast=short?24.98:121.48;
-  cues.push([toast,.29,93,'bell',.21,.031],[toast+.014,.17,100,'bell',.21,.013]);
+  if(!short)cues.push([121.48,.29,93,'bell',.21,.031],[121.494,.17,100,'bell',.21,.013]);
   cues.sort((a,b)=>a[0]-b[0]);
   let bus,tap,room,hearthRoom,echo,next=0,last=-1;
   function sends(ctx,speed){
@@ -14111,7 +14213,7 @@ function filmScore(acts,short=false){
     filter.type=midi?'lowpass':'bandpass';filter.Q.value=.46;
     filter.frequency.value=({rain:2180,bell:1600,fire:710,breeze:440,pour:1700,pop:3150,click:2350,strings:1310,piano:1130+7200*level,flute:2250,oboe:1930})[voice]||4100;
     filter.connect(env);env.connect(stereo);stereo.connect(bus);
-    if(short?at>=22.5&&at<26.25:at>=113.5&&at<126)stereo.connect(hearthRoom);
+    if(at>=113.5&&at<126)stereo.connect(hearthRoom);
     else if(midi&&voice!=='wood'){
       stereo.connect(room);
       if(wind||voice==='harp')stereo.connect(echo);
@@ -14132,14 +14234,13 @@ function filmScore(acts,short=false){
       filter.frequency.linearRampToValueAtTime(1430+210*touch,start+span*.74);
       filter.frequency.linearRampToValueAtTime(710,start+span);
     }
-    const hearthTime=time+(short?96:0);
-    const peak=voice==='fire'&&hearthTime>=118.9&&hearthTime<121.2?level*.16:sustain?level:level*Math.exp(-7*Math.max(0,time-at)/duration);
+    const peak=voice==='fire'&&time>=118.9&&time<121.2?level*.16:sustain?level:level*Math.exp(-7*Math.max(0,time-at)/duration);
     env.gain.setValueAtTime(0,start);
     env.gain.linearRampToValueAtTime(peak,start+attack);
     if(sustain){
       if(voice==='fire'){
         for(const [beat,gain] of [[117.86,.8],[118.9,.16],[121.2,.16],[122.25,.8]]){
-          const offset=(beat-Math.max(at+(short?96:0),hearthTime))/speed;
+          const offset=(beat-Math.max(at,time))/speed;
           if(offset>attack)env.gain.linearRampToValueAtTime(level*gain,start+offset);
         }
       }else if(bow){
@@ -14306,10 +14407,15 @@ function VillageMovieDirector(){
     ['灯火 · 四季长明','Winter Night · Lanterns & Crescent Moon','Lanterns rise to the clouds. Tomorrow the snow will feed the wheel.','灯火','Moon',3,22.25,260]
   ].map(([zh,title,caption,short,label,season,hour,sky],i)=>Object.freeze({start:i*18,end:(i+1)*18,zh,title,caption,short,label,season,hour,sky}));
   Object.freeze(acts);
-  // Source windows retain the original animation clock, including hand contacts.
-  const beats=[[8.2,11.95],[25,28.75],[43.7,47.45],[60.6,65.4],[76.76,80.51],[97.5,101.25],[118.5,122.25],[134.25,138]];
-  const highlights=Object.freeze(acts.map((act,i)=>Object.freeze({...act,start:i*3.75,end:(i+1)*3.75})));
-  const fullScore=filmScore(acts),shortScore=filmScore(highlights,true);
+  const tableaux=Object.freeze([
+    ['春曦','Dawn','Spring gold',0,6.75,9],
+    ['秋桥','Autumn','Autumn bridge',2,17.25,201],
+    ['初雪','Snow','First snow',3,18,209],
+    ['灯夜','Lanterns','Lantern night',3,22.25,260]
+  ].map(([zh,label,title,season,hour,sky],i)=>Object.freeze({
+    start:i*7.5,end:(i+1)*7.5,short:zh,zh,label,title,caption:'',season,hour,sky
+  })));
+  const fullScore=filmScore(acts),shortScore=filmScore(tableaux,true);
   let score=fullScore;
   const curve=points=>new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
   // Each row pairs a lens position with its subject. Cuts skip intervening cliffs and walls.
@@ -14320,7 +14426,8 @@ function VillageMovieDirector(){
   const wheel=millstream.source;
   const crossingRow=d=>[crossing.x+d*crossing.dz,2.6,crossing.z-d*crossing.dx,37.4,2,13.6];
   const shots=[
-    shot(0,56,48,[
+    shot(0,50,48,[[61,48,110,-3,16,9],[53,42,96,-1,15,8]]),
+    shot(5,56,48,[
       [24.62,1.54,16.16, 21.36,1.26,17.37],[23.14,1.12,16.26, 20.48,1.04,16.88],
       [22.06,.66,16.19, 19.63,.94,15.26],[21.48,.86,15.83, 18.25,1.03,15.16],
       [20.97,.84,14.88, 18.06,1.32,14.25],[20.84,1.62,13.55, wheel.x,1.76,wheel.z]]),
@@ -14332,23 +14439,23 @@ function VillageMovieDirector(){
     shot(22.5,49,50,[
       [-18.87,1.38,11.45, -19.18,.92,9.52],[-18.14,1.63,11.55, -18.55,1.28,9.27],
       [-16.71,1.88,10.96, -17.61,1.41,8.96]]),
-    shot(25,40,37,[
+    shot(25,49,46,[
       [1.04,.24,2.29, -.13,-.19,.31],[1.42,.31,2.16, -.12,-.18,.26],
       [1.74,.52,2.25, -.14,-.11,.21]]),
-    shot(28.8,37,52,[
+    shot(28.8,46,52,[
       [1.74,.52,2.25, -.14,-.11,.21],[1.33,1.27,3.42, -.44,-.14,.16],
       [-2.42,3.61,3.33, .16,.05,0],[1.42,.87,3.26, .57,.01,-.33]]),
-    shot(36,52,36,[
+    shot(36,52,41,[
       [9.62,8.56,3.91, 8.77,7.7,.32],[11.57,10.47,5.87, 8.96,9.91,.03],
       [13.25,13.24,7.9, 9.48,12.52,-.47],[12.29,16.18,7.31, 9.62,15.41,-.47],
       [11.14,19.14,4.86, 8.98,17.56,-.15]]),
-    shot(44,36,35,[[11.14,19.14,4.86, 8.98,17.56,-.15],[12.56,18.59,3.61, 9.14,17.53,-.26]]),
-    shot(46,35,55,[
-      [12.56,18.59,3.61, 9.14,17.53,-.26],[12,18.96,10, 9.89,16.34,-.56],
+    shot(44,41,40,[[11.14,19.14,4.86, 8.98,17.56,-.15],[13.04,18.51,3.35, 9.24,17.53,-.26]]),
+    shot(46,40,55,[
+      [13.04,18.51,3.35, 9.24,17.53,-.26],[12,18.96,10, 9.89,16.34,-.56],
       [16,18,20, 10.14,13.17,-1],[19,18,24, 10.27,12.83,-1],
       [24,21,20, 14,16,-2],[29,24,11, 25,22,-6],[33,25,0, 31,24,-9.5]]),
     // Track in the ferry's frame, dropping behind as it crosses the gate.
-    shot(54,53,43,[
+    shot(54,53,52,[
       [3.23,1.47,2.24, 0,1.31,0],[6,2.81,4, -.21,1.8,0],
       [10,4,10, -1,3,0],[14,6,18, -6,4,0],
       [17,6,24, -7,4,-1],[20,4,25, -2,3,-4],[23,3,24, 3,3,-6]]),
@@ -14356,14 +14463,13 @@ function VillageMovieDirector(){
       [-4,8,32, -3,3,48],[.7,5.6,40, -1.32,3.3,49],[1.1,4.46,45.8, -1.32,3.48,49],
       [1.26,3.93,46.9, -1.32,3.47,49],[1.66,3.75,47.35, -1.32,3.41,49]]),
     // Waterline tracking offsets. The viaduct deck is 49 m above the boat.
-    shot(78,52,43,[
-      [7.1,.98,2.6, -.62,1.42,-1.31],[5.99,.67,1.35, -.32,1.04,-1.29],
-      [4.45,.64,.44, 0,.96,-.71],[3.74,.91,2.1, 0,1.02,-.19],
-      [5.41,1.18,2.54, -.41,1.36,-.54]]),
+    shot(78,58,54,[
+      [6.42,.98,2.28, -.47,1.19,-.81],[6.18,.84,1.49, -.35,1.12,-.58],
+      [5.94,.82,.78, -.29,1.08,-.38],[5.8,.93,.21, -.28,1.12,-.21]]),
     shot(90,50,43,[crossingRow(-5),crossingRow(-1),crossingRow(3),[30,2.5,16, 37,2.7,14],[34,2.1,14.5, 37,2.2,14]]),
     // Arc below the canopy, keeping the board between both faces.
-    shot(96,51,46,[
-      [29.17,1.44,1.55, 28.76,.92,4.14],[28.94,1.94,1.94, 28.76,.83,4.14]]),
+    shot(96,49,48,[
+      [29.17,1.27,1.55, 28.76,.92,4.14],[28.94,1.36,1.72, 28.76,.96,4.14]]),
     shot(99.04,36,31,[[29.03,1.71,3.29, 28.51,.69,3.89],[29.01,1.64,3.29, 28.51,.64,3.89]]),
     shot(99.92,46,40,[[28.51,1.22,2.87, 29.55,1,4.08],[28.57,1.19,3.09, 29.61,1.05,4.11]]),
     shot(102,46,37,[[34,1.9,14.4, 37,2.35,13.6],[35,1.8,15.4, 38.4,3,12.2],[36,2.23,16, 38.4,4.08,12.2]]),
@@ -14378,17 +14484,17 @@ function VillageMovieDirector(){
     shot(121.95,56,41,[[.11,1.25,1.98, .04,.94,-.46],[-.12,1.19,1.3, .53,1,-.46],
       [-.16,1.12,.65, 1.16,1.12,-.46]]),
     shot(123.4,41,36,[[-.16,1.12,.65, 1.16,1.12,-.46],[.11,1.17,.51, 1.18,1.17,-.46]]),
-    shot(126,39,51,[
+    shot(126,39,50,[
       [11.91,17.76,1.75, 11.72,17.42,-1.27],[13,18,5, 10.4,17.37,-1],[17,22,14, 10,19,-3],
-      [23,24,25, 4,21,1],[29,26,44, -10,22,9],[32,35,57, -7,23,6],[32,48,66, -6,24,6],[30,57,71, -5,24,6]])
+      [23,24,25, 4,21,1],[31,28,49, -8,21,9],[43,38,73, -6,19,8],[55,51,94, -4,17,8],[95,58,94, -1,13,15]])
   ];
-  // Reframe across full-length edits while keeping the actors on source time.
-  const glides={
-    2:shot(43.7,37,35,[[10.97,19.14,4.92,8.96,17.58,-.17],[11.71,18.92,4.31,9.05,17.54,-.2],[12.62,18.51,3.62,9.23,17.52,-.32]]),
-    5:shot(97.5,46,39,[[29.23,1.6,1.55,28.76,.9,4.14],[28.91,2.04,2.17,28.59,.76,3.99],[28.6,1.58,1.97,28.81,.92,4.14]]),
-    6:shot(118.5,55,56,[[-.38,1.21,2,-.17,.93,-.53],[-.15,1.23,1.92,-.06,.91,-.51],[.13,1.25,1.99,.04,.96,-.46]]),
-    7:shot(134.25,53,50,[[29,23,51,-8,22,7],[32,36,59,-7,23,7],[31,51,68,-6,24,6]])
-  };
+  // Match eye, aim and field of view at each boundary.
+  const vistas=[
+    shot(0,51,49,[[90,47,104,-2,12,15],[84,44,100,-2,12,15]]),
+    shot(7.5,49,49,[[84,44,100,-2,12,15],[95,44,91,-1,12,15]]),
+    shot(15,49,50,[[95,44,91,-1,12,15],[95,58,94,-1,13,15]]),
+    shot(22.5,50,50,[[95,58,94,-1,13,15],[98,60,97,-1,13,15]])
+  ];
   const cuts=shots.slice(1).filter(s=>![14,18,28.8,36,44,46,99.04,99.92,119.12,121.95,126].includes(s.start)).map(s=>s.start);
   const ferryPath=curve([[33.7,23.07,-8.5],[34,24,-3],[31,26,8],[18,27,16],[1,24,22],[-14,23.6,26],[-29,24.6,31]]);
   ferryPath.getLengths();
@@ -14414,18 +14520,18 @@ function VillageMovieDirector(){
   let time=0,speed=1,playing=false,previous=0,chapter=-1,sky=0,hour=6,saved,timeout,recorder;
   const aim=new THREE.Vector3();
   const boards=[teacherBoardGroup,welcomeBoardGroup,kuhnBoardGroup,artistBoardGroup,cinemaBoardGroup];
-  const labels=acts.map(({label,short,start,title,zh},i)=>{
-    const b=document.createElement('button');b.style.left=100*start/duration+'%';
-    b.innerHTML=short+'<br><span>'+label+'</span>';b.title=b.ariaLabel=zh+' / '+title;b.onclick=()=>seek(i*duration/8);
+  let chapters=acts;
+  const labels=acts.map((_,i)=>{
+    const b=document.createElement('button');
+    b.onclick=()=>seek(chapters[i].start);
     ticks.append(b);return b;
   });
   let lastWarm,lastDip,lastOpacity,lastRange;
   function compose(transition=false){
-    const index=Math.min(7,Math.floor(playhead*8/duration)),act=acts[index];
-    const age=playhead-index*duration/8;
-    time=shortCut?THREE.MathUtils.lerp(beats[index][0],beats[index][1],age/3.75):playhead;
-    // Match the raised hand on the viaduct to the answering wave at water level.
-    if(shortCut&&index===4&&age>=1.21)time+=5.14;
+    const index=Math.min(chapters.length-1,Math.floor(playhead*chapters.length/duration)),act=chapters[index];
+    const age=playhead-act.start;
+    // Use the open-air balloon and lantern choreography for the entire panorama.
+    time=shortCut?THREE.MathUtils.lerp(acts[7].start,acts[7].end,playhead/duration):playhead;
     if(index!==chapter){
       chapter=index;lastSky=-Infinity;
       card.children[0].textContent='0'+(index+1)+' · '+act.zh;
@@ -14438,12 +14544,14 @@ function VillageMovieDirector(){
     if(progress!==lastRange)range.value=lastRange=progress;
     const stamp=Math.floor(playhead/60)+':'+String(Math.floor(playhead%60)).padStart(2,'0')+(shortCut?' / 0:30':' / 2:24');
     if(readout.value!==stamp)readout.value=stamp;
-    const j=shots.findLastIndex(s=>s.start<=time),end=shots[j+1]?.start??144;
-    const glide=shortCut&&glides[index],s=glide||shots[j];
-    const f=(time-s.start)/(end-s.start);
+    let j=0;
+    if(!shortCut)while(j+1<shots.length&&shots[j+1].start<=time)j++;
+    const end=shots[j+1]?.start??144;
+    const s=shortCut?vistas[index]:shots[j];
+    const f=shortCut?age/7.5:(time-s.start)/(end-s.start);
     const u=smooth(f,0,1);
     // Pause on the handoff, the gate, the pour and the final panorama.
-    const frame=glide?smooth(age,0,3.75):s.start===126?smooth(time,126,141.8):
+    const frame=shortCut?u:s.start===126?smooth(time,126,141.8):
       s.start===54?smooth(time,54,70.5):s.start===46?smooth(time,47.1,54):
       s.start===36?2*breadTravel(time)-1:s.start===25?smooth(time,25,28.4):
       s.start===108?1-(1-u)**1.55:u;
@@ -14452,7 +14560,12 @@ function VillageMovieDirector(){
     // Keep paired sight lines on tight bends. Lead the lens during the reveals.
     const lead=s.start===46||s.start===126?.024*Math.sin(Math.PI*frame):0;
     s.aim.getPoint(Math.min(1,path+lead),aim);
-    const indoor=time>=113.5&&time<126;
+    const hearth=time>=113.5&&time<126;
+    const indoor=hearth&&oakUnderworld.filmReady;
+    if(hearth&&!indoor){
+      // Stay at the lit cedar door if the driver is still compiling.
+      cam.position.set(6.52,.94,-4.69);aim.set(6.45,.74,-6.32);
+    }
     oakUnderworld.setFilmIndoor(indoor);
     if(indoor){cam.position.add(oakUnderworld.center);aim.add(oakUnderworld.center)}
     if(s.start===25||s.start===28.8){
@@ -14463,7 +14576,7 @@ function VillageMovieDirector(){
       skiffPosition(time,ferry,true);
       cam.position.add(ferry);aim.add(ferry);
     }
-    if(index===3){
+    if(!shortCut&&index===3){
       ferryPath.getPointAt(frame,ferry);
       cam.position.add(ferry);aim.add(ferry);
     }
@@ -14472,7 +14585,7 @@ function VillageMovieDirector(){
     const fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(lens/2))*1.78/Math.min(2.39,cam.aspect)));
     if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
     // Hold each chapter's light, then carry the sky and foliage through the cut.
-    const next=acts[index+1]||act,v=shortCut?0:smooth(age,12,18);
+    const next=chapters[index+1]||act,v=shortCut?smooth(age,3.5,7.5):smooth(age,12,18);
     hour=act.hour+(next.hour-act.hour)*v;sky=act.sky+(next.sky-act.sky)*v;
     seasons.setFilmSeason(act.season+(next.season-act.season)*v);
     const warmth=1-smooth(sky,0,35)+smooth(sky,182,205)*(1-smooth(sky,205,220));
@@ -14502,6 +14615,7 @@ function VillageMovieDirector(){
   }
   function playback(run){
     if(!run)score.hush();
+    else if(navigator.userActivation?.isActive)unlock();
     if(run&&playhead===duration){playhead=0;lastSky=-Infinity;compose()}
     if(!run)ui.style.backgroundColor=lastDip='transparent';
     playing=run;previous=performance.now();playButton.textContent=run?'Pause':'Play';wake();
@@ -14516,12 +14630,19 @@ function VillageMovieDirector(){
     });
   }
   function start(cut){
-    if(saved&&navigator.userActivation?.isActive)unlock();
     if(saved&&cut===undefined)return;
     if(recorder?.state==='recording')recorder.stop();
     score.hush();
     shortCut=cut==='short';duration=shortCut?30:144;
     score=shortCut?shortScore:fullScore;
+    chapters=shortCut?tableaux:acts;
+    labels.forEach((b,i)=>{
+      b.hidden=!chapters[i];
+      if(b.hidden)return;
+      const {start,short,label,title,zh}=chapters[i];
+      b.style.left=100*start/duration+'%';
+      b.innerHTML=short+'<br><span>'+label+'</span>';b.title=b.ariaLabel=zh+' / '+title;
+    });
     shortButton.setAttribute('aria-pressed',String(shortCut));
     fullButton.setAttribute('aria-pressed',String(!shortCut));
     range.max=duration;playhead=0;chapter=-1;lastSky=-Infinity;
@@ -14529,8 +14650,7 @@ function VillageMovieDirector(){
     closeCamera();if(keeper.open)keeper.close();
     saved={inTent,fov:cam.fov,near:cam.near,visible:player.visible,ring:swimRing.visible,boards:boards.map(b=>b.visible)};
     soundPending=!audioOn||audioCtx?.state!=='running';
-    if(navigator.userActivation?.isActive)unlock();
-    else if(soundPending)soundButton.textContent='Tap for Sound';
+    if(!navigator.userActivation?.isActive&&soundPending)soundButton.textContent='Tap for Sound';
     inTent=false;
     for(const board of boards)board.visible=false;
     keys.clear();resetJoy();fingers.clear();releaseJump();player.visible=swimRing.visible=false;
@@ -14557,6 +14677,7 @@ function VillageMovieDirector(){
   function seek(seconds){
     if(!Number.isFinite(seconds))return;
     if(!saved){start();playback(false)}
+    if(navigator.userActivation?.isActive)unlock();
     score.hush();
     playhead=THREE.MathUtils.clamp(seconds,0,duration);previous=performance.now();lastSky=-Infinity;compose();wake();
   }
@@ -14650,9 +14771,9 @@ function VillageMovieDirector(){
     }catch(error){release();record.textContent='Retry Clip';console.warn('Film recording unavailable',error)}
   };
   window.villageMovie={start,stop,toggle,setHud,play(){start();playback(true)},pause(){if(saved)playback(false)},seek,
-    setAct(i){if(Number.isInteger(i)&&acts[i])seek(i*duration/8)},
-    getState:()=>({active:!!saved,playing,time:playhead,sourceTime:time,cut:shortCut?'short':'full',duration,speed,filmReady:oakUnderworld.filmReady,act:chapter,hour,recording:recorder?.state==='recording'}),get acts(){return shortCut?highlights:acts}};
-  return {get active(){return !!saved},get playing(){return playing},get time(){return time},get ms(){return sky*1000},aim,ferry,tick,compose,afterRender,hush:()=>score.hush()};
+    setAct(i){if(Number.isInteger(i)&&chapters[i])seek(chapters[i].start)},
+    getState:()=>({active:!!saved,playing,time:playhead,sourceTime:time,cut:shortCut?'short':'full',duration,speed,filmReady:oakUnderworld.filmReady,act:chapter,hour,recording:recorder?.state==='recording'}),get acts(){return chapters}};
+  return {get active(){return !!saved},get panoramic(){return shortCut&&!!saved},get playing(){return playing},get time(){return time},get ms(){return sky*1000},aim,ferry,tick,compose,afterRender,hush:()=>score.hush()};
 }
 const movie=VillageMovieDirector();
 // Borrow the orbit controls without changing the visitor's walk or saved view.
@@ -14808,6 +14929,33 @@ const LivingVillageLife=(()=>{
     box(fixed,bark,x,y+.57,z,.81,.18,.82);
     plume(x,y+.65,z,1.48,x+32);
   }
+  // Seal below the existing plank finish. Keep the central doorway and aisle free.
+  const embers=new THREE.MeshBasicMaterial({color:0xffac53,userData:{noSnow:true}});
+  for(const {x,y,z,w,d,cabin} of rooms){
+    const home=joint(fixed,x,y,z),rear=-d/2+.46;
+    if(cabin)part(home,drum,wood,0,-.07,0,w,.19,w);
+    else box(home,wood,0,-.07,0,w,.19,d);
+    for(const s of [-1,1]){
+      box(home,jade,s*.54,.083,.33,.052,.008,1.88);
+      for(let j=-3;j<=3;j++)box(home,honey,s*.46,.084,.33+.25*j,.085,.009,.085).rotation.y=PI/4;
+    }
+    const shelf=joint(home,cabin?-.68:1.27,0,rear);
+    for(const h of [1.28,1.75]){
+      box(shelf,wood,0,h,0,1.27,.073,.34);
+      for(const s of [-1,1]){
+        box(shelf,bark,s*.49,h-.12,-.09,.08,.23,.12);
+        oval(shelf,s<0?jade:linen,s*.31,h+.16,0,.246,.26,.235);
+        post(shelf,honey,s*.31,h+.292,0,.126,.052);
+      }
+    }
+    box(shelf,wood,0,.28,.05,1.22,.12,.44);
+    for(const s of [-1,1])box(shelf,bark,s*.46,.16,.05,.11,.32,.32);
+    oval(shelf,red,0,.37,.07,1.08,.12,.4);
+    box(shelf,bark,0,1.01,0,.35,.055,.23);
+    post(shelf,linen,0,1.115,0,.1,.16);
+    oval(shelf,linen,0,1.222,0,.061,.116,.061,embers);
+    part(shelf,plane,0xff9138,0,1.21,.02,1.13,1.13,1,aura);
+  }
   const cloth=new THREE.MeshLambertMaterial({map:villagePaint(c=>{
     const wg=c.createLinearGradient(0,0,512,0);
     ['#eadcc5','#fffaf2','#efeadc','#fffcf4','#e6dac4'].forEach((v,i)=>wg.addColorStop(i/4,v));
@@ -14835,7 +14983,7 @@ const LivingVillageLife=(()=>{
     }
     lamp(base,1.36,1.91,.83,.48);
   }
-  const tea=site(-16.9,5.55),cart=site(3.85,12.2,-PI/2);
+  const tea=site(-16.9,5.55),cart=site(5.75,14.6,-PI/2);
   canopy(tea,0xf5deb6);canopy(cart,0xbac29b);
   for(const s of [-1,1]){
     const glaze=s<0?0x91af99:0xe9c99c;
@@ -15058,12 +15206,20 @@ const LivingVillageLife=(()=>{
   }
   function walk(o,path,speed,start,side=0){
     const length=path.getLength(),next=new THREE.Vector3();
+    const {head,limbs}=o.userData,phase=serial*2.17;
+    const free=limbs?.[0];
     actions.push(t=>{
       const u=(start+t*speed/length)%1,p=o.position;
       path.getPointAt(u,p);path.getPointAt((u+.003)%1,next);
       const angle=atan2(next.x-p.x,next.z-p.z);
       p.x+=side*cos(angle);p.z-=side*sin(angle);
       p.y=floor(p.x,p.z);o.rotation.y=angle;
+      if(free){
+        const wave=acknowledge(head,t,phase);
+        free.arm.rotation.x*=1-wave;
+        free.arm.rotation.z=-wave*2.02;
+        free.elbow.rotation.z=-wave*(.61+.4*sin(t*7+phase));
+      }
     });
   }
   const routes=[
@@ -15079,7 +15235,7 @@ const LivingVillageLife=(()=>{
     if(i%2===0)walk(person(moving,'vendor'),path,.75+i*.054,(.17*i+.54)%1);
   });
   const seller=person(moving,'vendor',true),buyer=person(moving,'walk',true);
-  seller.position.set(3.91,.05,12.21);buyer.position.set(2.86,.05,12.21);
+  seller.position.copy(cart.position);buyer.position.copy(cart.position);buyer.position.x-=1.05;
   seller.rotation.y=-PI/2;buyer.rotation.y=PI/2;
   const pan=joint(seller.userData.limbs[0].elbow,0,-.25,0);
   post(pan,honey,0,-.19,0,.37,.04);
@@ -15368,7 +15524,7 @@ const LivingVillageLife=(()=>{
       }else if(t>=126){
         const rise=ease(t,127,137);
         bounce.position.set(13.7,16+6*rise,-1.8+2*rise);bounce.distance=19;
-        bounce.intensity=27+39*rise;
+        bounce.intensity=(27+39*rise)*(movie.panoramic?lanternLight.value:1);
       }
     });
     const rack=joint(fixed,-23,0,1.43);
@@ -15484,6 +15640,7 @@ const LivingVillageLife=(()=>{
         body.rotation.z=.045*sin(1.52*t+phase);
         head.rotation.y=.24*sin(.92*t+phase)+.12*pulse;
         head.rotation.x=task==='child'?-.78:task==='watch'?.61:.16+.13*pulse;
+        const hello=(task==='wave'||task==='watch')?acknowledge(head,t,phase):0;
         body.rotation.x=task==='tend'?.36+.23*pulse:task==='watch'?.27:.05;
         for(const {s,arm,elbow,hip} of limbs){
           if(task==='wave')hip.rotation.x=s*.19*sin(step*18);
@@ -15504,8 +15661,9 @@ const LivingVillageLife=(()=>{
             arm.rotation.x=s>0?-.8-.85*reach:-.7;
           }
           if(task==='child'||(s===1&&(task==='wave'||task==='watch'))){
-            arm.rotation.z=s*(.21+arrival*1.86);
-            elbow.rotation.z=s*arrival*(.66+.55*sin(t*5+phase));
+            const lift=Math.max(hello,arrival*(task==='child'?1:.36));
+            arm.rotation.z=s*(.21+lift*1.86);
+            elbow.rotation.z=s*lift*(.66+.55*sin(t*5+phase));
           }
         }
       });
@@ -15596,6 +15754,15 @@ const LivingVillageLife=(()=>{
     }
     floors.forEach(([x,y,z,a],i)=>{
       const home=joint(fixed,x,y,z);home.rotation.y=a;
+      for(const side of [-1,1]){
+        if(i){
+          const [px,py,pz]=floors[i-1];
+          beam(fixed,bark,px+2.5*side,py+2.37,pz-1.44,x+2.5*side,y-.09,z-1.44,.25);
+        }
+        beam(home,bark,side*1.94,-.85,1.45,side*1.94,-.1,1.45,.24);
+        beam(home,bark,side*1.63,-1.02,1.46,side*1.94,-.85,1.45,.24);
+        beam(home,wood,side*1.94,-.85,-1.45,side*1.94,-.1,-1.45,.24);
+      }
       const depth=[3.81,3.48,3.99,3.63][i];
       const roof=[0xb85538,0x51817b,0xbe663b,0x40716c][i];
       box(home,wood,0,-.13,0,6.8,.26,4.8,cedar);
@@ -15863,6 +16030,14 @@ const LivingVillageLife=(()=>{
       [21,32,-20,4.91],[-3,32,-23,4.39],[7,37,-27,4.65]];
     decks.forEach(([x,y,z,r],i)=>{
       const loft=joint(fixed,x,y,z);
+      // Seat paired braces in the nearest solid oak beneath the deck.
+      for(const side of [-1,1]){
+        const foot=new V(x+side*r*.58,y-.21,z+.6);
+        probe.ray.origin.copy(foot);
+        probe.ray.direction.set(10-foot.x,-5,-14-foot.z).normalize();
+        const hit=probe.intersectObjects(woodMeshes,false)[0];
+        if(hit)beam(fixed,bark,...foot.toArray(),...hit.point.addScaledVector(probe.ray.direction,.22).toArray(),.36);
+      }
       neighbor(x-.83,y,z+r-.62,-.24,i%4===0?'tend':'wave',i===1?1:i===2?2:-1);
       const trade=i%4;
       if(trade===0||trade===2){
@@ -16039,7 +16214,8 @@ const LivingVillageLife=(()=>{
       }
     }
     for(const {x,y,z} of [run[3],run[5],run[6]]){
-      post(fixed,wood,x,y/2-.09,z,.18,y);
+      const base=(scenery.floor(x,z,-2,.12,0)??0)-.16;
+      post(fixed,wood,x,(y+base)/2,z,.18,y-base);
       beam(fixed,wood,x,y-1.3,z,x,y-.63,z+1.6,.14);
     }
 
@@ -16083,7 +16259,8 @@ const LivingVillageLife=(()=>{
       for(const at of stops){
         if(!i&&at!==base)beam(fixed,wood,at.x,at.y,at.z,at.x,at.y,-1.67,.1);
         const offset=i===0?(at===top?.53:.73):0;
-        post(fixed,bark,at.x+.35,at.y-1,at.z-offset,.14,2.17);
+        const bottom=at===base?-.14:at===top?Y-.25:6.16;
+        post(fixed,bark,at.x+.35,(at.y+.09+bottom)/2,at.z-offset,.14,at.y+.09-bottom);
         if(offset)box(fixed,wood,at.x+.35,at.y,at.z-offset/2,.14,.14,offset+.13);
         box(fixed,wood,at.x+.15,at.y,at.z,.66,.14,.16);
         const pulley=joint(moving,at.x,at.y,at.z+.1);
@@ -16591,6 +16768,7 @@ const LivingVillageLife=(()=>{
     if(dynamic.length){
       mesh.frustumCulled=false;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      const range={start:0,count:dynamic.length*16};
       updates.push(()=>{
         for(const {i,o,face} of dynamic){
           const m=o.matrixWorld;
@@ -16600,7 +16778,7 @@ const LivingVillageLife=(()=>{
           }else mesh.setMatrixAt(i,m);
         }
         mesh.instanceMatrix.clearUpdateRanges();
-        mesh.instanceMatrix.addUpdateRange(0,dynamic.length*16);
+        mesh.instanceMatrix.updateRanges.push(range);
         mesh.instanceMatrix.needsUpdate=true;
       });
     }
@@ -16696,10 +16874,17 @@ function updateVisitor(now,dt){
   if(now>=nextSave && !document.hidden){persistVisit();nextSave=now+2000}
 }
 function frame(now){
-  const dt=Math.min(.08,(now-last)/1000);last=now;
+  const dt=THREE.MathUtils.clamp((now-last)/1000,0,.08);last=now;
   seasons.tick(dt);
   if(movie.active)movie.tick(now);
-  else if(!composition)updateVisitor(now,dt);
+  else if(!composition){
+    if(walking&&walkScale!==walkTarget){
+      walkScale=THREE.MathUtils.damp(walkScale,walkTarget,12,dt);
+      if(Math.abs(walkScale-walkTarget)<.001)walkScale=walkTarget;
+      draw();
+    }
+    updateVisitor(now,dt);
+  }
   else if(composition.opening)draw();
   if(multiplayer)multiplayer(now,dt);
   if(movie.active&&!movie.playing&&!needsRender){
@@ -16740,7 +16925,7 @@ function frame(now){
       atmos.fogColor.value.copy(scene.fog.color);
       scene.fog.density=atmos.fogDensity.value=.014+.014*depth;
     }
-    else{scene.fog.density=atmos.fogDensity.value=movie.active?.005+.0017*THREE.MathUtils.smoothstep(movie.time,54,58)*(1-THREE.MathUtils.smoothstep(movie.time,68,72))+.003*atmos.twilight.value+weights.w*(.0024-.0039*THREE.MathUtils.smoothstep(movie.time,126,134)):THREE.MathUtils.lerp(.00136,.0029,atmos.twilight.value)}
+    else{scene.fog.density=atmos.fogDensity.value=movie.panoramic?.0023+.0006*weights.w:movie.active?.005+.0017*THREE.MathUtils.smoothstep(movie.time,54,58)*(1-THREE.MathUtils.smoothstep(movie.time,68,72))+.003*atmos.twilight.value+weights.w*(.0024-.0039*THREE.MathUtils.smoothstep(movie.time,126,134)):THREE.MathUtils.lerp(.00136,.0029,atmos.twilight.value)}
     const nightGlow=atmos.night.value;
     for(let i=0;i<flowerPetalMats.length;i++){
       flowerPetalMats[i].emissiveIntensity=nightGlow*(i===5?.55:.28);
@@ -16920,8 +17105,8 @@ function frame(now){
     if(!interior){
       // Keep the projection and the shadow texture in sync, including after a seek.
       sun.shadow.autoUpdate=!movie.active;
-      if(!movie.active||!movie.playing||now-lastShadow>=32||sun.target.position.distanceToSquared(movie.aim)>64){
-        if(focusSun()||now-lastShadow>=100||!movie.playing){
+      if(!movie.active||!movie.playing||now-lastShadow>=(movie.panoramic?160:64)||sun.target.position.distanceToSquared(movie.aim)>64){
+        if(focusSun()||!movie.playing){
           sun.shadow.needsUpdate=true;lastShadow=now;
         }
       }
@@ -16942,17 +17127,19 @@ for(const [i,m] of g.materials.entries()){
 }
 // Include procedural roofs, cliff clones and instanced batches after assembly.
 function coverOutdoor(o){
-  if((o.isScene||o.isGroup)&&o.add===THREE.Object3D.prototype.add)o.add=addOutdoor;
+  if(o.add===THREE.Object3D.prototype.add)o.add=addOutdoor;
   if(!o.isMesh)return;
   for(const mat of Array.isArray(o.material)?o.material:[o.material]){
-    // Ridges have their own crest shader. Keep light cards, sparks and butterflies luminous.
-    const solidBasic=mat.isMeshBasicMaterial&&mat.visible&&!mat.transparent&&mat.toneMapped&&mat.depthWrite&&
-      !ridgeMats.includes(mat)&&!mat.userData.noSnow&&!o.isInstancedMesh&&!o.isSkinnedMesh;
-    if(solidBasic||mat.isMeshStandardMaterial||mat.isMeshLambertMaterial||mat.isMeshPhongMaterial)seasonSurface(mat);
+    if(mat.userData.noSnow||ridgeMats.includes(mat))continue;
+    const solid=mat.depthWrite&&!mat.transparent;
+    if(mat.isShaderMaterial){
+      if(solid&&!mat.fragmentShader.includes('snowCover('))seasonSurface(mat);
+    }else if((solid&&mat.isMeshBasicMaterial)||mat.isMeshStandardMaterial||mat.isMeshLambertMaterial||mat.isMeshPhongMaterial)seasonSurface(mat);
   }
 }
 // This Three revision has no childadded event. Watch outdoor groups only.
 function addOutdoor(...objects){
+  // Three dispatches variadic adds individually through this.add().
   if(objects.length===1)objects[0].traverse(coverOutdoor);
   return THREE.Object3D.prototype.add.apply(this,objects);
 }
@@ -16962,7 +17149,9 @@ onresize=resize;resize();view(restoreVisit());persistVisit();
 // Keep the opening available even if parallel shader compilation never settles.
 const hearthWarmup=Promise.resolve().then(()=>oakUnderworld.prepareFilm())
   .catch(error=>console.warn('Hearth preparation unavailable',error));
-await Promise.race([hearthWarmup,new Promise(resolve=>setTimeout(resolve,1200))]);
+hearthWarmup.then(()=>{
+  if(movie.active&&movie.time>=113.5&&movie.time<126)movie.compose();
+});
 const movieParam=new URLSearchParams(location.search).get('movie');
 if(movieParam==='1'||movieParam==='short')window.villageMovie.start(movieParam);
 requestAnimationFrame(now=>{
