@@ -58,3 +58,4 @@
 | 2026-12-20 23:59 | `manual` | `ff4c227` | **46.0%** | 54.0% | `2026-12-27 07:01:55` | 53.0% | Auto-Refinement Pass 3: Director’s Critique |
 | 2026-12-21 00:14 | `manual` | `f83d67d` | **44.0%** | 56.0% | `2026-12-27 07:01:55` | 42.0% | Auto-Refinement Pass 4: Director’s Critique |
 | 2026-12-21 01:36 | `manual` | `cafd146` | **41.0%** | 59.0% | `2026-12-27 07:01:55` | 19.0% | Auto-Refinement Pass 1: Director’s Critique |
+| 2026-12-21 04:42 | `manual` | `cc76d87` | **35.0%** | 65.0% | `2026-12-27 07:01:55` | 84.0% | Auto-Refinement Pass 3: 🎬 Director’s Critique — Pass 03 |
