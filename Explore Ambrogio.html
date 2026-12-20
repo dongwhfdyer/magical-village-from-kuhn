@@ -467,9 +467,10 @@ for(const [index,description] of g.materials.entries()){
       shader.fragmentShader='varying vec3 rootPoint; uniform float rootLight;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
         #include <emissivemap_fragment>
         float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.6);
-        totalEmissiveRadiance+=diffuseColor.rgb*rootLight*vec3(.22,.19,.16)*(.14+.42*rim);
+        totalEmissiveRadiance+=diffuseColor.rgb*rootLight*vec3(.49,.29,.16)*(.43+.38*rim);
         vec2 barkUV=rootPoint.xy+rootPoint.z*vec2(.34,-.52);
         float flecks=sin(4.*barkUV.x+sin(7.*barkUV.y))+cos(4.7*barkUV.y+sin(3.*barkUV.x));
+        diffuseColor.rgb*=.94+.12*sin(barkUV.y*.73+sin(barkUV.x*2.1))+.036*flecks;
         float bank=1.-smoothstep(2.,9.,distance(rootPoint,vec3(15.,13.,-6.)));
         totalEmissiveRadiance+=bank*(1.-rootLight)*smoothstep(.74,1.84,flecks)*vec3(.16,.084,.019);
         vec3 lamp=vec3(15.,1.6,-3.)-rootPoint;
@@ -1002,7 +1003,8 @@ function makeWaterfall(){
         float w2=.71*cos(q.x*.65+t*1.05+swell)+.4*chop;
         float crests=smoothstep(1.15,1.82,w1+swell)*.036;
         float ring=pow(max(0.,cos(d*3.-t*3.8+.4*w1)),7.)*exp(-d*.085);
-        float riffle=sin(17.*p.x+1.7*p.z+3.*chop-t*3.8)*cos(5.9*p.z+swell+t);
+        float riffle=sin(12.7*q.x+3.9*gust+2.*chop-t*3.8)*cos(5.9*q.y+2.*swell+t+1.6*w2)
+                    *(.58+.31*sin(q.x*.94+gust+chop))+.22*sin(q.y*14.3+3.*w1+t);
         float flecks=smoothstep(.12,.83,riffle+.23*chop);
         vec3 N=normalize(vec3(w2*.041+riffle*.046,1.0,w1*.039+swell*.025+riffle*.017));
         vec3 V=normalize(cameraPosition-p);
@@ -9709,6 +9711,7 @@ function makeOakUnderworld(){
     orb(p,brass,.31,.59,.146,.046,.046,.047);ring(p,brass,.31,.523,.183,.067,.012);
     return panel;
   }
+  put(entry,new THREE.PointLight(0xffaa50,1.34,3.1),.23,1.03,.87);
   const hit=door(entry);hit.userData.oakDoor=true;
   for(const s of [-1,1]){
     for(let i=0;i<3;i++)vine(entry,i===1?walnut:bark,.115-i*.021,
@@ -10064,7 +10067,9 @@ function makeOakUnderworld(){
       pot.rotation.z=-.08-.46*tilt;
       pot.position.set(-.667+.022*tilt,.814-.035*tilt,cup.z);
       wrist.position.set(-.238,0,0).applyQuaternion(pot.quaternion).add(pot.position);
-      wrist.rotation.z=pot.rotation.z;
+      elbow.y=.753+.048*tilt+.012*sin(phase*3)*tilt;
+      elbow.z=-.266-.053*tilt;
+      wrist.rotation.z=pot.rotation.z+.09*tilt*sin(phase*2);
       flow.set(-.1,0,0).applyQuaternion(pot.quaternion).add(wrist.position);
       sleeve.position.lerpVectors(elbow,flow,.5);
       sleeve.scale.y=.5*flow.sub(elbow).length()+.054;
@@ -10102,7 +10107,8 @@ function makeOakUnderworld(){
       for(const ray of rays)ray.material.opacity=.075-night*.04;
       fire.intensity=4.25+.65*sin(t*8)+.4*sin(t*17);
       rim.intensity=(.49+.12*sin(9*t)+.07*cos(16*t))*fire.intensity;
-      rim.position.z=-1.53+.13*sin(5*t);
+      rim.position.z=-1.26+.21*sin(5*t);
+      lining.emissive.setRGB(.055,.019,.004).multiplyScalar(fire.intensity*.36);
       rim.position.x=-.57+.42*sin(t*3.7)+.08*cos(t*11);
       flames.forEach((f,i)=>{
         const h=(i<9?.78:.46)*(.92+.23*cos(i*9)+.24*sin(9*t+i)+.16*sin(14*t+i*5));
@@ -10121,8 +10127,8 @@ function makeOakUnderworld(){
       steam.forEach((mist,i)=>{
         const pos=mist.geometry.attributes.position;
         for(let j=0;j<15;j++){
-          const u=(j/15+t*.42+i*.23)%1,r=.009+.062*u;
-          pos.setXYZ(j,r*sin(u*13-t+i)+.073*u*u,u*.42,r*cos(u*13-t+i));
+          const u=(j/15+t*.42+i*.23)%1,r=.009+.072*u*(1+.33*sin(9*u+t));
+          pos.setXYZ(j,r*sin(u*15-t+i)+.104*u*u,u*.5,r*cos(u*15-t+i));
         }
         pos.needsUpdate=true;
       });
@@ -13685,7 +13691,7 @@ function updateAudio(now){
   const t=audioCtx.currentTime,ear=walking&&!movie.active?position:cam.position;
   const submerged=cam.position.y<lakeY-.05;
   waterFilter.frequency.setTargetAtTime(submerged?960:20000,t,.12);
-  if(now>=nextForge&&ear.distanceTo(forgePoint)<19){
+  if(!movie.active&&now>=nextForge&&ear.distanceTo(forgePoint)<19){
     clink(forgePoint);clink(forgePoint,.34);nextForge=now+3900;
   }
   if((movie.active?ear.distanceTo(narniaPos)<6:inNarniaZone)&&now>=nextSnow){
@@ -13721,7 +13727,7 @@ function updateAudio(now){
     Math.hypot(ear.x-20,ear.y,ear.z-8)*1.35
   );
   const oak=oakUnderworld.active(),indoors=oak||inTent&&!movie.active;
-  if(oak&&(!movie.active||movie.playing))oakUnderworld.tick(atmos.time.value);
+  if(oak&&!movie.active)oakUnderworld.tick(atmos.time.value);
   grove.damp(movie.active?0:(indoors||submerged ? .06 : 1),t);
   const rainLevel=rainToggle.checked&&!movie.active&&!submerged?(indoors ? .008 : .055):0;
   rainGain.gain.setTargetAtTime(rainLevel*(1+.09*Math.sin(t*2.3)+.05*Math.sin(t*17)),t,.12);
@@ -13746,14 +13752,14 @@ function updateAudio(now){
   swimGain.gain.setTargetAtTime(sVol,t,.12);
   hearthGain.gain.setTargetAtTime(indoors?.18:0,t,.2);
   kettleGain.gain.setTargetAtTime(indoors&&!oak?.022:0,t,.2);
-  if(indoors && now>=nextCrackle){
+  if(!movie.active&&indoors&&now>=nextCrackle){
     const src=audioCtx.createBufferSource();src.buffer=noiseBuf;
     const flt=audioCtx.createBiquadFilter();flt.type='highpass';flt.frequency.value=2600+Math.random()*2200;
     const g=audioCtx.createGain();g.gain.setValueAtTime(.05+Math.random()*.07,t);g.gain.exponentialRampToValueAtTime(.0005,t+.035);
     src.connect(flt);flt.connect(g);g.connect(masterGain);src.start(t,Math.random()*2,.04);
     nextCrackle=now+160+Math.random()*580;
   }
-  if(!indoors && now>=nextChime){
+  if(!movie.active&&!indoors&&now>=nextChime){
     triggerNatureVoice(atmos.night.value>.45);
     nextChime=now+2600+Math.random()*3800;
   }
@@ -13781,43 +13787,81 @@ playTempleBell=()=>{
 // Original D pentatonic variations. Each bar spans four pulses of the film clock.
 function filmScore(acts){
   const cues=[];
-  const phrases=[
-    ['flute',[69,null,74,76,78,null,81,78],[38,35,31,33]],
-    ['flute',[74,76,78,81,null,78,76,69],[38,31,35,33,38]],
-    ['harp',[50,57,62,66,69,74,69,66],[38,35,31,33]],
-    ['pluck',[66,69,74,76,74,null,69,64],[38,31,35,33,38]],
-    ['zheng',[71,null,69,66,64,null,62,59],[35,31,33,35]],
-    ['zheng',[66,64,62,null,59,57,54,null],[35,31,26]],
-    ['celesta',[81,null,78,74,null,76,69,null],[35,31,26]],
-    ['flute',[62,66,69,71,74,null,81,null],[26,31,33,38]]
-  ];
-  function bar(start,length,root,voice,notes){
-    const step=length/8;
-    const chord=[0,7,root===35?15:16];
-    chord.forEach((offset,i)=>cues.push([start,length*1.28,root+offset,'pad',(i-1)*.34,voice==='flute'?.053:.035]));
+  // A pickup, rising fourth, two short steps and a falling answer in D.
+  const theme=[69,74,76,78,81,78,76,74];
+  const rhythm=[.63,1.61,.49,1.13,1.84,.72,.94,2.14];
+  function phrase(at,voice,notes,pace,level,pan){
     notes.forEach((note,i)=>{
-      if(note===null)return;
-      const span=voice==='flute'?(notes[i+1]===null?2:1)*step:step*3;
-      cues.push([start+i*step,span,note,voice,.45*Math.sin(i*2+start),voice==='flute'?.084:.071]);
+      const span=rhythm[i%8]*pace;
+      cues.push([at,voice==='piano'||voice==='harp'?2.7:span+.135,note,voice,pan,level*(.88+.12*Math.sin(i*2.7+at))]);
+      at+=span;
     });
   }
-  phrases.forEach(([voice,notes,roots],i)=>{
-    const {start,end}=acts[i],a=i===6?113.5:start,length=(end-a)/roots.length;
-    roots.forEach((root,j)=>{
-      const t=a+j*length;
-      bar(t,length,root,voice,notes);
-      if(i<2)cues.push([t+.35,2,86+j%2*7,'bell',.55,.033]);
-      else if(i<4)cues.push([t,length,0,'breeze',-.4,.09]);
-      else if(i<6)cues.push([t,5,root+12,'bell',.28,.071]);
-      else if(i===6)cues.push([t,length,root,'cello',-.18,.095]);
-      else cues.push([t,length*1.4,root+19,'pad',.3,.04+j*.025]);
-    });
-  });
-  cues.push([108,5.5,38,'pad',0,.075],[109,4,81,'celesta',.2,.046],
-    [113.5,12.5,0,'fire',0,.14],[126,9,38,'bell',0,.13],[139,5,26,'bell',0,.18]);
-  for(let j=0;j<47;j++)cues.push([113.5+j*.26+.1*Math.sin(j*7),.045+.027*Math.cos(j),0,'pop',.3*Math.sin(j),.23]);
+  function chord(at,voice,notes,span,level){
+    notes.forEach((note,i)=>cues.push([at+i*(voice==='strings'?.08:.041),span,note,voice,
+      (i-(notes.length-1)/2)*.29,level*(1-.085*i)]));
+  }
+  const home=[38,57,64,66],grove=[43,54,59,62],minor=[35,54,57,62],open=[45,52,59,62];
+  chord(.7,'piano',home,5,.074);
+  phrase(3.16,'flute',theme,1.14,.093,.19);
+  chord(7.6,'piano',grove,5,.063);
+  chord(13.5,'piano',open,4,.065);
+  phrase(18.18,'piano',theme.map(n=>n-12),.85,.084,-.18);
+  chord(21.9,'piano',minor,4,.052);
+  phrase(26.2,'flute',[66,71,73,74,78,76,73,74],.99,.086,.24);
+  chord(27.5,'strings',grove,6.8,.034);
+  chord(33.2,'strings',home,6,.041);
+  phrase(36.4,'harp',[50,57,62,66,74,69,66,64],.75,.101,-.32);
+  chord(39,'strings',minor,6,.046);
+  phrase(43.2,'strings',theme,.96,.081,.13);
+  chord(44.6,'strings',grove,5.7,.053);
+  chord(49.5,'strings',open,6,.058);
+  phrase(53.5,'harp',[57,62,64,66,69,74,78,81],.7,.083,-.29);
+  chord(55,'strings',home,7,.062);
+  phrase(59.4,'flute',[76,81,83,85,86,81,78,76],1.12,.078,.23);
+  chord(61,'strings',grove,6.2,.064);
+  chord(66.4,'strings',[45,57,61,64],5.4,.048);
+  chord(73,'piano',minor,6,.067);
+  phrase(75.1,'oboe',[66,71,73,74,78,74,73,69],1.34,.091,-.16);
+  chord(80,'strings',grove,7.3,.044);
+  chord(87,'piano',open,5,.06);
+  phrase(89.6,'oboe',[64,69,71,73,69,66],1.06,.074,-.12);
+  chord(93,'strings',home,4.35,.038);
+  // Leave room for stone on wood and the answering glance.
+  cues.push([99.36,.047,0,'click',.13,.39],[99.36,.115,83,'wood',.13,.103]);
+  chord(101.4,'piano',[47,54,62],5,.055);
+  phrase(103.1,'oboe',[66,62,59,57],1.29,.061,.11);
+  chord(109.2,'strings',[38,45,54],5.3,.039);
+  phrase(115.6,'piano',[57,62,64,66],1.13,.056,-.12);
+  chord(122.2,'piano',grove,4,.046);
+  phrase(126.3,'piano',theme,1.18,.071,.08);
+  chord(129.4,'strings',minor,5.5,.037);
+  chord(134,'strings',grove,4.5,.055);
+  chord(137.6,'strings',[45,52,61,69],2.9,.063);
+  chord(139.95,'strings',[38,45,54,62,69,74],4,.068);
+  chord(140.17,'piano',[50,62,66,74],3.7,.063);
+  cues.push([.84,.24,88,'harp',-.35,.056],[55.7,9,0,'breeze',-.4,.07],
+    [113.5,12.5,0,'fire',0,.115],[119.12,2.18,0,'pour',-.17,.061]);
+  for(const t of [114.29,116.83,117.04,121.68,124.93])
+    cues.push([t,.056+.021*Math.sin(t),0,'pop',.34*Math.sin(3*t),.16+.046*Math.cos(t)]);
   cues.sort((a,b)=>a[0]-b[0]);
-  let bus,tap,next=0,last=-1;
+  let bus,tap,room,echo,impulse,next=0,last=-1;
+  function sends(ctx,speed){
+    if(!impulse){
+      impulse=ctx.createBuffer(2,Math.floor(ctx.sampleRate*2.2),ctx.sampleRate);
+      for(let channel=0;channel<2;channel++){
+        const samples=impulse.getChannelData(channel);
+        for(let i=0;i<samples.length;i++)samples[i]=(Math.random()*2-1)*(1-i/samples.length)**3;
+      }
+    }
+    room=ctx.createConvolver();room.buffer=impulse;
+    const wet=ctx.createGain();wet.gain.value=.22;
+    room.connect(wet);wet.connect(bus);
+    echo=ctx.createDelay();echo.delayTime.value=.36/speed;
+    const soft=ctx.createBiquadFilter(),send=ctx.createGain();
+    soft.frequency.value=1560;send.gain.value=.105;
+    echo.connect(soft);soft.connect(send);send.connect(bus);
+  }
   function hush(){
     if(!bus)return;
     bus.gain.setTargetAtTime(0,audioCtx.currentTime,.018);
@@ -13827,33 +13871,55 @@ function filmScore(acts){
     const ctx=audioCtx,start=ctx.currentTime+.012+Math.max(0,at-time)/speed;
     const span=(Math.min(at+duration,acts.at(-1).end)-Math.max(at,time))/speed;
     if(span<.012)return;
-    const pad=['pad','cello','breeze','fire'].includes(voice),flute=voice==='flute',bell=voice==='bell';
+    const wind=voice==='flute'||voice==='oboe',bow=voice==='strings',felt=voice==='piano';
+    const sustain=wind||bow||['fire','breeze','pour'].includes(voice);
     const env=ctx.createGain(),stereo=ctx.createStereoPanner(),filter=ctx.createBiquadFilter();
     stereo.pan.value=pan;
-    filter.type='lowpass';filter.Q.value=.25;
-    filter.frequency.value=voice==='fire'?850:voice==='breeze'?420:pad?690:voice==='pluck'?2300:4600;
-    if(!midi)filter.type='bandpass';
+    filter.type=midi?'lowpass':'bandpass';filter.Q.value=.46;
+    filter.frequency.value=({fire:710,breeze:440,pour:1700,pop:3150,click:2350,strings:1450,piano:1850})[voice]||4100;
     filter.connect(env);env.connect(stereo);stereo.connect(bus);
-    const attack=Math.min(span*.32,pad?1.1:flute?.12:.012);
-    env.gain.setValueAtTime(0,start);
-    env.gain.linearRampToValueAtTime(level,start+attack);
-    if(pad||flute){
-      env.gain.linearRampToValueAtTime(level*.86,start+span*.68);
-      env.gain.linearRampToValueAtTime(0,start+span);
-    }else env.gain.exponentialRampToValueAtTime(.00005,start+span);
-    if(!midi){
-      const noise=ctx.createBufferSource();noise.buffer=noiseBuf;noise.loop=true;
-      noise.connect(filter);noise.start(start,at%4);noise.stop(start+span);return;
+    if(midi&&voice!=='wood'){
+      stereo.connect(room);
+      if(wind||voice==='harp')stereo.connect(echo);
     }
-    const partials=bell?[1,2.71,4.13]:pad?[1,1.004]:flute?[1,2]:[1,voice==='celesta'?3:2];
-    partials.forEach((ratio,i)=>{
+    const attack=Math.min(span*.31,(bow?.94:wind?.118:sustain?.43:felt?.018:.004)/speed);
+    const peak=sustain?level:level*Math.exp(-7*Math.max(0,time-at)/duration);
+    env.gain.setValueAtTime(0,start);
+    env.gain.linearRampToValueAtTime(peak,start+attack);
+    if(sustain){
+      env.gain.linearRampToValueAtTime(level*.87,start+span*.72);
+      env.gain.linearRampToValueAtTime(0,start+span);
+    }else env.gain.exponentialRampToValueAtTime(.00001,start+span);
+    if(!midi||wind||felt){
+      const noise=ctx.createBufferSource(),air=ctx.createGain();
+      noise.buffer=noiseBuf;noise.loop=true;
+      air.gain.value=wind?.17:felt?.095:1;
+      noise.connect(air);air.connect(filter);noise.start(start,at%4);
+      noise.stop(start+(felt?Math.min(span,.042/speed):span));
+      if(!midi)return;
+    }
+    let depth;
+    if(wind||bow){
+      const vibrato=ctx.createOscillator();depth=ctx.createGain();
+      vibrato.frequency.value=(5+.27*Math.sin(at))*speed;
+      depth.gain.setValueAtTime(0,start+Math.min(.23/speed,span*.33));
+      depth.gain.linearRampToValueAtTime(bow?5:12,start+span*.68);
+      vibrato.connect(depth);vibrato.start(start);vibrato.stop(start+span);
+    }
+    const spectrum=bow?[[.996,.43],[1.003,.4],[2,.13]]:
+      voice==='oboe'?[[1,.5],[2,.27],[3,.17],[4,.06]]:
+      wind?[[1,.83],[2,.12],[3,.035]]:
+      felt?[[1,.73],[1.002,.14],[2.004,.18],[3.015,.07]]:
+      [[1,.77],[2.01,.17],[3.03,.082]];
+    for(const [ratio,weight] of spectrum){
       const osc=ctx.createOscillator(),gain=ctx.createGain();
-      osc.type=voice==='cello'?'sawtooth':pad||['pluck','harp','zheng'].includes(voice)?'triangle':'sine';
+      osc.type=bow?'sawtooth':'sine';
       osc.frequency.value=440*2**((midi-69)/12)*ratio;
-      if(voice==='zheng')osc.frequency.exponentialRampToValueAtTime(osc.frequency.value*1.035,start+span*.72);
-      gain.gain.value=pad?.5:i===0?.78:i===1?.16:.06;
+      if(depth)depth.connect(osc.detune);
+      gain.gain.setValueAtTime(weight,start);
+      if(felt&&ratio>2)gain.gain.exponentialRampToValueAtTime(.001,start+span*.39);
       osc.connect(gain);gain.connect(filter);osc.start(start);osc.stop(start+span);
-    });
+    }
   }
   function tick(time,speed){
     if(!audioOn||audioCtx?.state!=='running'){hush();return}
@@ -13861,11 +13927,12 @@ function filmScore(acts){
     last=time;
     if(!bus){
       bus=audioCtx.createGain();bus.gain.value=0;bus.connect(masterGain);if(tap)bus.connect(tap);
+      sends(audioCtx,speed);
       bus.gain.setTargetAtTime(.78,audioCtx.currentTime,.08);
       next=0;
       while(next<cues.length&&cues[next][0]<time-.04){
         const cue=cues[next++];
-        if(['pad','cello','fire','breeze','bell'].includes(cue[3])&&cue[0]+cue[1]>time)sound(cue,time,speed);
+        if(cue[0]+cue[1]>time)sound(cue,time,speed);
       }
     }
     while(next<cues.length&&cues[next][0]<=time+.12*speed)sound(cues[next++],time,speed);
@@ -13920,55 +13987,63 @@ function VillageMovieDirector(){
   const wheel=millstream.source;
   const crossingRow=d=>[crossing.x+d*crossing.dz,2.6,crossing.z-d*crossing.dx,37.4,2,13.6];
   const shots=[
-    shot(0,49,42,[
-      [54,41,86, -8,21,5],[45,36,68, -7,24,4],[37,32,49, -5,26,3],
-      [25,26,23, 10,22,-5],[21.2,14.9,-.7, 15.86,12.85,-6.52],[21,10,4, 15.85,8,-2],
-      [22,5,12, wheel.x,2.1,wheel.z],[23,3.2,16, wheel.x,1.2,wheel.z],[20,2.7,19, wheel.x-1,1.45,wheel.z]]),
-    shot(18,47,41,[
-      [11,3.3,18, 6,1.55,11],[3,2.1,15, 3.73,1.35,10.79],[-1,3,11, -8,2,9],
-      [-10,3.4,12, -17,1,9],[-15,2,13, -19,1.2,8.62],[-17,1.8,12, -17.5,1.3,9]]),
-    // Offsets from the bread sling. Let the receiver finish before cutting.
-    shot(25,46,42,[
-      [3.52,.87,2.58, -.32,-.18,.22],[3.01,.81,2.96, -.26,-.15,.19],
-      [2.38,.94,4.42, 0,0,0],[-.72,.56,4.7, 0,0,0],
-      [-1.02,.66,3.53, .43,-.04,0],[-1.02,.66,3.53, .43,-.04,0]]),
-    // Stay on the market side of the galleries, then rise past the clothesline.
-    shot(36,49,54,[
-      [7,8.4,8, 10,8,-2],[10,10.8,5, 11,10.7,-.31],[11.9,11.4,3.5, 11.1,10.78,-.31],
-      [13,12.1,9, 10,12,-1],[13,12,15, 10,12.35,-2],[11,13,19, 10,12.6,-2]]),
-    shot(46,54,43,[
-      [11,13,19, 10,12.6,-2],[9,19,10, 10,19,-2],[8,24,5, 6,24,-5],
-      [15,24,3, 17,21,-8],[22,22,2, 21,21,-9],[29,25,0, 30,24,-14]]),
-    // Follow the east ferry in its own moving frame, then let the gate take focus.
-    shot(54,49,55,[
-      [15,5.5,11, 0,5.2,0],[16,5.7,10, 0,5.2,0],[18,6.6,9, -.5,5,1.5],[21,7.4,8, -1,4.25,2],
+    shot(0,43,49,[
+      [18.49,19.56,-7.22, 18.1,18.89,-8.76],[18.2,18.5,-5.9, 15.8,17,-7],
+      [18.1,14.2,-5.9, 15.76,12.4,-7],[17.4,12.3,-5.1, 15.74,11,-5],
+      [17.9,10.1,-2, 15.7,8.3,-3],[17.3,8.4,-2.4, 15.76,6.64,-1.6],
+      [17.8,6.7,2, 16.1,5.1,4],[19.2,5.5,7, 16.7,3.7,9],
+      [21.6,4.4,12, wheel.x,2,wheel.z],[21.8,2.1,16, wheel.x,1.32,wheel.z],
+      [20,2.6,18, wheel.x-.85,1.21,wheel.z]]),
+    shot(18,53,41,[
+      [-23.9,1.68,4.9, -23,1.29,1.4],[-22.86,1.57,3.83, -23,1.25,1.42],
+      [-22.32,1.49,3.38, -23.18,1.17,1.48]]),
+    shot(22.5,49,47,[
+      [-18.73,1.23,11.2, -19.26,.92,9.51],[-17.4,1.64,11.46, -18.35,1.18,9.16],
+      [-16.33,1.94,10.24, -17.58,1.35,8.91]]),
+    // Stay inside the ring of market stalls until the sling clears the awnings.
+    shot(25,47,43,[
+      [.72,.62,1.86, -.33,-.07,.32],[1.13,.43,1.36, -.19,-.02,.17],
+      [1.84,.58,1.81, 0,.04,0],[1.45,.83,3.18, 0,0,0],
+      [-.42,.48,3.22, .21,-.07,0],[-.75,.37,2.7, .59,-.11,0]]),
+    shot(36,51,45,[
+      [10.86,7.66,3.51, 9.52,7.62,-.91],[10.18,8.23,3.13, 9.37,7.93,-.88],
+      [9.4,10.84,3.32, 10,10.89,-.87],[8.89,11.73,2.91, 9.77,11.19,-.91],
+      [8.25,13.97,3.28, 8.56,14.04,-1.08],[9.6,14.52,3.37, 8.82,14.11,-1.04],
+      [11.44,17.09,3.28, 11.02,17.23,-.82],[12,17.42,2.65, 11.23,17.15,-.72]]),
+    shot(46,45,53,[
+      [12,17.42,2.65, 11.23,17.15,-.72],[12.63,17.86,4, 11.19,17.26,-.81],
+      [15,21,6, 10,18,-2],[19,23,5, 16,21,-7],[25,23,1, 22,21,-9],[29,25,0, 31,24,-9.5]]),
+    shot(54,52,55,[
+      [3.23,1.47,2.24, 0,1.31,0],[4.22,2.38,2.37, 0,1.54,0],
+      [9,4.53,4, 0,2.86,0],[17,6.6,8, -1,4,2],
       [22,7,15, 0,4.6,2],[24,9,19, 0,4,0],[24,10,23, 0,4,0]]),
     shot(72,48,41,[
       [-4,8,32, -3,3,48],[-3,5,40, -1.32,3,49],[-3.5,3.9,46, -1.32,3.2,49],
       [-3.6,4.2,50, -1.32,3,49],[2,6,53, -1,2,49]]),
     // Waterline tracking offsets. The viaduct deck is 49 m above the boat.
     shot(78,58,53,[
-      [9,2.48,3, -1,2.42,-.55],[7.35,2.09,1, -1,1.91,-.62],
-      [7.17,2.04,-.6, -1,1.87,-.55],[10,3,-3, -1,2.76,-.38]]),
+      [9,1.81,3, -1,2.29,-.55],[7.35,1.39,1, -1,1.72,-.62],
+      [7.17,1.24,-.6, -1,1.58,-.55],[10,2.15,-3, -1,2.42,-.38]]),
     shot(90,50,43,[crossingRow(-5),crossingRow(-1),crossingRow(3),[30,2,16, 37,1.4,14],[34,1.7,14.5, 37,1,14]]),
     // Arc below the canopy, keeping the board between both faces.
-    shot(96,57,53,[
-      [29.39,1.81,2.12, 28.76,.84,4.14],[29.08,1.74,2.18, 28.76,.83,4.14],[28.87,1.68,2.17, 28.76,.85,4.14]]),
+    shot(96,57,55,[
+      [29.39,1.81,2.12, 28.76,.84,4.14],[29.08,1.74,2.18, 28.76,.93,4.14],
+      [28.94,1.54,2.85, 28.61,.79,4.09],[28.87,1.48,2.89, 28.6,.75,4.1],
+      [28.89,1.66,2.24, 28.76,.99,4.14],[28.87,1.68,2.17, 28.76,.85,4.14]]),
     shot(102,46,37,[[34,1.6,14.4, 37,1.2,13.6],[35,1.8,15.4, 38.4,3,12.2],[36,2,16, 38.4,3.2,12.2]]),
-    shot(108,52,42,[
-      [28,16,28, 14,5,6],[22,8,21, wheel.x,1,wheel.z],[13,6,14, 9,3,0],
-      [9.4,4,4, 6.45,1,-6.32],[7.6,2.2,-.7, 6.45,.95,-6.32],[5.3,1.35,-3.3, 6.45,.84,-6.32]]),
-    // Room-local coordinates. Keep above the table until past its north edge.
-    shot(113.5,60,46,[
-      [0,1.6,3.38, 0,1,-3.86],[.52,1.76,2.65, 1.96,1.7,-3.45],
-      [-.15,1.65,1.98, -.45,.91,-.48],[-.37,1.37,1.18, -.56,.84,-.53],
-      [-.17,1.29,.99, -.55,.81,-.54],[.19,1.35,.85, -.64,.86,-.51],
+    shot(108,54,41,[
+      [10,2.72,1.4, 6.45,1.28,-6.32],[8.1,1.72,-1.36, 6.45,.98,-6.32],
+      [6.91,1.18,-3.12, 6.45,.79,-6.32],[6.52,.94,-4.69, 6.45,.74,-6.32]]),
+    shot(113.5,61,53,[
+      [0,1.6,3.38, 0,1,-3.86],[.31,1.69,2.47, -.48,1.12,-1.25],
+      [.12,1.54,1.77, -.57,1.02,-.51],[-.12,1.35,1.61, -.65,.99,-.51],
+      [.15,1.38,1.48, -.66,1,-.51],[.29,1.61,1.29, -.72,1.03,-.49],
       [.8,1.62,-.95, -2,1.4,-3.5],[.38,1.04,-1.52, .55,.32,-2.42]]),
     shot(126,47,46,[
-      [13,10,12, 10,11,-2],[19,15,16, 10,13,-3],[23,19,21, 10,15,-4],
-      [28,25,32, 7,19.4,-4],[32,33,48, 1,23.3,0],[39,45,81, -10,28,10],[42,48,88, -11,29,11]])
+      [12,17.42,3.94, 11.23,17.15,-.72],[17,17,13, 10,14,-3],[23,19,21, 10,15,-4],
+      [28,25,32, 7,19.4,-4],[32,33,48, 1,23.3,0],[36,38,60, -4,25,5],[37,39,63, -5,25,6]])
   ];
-  const cuts=shots.slice(1).map(s=>s.start);
+  const cuts=shots.slice(1).filter(s=>s.start!==46).map(s=>s.start);
   const ferryPath=curve([[33.7,23.07,-8.5],[34,24,-3],[32,26,7],[24,27,15],[10,28,19],[-4,28,24],[-18,26,28]]);
   const ferry=new THREE.Vector3(),gate=new THREE.Vector3(-25.5,22.8,21);
   const watch=document.createElement('button'),ui=document.createElement('dialog');
@@ -14009,8 +14084,12 @@ function VillageMovieDirector(){
     const stamp=Math.floor(time/60)+':'+String(Math.floor(time%60)).padStart(2,'0')+' / 2:24';
     if(readout.value!==stamp)readout.value=stamp;
     const j=shots.findLastIndex(s=>s.start<=time),s=shots[j],end=shots[j+1]?.start??duration;
-    const f=(time-s.start)/(end-s.start),u=.62*f+.38*smooth(f,0,1);
-    const frame=s.start===25?Math.min(u,.8):s.start===126?smooth(f,0,1):u;
+    const f=(time-s.start)/(end-s.start);
+    const u=smooth(f,0,1);
+    // Ease both ends, keeping the flume and gallery travel nearly constant mid-shot.
+    const frame=s.start===126?smooth(time,126,140):
+      s.start===25?smooth(time,25,35.1):s.start===108?1-(1-u)**1.55:
+      s.start===0||s.start===36?(f<.15?f*f/.3:f>.85?.85-(1-f)**2/.3:f-.075)/.85:u;
     s.eye.getPoint(frame,cam.position);s.aim.getPoint(frame,aim);
     const indoor=time>=113.5&&time<126;
     oakUnderworld.setFilmIndoor(indoor);
@@ -14026,10 +14105,10 @@ function VillageMovieDirector(){
     }
     if(index===3){
       ferryPath.getPoint(u,ferry);
-      cam.position.add(ferry);aim.add(ferry).lerp(gate,smooth(f,.52,.96));
+      cam.position.add(ferry);aim.add(ferry).lerp(gate,.71*smooth(f,.32,.59)+.29*smooth(f,.68,1));
     }
     cam.lookAt(aim);
-    const lens=THREE.MathUtils.lerp(s.from,s.to,smooth(f,0,1));
+    const lens=THREE.MathUtils.lerp(s.from,s.to,frame);
     cam.fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(lens/2))*1.78/Math.min(2.39,cam.aspect)));
     cam.updateProjectionMatrix();
     // Hold each chapter's light, then carry the sky and foliage through the cut.
@@ -14446,7 +14525,7 @@ const LivingVillageLife=(()=>{
     else oval(head,trim,0,.195,-.031,.52,.248,.49);
     if(role==='elder'){
       for(let j=-4;j<=4;j++){
-        oval(head,j%2?0xa79d92:0xc8bfae,j*.05,.19-.005*j*j,.135-.004*j*j,.107,.24,.11).rotation.z=-.72+.095*j;
+        oval(head,j%2?0x958c81:0xb2a999,j*.05,.19-.005*j*j,.135-.004*j*j,.107,.24,.11).rotation.z=-.72+.095*j;
         oval(body,coat,j*.058,.031,.211-.004*j*j,.123,.24,.09).rotation.z=.075*j;
       }
       oval(head,0xcac7b8,0,.13,-.05,.51,.39,.47);
@@ -14627,6 +14706,14 @@ const LivingVillageLife=(()=>{
   seasonSurface(maple,'oak');
   for(let z=30;z<=60;z+=10){
     const tree=joint(fixed,.64,lakeY+1.42,z+5);
+    const patina=.5+.5*sin(z*1.27);
+    for(let strand=0;strand<3;strand++){
+      const length=4+Math.floor(14*patina)+strand*2;
+      for(let j=0;j<length;j++){
+        const drop=j*.128;
+        oval(fixed,j%3?0x666032:0x94783a,.74,lakeY+8.34-drop,z+1.25+strand*.21+.12*sin(drop*5+z),.17,.28,.16).rotation.x=.63*sin(j*3);
+      }
+    }
     for(let j=-4;j<=4;j++)oval(fixed,j%2?0x574033:0x534234,.02,lakeY+.13,z+5+.19*j,.26,.35+.16*cos(j+z),.36);
     const lean=sin(z*.41),fork=2.62+.97*cos(z);
     tree.rotation.y=.57*lean;
@@ -14691,9 +14778,12 @@ const LivingVillageLife=(()=>{
     const wave=part(boat,ripple,0xffe1aa,s*2.61,.038,0,1,1,1,wake);
     wave.rotation.x=-PI/2;
     actions.push(t=>{
-      const u=(2.2*t/tau+.57-k*.09)%1;
-      wave.position.z=-.35-2.85*u;
-      wave.scale.set(.18+1.61*u,.18+1.61*u,1);
+      // The blade enters at .21 of the stroke and lifts free at .67.
+      const u=(2.2*t/tau+.79-k*.46)%1;
+      const radius=.09+1.69*u;
+      wave.position.x=s*(2.41+.07*u);
+      wave.position.z=(k?-1.12:.65)-2.85*u;
+      wave.scale.set(radius,radius*(1-THREE.MathUtils.smoothstep(u,.62,1)),1);
     });
   }
   post(boat,bark,0,1,1.94,.076,1.55);
@@ -14804,6 +14894,21 @@ const LivingVillageLife=(()=>{
     }
     const bakery=rooms.find(r=>r.name==='Bakery');
     // At 27 s the tea awning sits against the east return of the Bakery.
+    const hearthGlow=new THREE.PointLight(0xffac53,3.4,5);
+    hearthGlow.position.set(-23,2.16,2.36);scene.add(hearthGlow);
+    actions.push(t=>{
+      hearthGlow.visible=movie.active&&t>=18&&t<22.5;
+      hearthGlow.intensity=3.6+.27*sin(t*7)+.15*cos(t*12);
+    });
+    const rack=joint(fixed,-23,0,1.43);
+    for(const h of [1.08,1.54]){
+      box(rack,honey,0,h,0,2.27,.065,.56);
+      for(let j=-2;j<=2;j++)loaf(rack,j*.43,h+.133,.07*sin(j*7)).scale.set(.78,.92,1.2);
+    }
+    for(const sign of [-1,1]){
+      post(rack,wood,sign*1.1,1.37,0,.084,.67);
+      lamp(rack,sign*.97,2.12,0,.39);
+    }
     const east=joint(fixed,bakery.x+bakery.w/2,0,bakery.z);
     east.rotation.y=PI/2;
     for(const y of [2.14,4.25])box(east,wood,0,y,.074,6,.17,.15,cedar);
@@ -15021,6 +15126,8 @@ const LivingVillageLife=(()=>{
       const depth=[3.81,3.48,3.99,3.63][i];
       const roof=[0xb85538,0x51817b,0xbe663b,0x40716c][i];
       box(home,wood,0,-.13,0,6.8,.26,4.8,cedar);
+      box(home,bark,0,2.42,2.24,6.48,.12,.52);
+      for(let k=-4;k<=4;k++)drift(home,k*.64,2.66+.09*(k/4)**4,2.76,.43+.12*cos(k+i));
       const lime=[0xffedce,0xd3e4ce,0xffceaa,0xffebbf][i];
       box(home,lime,0,1.39,0,5.35,2.77,3.28,plaster);
       for(let j=-9;j<=9;j++)oval(home,lime,j*.27,2.31,1.639,.42,.33+.18*sin(13*i+j*4),.072,plaster);
@@ -15143,7 +15250,18 @@ const LivingVillageLife=(()=>{
       lamp(home,2.68,1.97,2.38,.52);
       beam(home,bark,2.68,2.59,2.38,2.68,2.27,2.38,.04);
       const resident=neighbor(x-(i===3?1.93:.74),y,z+2.97,-.25,'wave',-1,1.04);
-      if(i===3)receiver=resident;
+      if(i===3){
+        receiver=resident;
+        const child=neighbor(x+.51,y,z+3.15,.18,'child',-1,.73,0xe45932);
+        actions.push(t=>{
+          const wave=movie.active?Math.max(1-THREE.MathUtils.smoothstep(Math.abs(t-46),1,2.4),
+            1-THREE.MathUtils.smoothstep(Math.abs(t-127),1,2.4)):0;
+          child.userData.head.rotation.x=-.16-.12*wave;
+          const {arm,elbow}=child.userData.limbs[1];
+          arm.rotation.z=.34+1.81*wave;
+          elbow.rotation.z=wave*(.63+.52*sin(6*t));
+        });
+      }
       if(i===3)actions.push(t=>{
         const reach=lift(t,0)**6;
         const take=movie.active?THREE.MathUtils.smoothstep(t,34.51,35.88):0;
@@ -15317,11 +15435,22 @@ const LivingVillageLife=(()=>{
       const v=skin.getY(j),x=skin.getX(j);
       skin.setXYZ(j,x+.052*sin(v*7)+.027*cos(v*23+x*9),v,skin.getZ(j)*.72+.046*sin(v*8+x*16));
     }
-    const currentGlass=new THREE.MeshBasicMaterial({transparent:true,opacity:.56,depthWrite:false});
+    const currentGlass=new THREE.MeshBasicMaterial({transparent:true,opacity:.83,depthWrite:false});
     const outlet=millstream.source;
     const run=[[18.1,18.8,-8.76],[15.76,16.9,-7],[15.76,12,-7],[15.7,10,-3],
       [15.7,7,-3],[16,5.3,3],[16.7,3.7,9],[outlet.x,outlet.y+2.82,outlet.z-.36],
       [outlet.x,outlet.y+1.95,outlet.z-.36]].map(a=>new V(...a));
+    // The first drop catches the dawn just before joining the current.
+    const bead=oval(moving,0xe3ffff,0,0,0,.084,.14,.084,glint);
+    actions.push(t=>{
+      const age=movie.active?t:t%3;
+      const fall=Math.min(1,age/.84);
+      bead.position.copy(run[0]);
+      bead.position.y+=.15+.61*(1-fall*fall);
+      const spread=THREE.MathUtils.smoothstep(age,.84,1.03);
+      bead.scale.set(.084+.24*spread,.14*(1-spread),.084+.24*spread);
+      if(age>1.03)bead.scale.setScalar(0);
+    });
     for(let i=1;i<run.length;i++){
       const a=run[i-1],b=run[i],d=b.clone().sub(a),len=d.length();
       if(Math.hypot(d.x,d.z)>.1){
@@ -15352,7 +15481,7 @@ const LivingVillageLife=(()=>{
           box(flume,iron,0,-.157,z,.96,.05,.115);
         }
       }else{
-        part(fixed,cascade,0x77d6d0,a.x,a.y-len/2,a.z,1,len,1,currentGlass);
+        part(fixed,cascade,0x99f3f1,a.x,a.y-len/2,a.z,1,len,1,currentGlass);
         for(let k=0;k<16;k++){
           const puff=oval(moving,k%3?0xb7ebdf:0xfaf8dc,b.x+.22*sin(4*k),b.y+.13,b.z+.21*cos(k),.17,.16,.21,glint);
           actions.push(t=>puff.scale.y=.14+.094*sin(10*t+k));
@@ -15449,10 +15578,10 @@ const LivingVillageLife=(()=>{
           box(cargo,linen,j*.078,.14-h/2+.12,.396,.081,.024,.019);
         }
         for(let j=0;j<5;j++){
-          const mist=part(cargo,plane,linen,0,0,0,1,1,1,haze);
+          const mist=part(delivery,plane,linen,0,0,0,1,1,1,haze);
           actions.push(t=>{
             const u=(t*.87+j*.2)%1;
-            mist.position.set(.14*sin(j+4*u),.66+.68*u,.08);
+            mist.position.set(.14*sin(j+4*u),.06+.68*u,.08);
             mist.scale.setScalar(.29*sin(PI*u));
           });
         }
@@ -15536,6 +15665,10 @@ const LivingVillageLife=(()=>{
           part.position.z+=phase===2?-12:10;
           part.position.y+=phase===2?4:-5;
         }
+        if(movie.active&&t>=126){
+          if(phase===2)part.position.x-=6;
+          if(phase===3){part.position.x+=5;part.position.y+=3}
+        }
         if(phase===2){part.position.x+=3*u;part.position.z+=5+6*u;part.position.y+=13*u}
         if(phase===3&&movie.active&&t>=18&&t<54){part.position.x+=6;part.position.z+=12;continue}
         if(phase===3){part.position.x-=15*u;part.position.z+=1.7+11*u}
@@ -15575,8 +15708,8 @@ const LivingVillageLife=(()=>{
     const porter=neighbor(0,.08,0,-PI/2,'haul');
     flour(porter,0,1,.45);
     actions.push(t=>{
-      const u=movie.active?THREE.MathUtils.smoothstep(t,16,24):.5+.5*sin(.22*t);
-      porter.position.set(9-27*u,.08+.046*sin(11*t),10.43-.34*u);
+      const u=movie.active?THREE.MathUtils.smoothstep(t,14,21):.5+.5*sin(.22*t);
+      porter.position.set(9-27*u,.08+.046*sin(11*t),10.43-.34*u+(movie.active?1.87*THREE.MathUtils.smoothstep(t,21,22.5):0));
       for(const {s,arm,elbow,hip} of porter.userData.limbs){
         hip.rotation.x=s*.46*sin(t*5.5);arm.rotation.set(-1.12,0,-s*.13);elbow.rotation.x=-.64;
       }
@@ -15602,7 +15735,7 @@ const LivingVillageLife=(()=>{
     const palm=new V(),grip=new V();
     actions.push(t=>{
       delivery.position.set(0,.62,0);
-      if(!movie.active||t<25||t>=45)return;
+      if(!movie.active||t<22.5||t>=45)return;
       const taking=t>=34;
       const contact=taking?THREE.MathUtils.smoothstep(t,34.04,34.83):1-THREE.MathUtils.smoothstep(t,25.86,26.55);
       if(!contact)return;
@@ -15611,7 +15744,7 @@ const LivingVillageLife=(()=>{
         grip.addScaledVector(elbow.localToWorld(palm.set(0,-.248,0)),.5);
       }
       delivery.position.lerp(delivery.parent.worldToLocal(grip),contact);
-      delivery.position.y+=.066*sin(PI*contact);
+      delivery.position.y+=.085*sin(PI*contact);
     });
     neighbor(-15.74,.1,8.75,1.9,'child',-1,.62);
     const bench=site(3.73,10.79);
@@ -15687,7 +15820,7 @@ const LivingVillageLife=(()=>{
       oval(table,red,s*.97,.11,0,.8,.24,.77);
       const player=neighbor(28.76+s*.97,-.22,4.14,-s*PI/2,'elder',-1,.88,s<0?0x294977:0xb64b32);
       const {body,head,limbs}=player.userData;
-      const bounce=new THREE.PointLight(0xffc18b,1.16,2.3);
+      const bounce=new THREE.PointLight(0xffc18b,.57,2.3);
       bounce.position.set(28.76+s*.37,1.12,3.64);scene.add(bounce);
       actions.push(t=>bounce.visible=movie.active&&t>=96&&t<102);
       const {arm,elbow}=limbs[1];
@@ -15713,10 +15846,12 @@ const LivingVillageLife=(()=>{
         const reach=ease(u,.35,1.86)*(1-ease(u,3.36,4.63));
         const sip=ease(u,1.24,2.98)*(1-ease(u,3.94,5.46));
         body.rotation.x=s<0?.16+.32*reach:.17-.14*sip;
-        head.rotation.x=.29;head.rotation.y=-s*.39+.06*sin(t);
+        const glance=ease(u,3.64,4.48);
+        head.rotation.x=.27+.14*sin(PI*ease(u,0,1.74))-.26*glance;
+        head.rotation.y=-s*.39*(1-glance)+.04*sin(t);
         if(s>0){
           head.rotation.z=-.14+.13*ease(u,3.36,3.77);
-          head.rotation.x=.29-.31*sip+.21*ease(u,3.32,3.74)*(1-ease(u,3.74,4.19));
+          head.rotation.x=.29-.24*glance-.31*sip+.21*ease(u,3.32,3.74)*(1-ease(u,3.74,4.19));
           arm.rotation.x=-1.38-.16*sip;arm.rotation.z=-.25*sip;
           elbow.rotation.x=-.36-1.42*sip;
           elbow.updateWorldMatrix(true,false);
@@ -15727,7 +15862,7 @@ const LivingVillageLife=(()=>{
           limbs[0].arm.rotation.x=-.35;
           return;
         }
-        arm.rotation.x=-.94-.58*reach;
+        arm.rotation.x=-.94-.58*reach-.29*ease(u,.7,1.58)*(1-ease(u,1.85,2.7));
         const lower=ease(u,2.58,3.31)*(1-ease(u,3.36,3.94));
         elbow.rotation.z=.052*lower;
         elbow.rotation.x=-1.12+.63*lower;
