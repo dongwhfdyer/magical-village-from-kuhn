@@ -45,3 +45,4 @@
 | 2026-12-20 12:46 | `manual` | `44c7682` | **76.0%** | 24.0% | `2026-12-27 07:01:55` | 45.0% | Auto-Refinement Pass 4: Director’s Critique — Pass 04 |
 | 2026-12-20 13:07 | `manual` | `3120983` | **73.0%** | 27.0% | `2026-12-27 07:01:55` | 25.0% | Auto-Refinement Pass 2: Director’s Critique |
 | 2026-12-20 13:15 | `manual` | `3293b1e` | **71.0%** | 29.0% | `2026-12-27 07:01:55` | 12.0% | Auto-Refinement Pass 3: Director’s Critique — Pass 03 |
+| 2026-12-20 17:16 | `manual` | `e60489c` | **66.0%** | 34.0% | `2026-12-27 07:01:55` | 81.0% | Auto-Refinement Pass 1: Dreaming Director’s Critique — Pass 01 |
