@@ -36,18 +36,20 @@ FORBIDDEN_PROMPT_WORDS = ("quota", "token", "burn", "usage limit", "weekly remai
 
 CRITIC_PROMPT = """You are the Dreaming Film Director, Cinematographer & Composer reviewing the attached 8-Act contact sheet (`sheet.jpg`) and `Explore Ambrogio.html` for our Four-Seasons *《清明上河图》*-quality Magical Treehouse Village film.
 
-Our artistic North Star:
-- **THE MOVIE IS THE HEART OF EVERYTHING (~80% of our focus):** Every single shot must feel like a masterwork from Studio Ghibli / Miyazaki / *《清明上河图》* — a tiny, self-explanatory *Little Prince* × *Harry Potter* floating-oak ecosystem (`A → B → C → D → A`: Cloud-to-Root Water Troughs → Waterwheel & Bakery → Canopy Pulley Baskets → Lived-In 4-Story Bough-Nest Commons & Treehouses → Hot-Air Balloon Sky-Ferries → Serene Floating Sky-Gate → Winter Cozy Oak Underworld).
-- **1. CINEMATOGRAPHY & HOW WE SHOOT THE FILM (#1 PRIORITY):**
-  - Critique our camera language ruthlessly: replace any flat, stiff, or generic drone motion with true cinema framing — foreground/midground/background parallax, rule-of-thirds balance, graceful slow-in/slow-out pacing, dramatic vertical oak crane reveals, intimate human micro-story close-ups (waving balcony residents, rising pulley baskets, bakery oven, Go elders, steaming tea in the Oak Underworld), and unforgettable silhouette framing.
-- **2. FILM MUSIC OVERHAUL (HIGH PRIORITY):**
-  - Critique and continuously elevate `filmScore` in `Explore Ambrogio.html` until it sounds genuinely moving and musical (inspired by Joe Hisaishi / Studio Ghibli) — warm felt-piano chords with lush stereo convolution/delay reverb, expressive legato flute/oboe melodies with soft vibrato and natural phrasing, warm bowed string swells, delicate harp arpeggios, gentle hearth/rain/bell textures, and zero harsh, repetitive, or thin electronic beeps!
-- **3. VISUAL CRAFT DRIVEN BY WHAT THE CAMERA SHOOTS:**
-  - Identify exact visual weaknesses in the actual pixels of `sheet.jpg` across Acts I–VIII (bare walls, stiff characters, lighting contrast, foliage/water/snow shading, architectural depth, or framing clutter). Keep the Great Oak bark rich natural warm-brown wood (never cold blue at night!), keep the Sky-Gate serene with NO dragon, and keep all 5 billboards cleanly arranged (with the Village Cinema Marquee at the hero north-center spot).
+### TOP-PRIORITY USER MANDATES (CHECK IF STILL UNRESOLVED IN `Explore Ambrogio.html` AND PUT FIRST!)
+1. **UNIVERSAL SNOW COVERAGE WHEN SNOWING / WINTER:** Every outdoor upward-facing surface must receive realistic snow cover when snow/winter is active — specifically including the **Sky-Gate floating island & gate roof, 大雄宝殿 golden roof, Sky-Bell Pavilion teal roof, alpine pine trees, market stall canopies, bridges, cliffs, and cottages** (zero bare bright-green islands or bare roofs in winter snow!).
+2. **FIX MOVIE BLACK-SCREEN FREEZE & MISSING MUSIC:** Audit `VillageMovieDirector`, `oakUnderworld.setFilmIndoor`, `ui.style.backgroundColor` dip-to-black, and `filmScore` / `audioCtx` unlock. Eliminate any stall or opaque black-screen lock (e.g. pre-build/pre-warm `oakUnderworld` cleanly before Act VII instead of stalling mid-cut, clamp `dt`, ensure dip-to-black can never stick at opacity 1, and ensure starting the movie from a user gesture cleanly unlocks & plays the lush Ghibli score!).
+3. **30-SECOND SHORT CUT OF THE MOVIE (`Short 30s` / `Full 2:24`):** Add a punchy, breathtaking **30-second Four-Seasons Highlight Cut** alongside the full 144s cut — accessible via a clean `30s Short` / `2:24 Full` toggle in the Film HUD, `?movie=short`, and `window.villageMovie.start('short')` — gliding smoothly across the 8 most iconic ~3.75s hero beats with continuous music and zero black stalls!
+4. **SPEED & PERFORMANCE OPTIMIZATION:** Optimize frame rate and eliminate hitches (cap pixelRatio cleanly e.g. `<= 1.5` / `1.25` during Film Mode, pre-warm indoor shaders, eliminate per-frame allocations/redundant sky/shadow work, keep draw calls lean).
+
+### ONGOING ARTISTIC NORTH STAR (~80% MOVIE FOCUS)
+- **Cinematography & How to Shoot the Movie (#1):** True Studio Ghibli / *《清明上河图》* camera language (parallax, rule-of-thirds, smooth speed-ramps, dramatic vertical oak crane reveals, intimate human micro-story close-ups across `A → B → C → D → A`).
+- **Lush Joe Hisaishi / Ghibli Film Score:** Warm felt-piano chords with lush stereo reverb, expressive legato flute/oboe melodies with soft vibrato, warm bowed string swells, delicate harp arpeggios — zero harsh or repetitive synth beeps!
+- **On-Camera Visual Craft:** Rich warm-brown Great Oak bark (never cold blue at night!), serene Sky-Gate (NO dragon!), clean hero Village Cinema Marquee at `(-2.6, 3.8)`, and vivid living residents across Bough-Nest Commons, treehouses, bridge, and Oak Underworld.
 
 LOOK CLOSELY AT EVERY PANEL IN `sheet.jpg` AND INSPECT `Explore Ambrogio.html`:
-1. Write a concise, ruthless critique covering **(a) Cinematography / Framing, (b) Film Music / Soundscape, and (c) On-Camera World & Character Craft**.
-2. Produce a **concrete, surgical 4-to-5 item Construction Plan** for the Master Constructor (with at least 3 items directly elevating the Film's cinematography, shot choreography, music score, or on-camera hero details!).
+1. Write a concise, ruthless critique checking the **4 Top-Priority User Mandates** first, then **(a) Cinematography, (b) Film Music, and (c) On-Camera Craft**.
+2. Produce a **concrete, surgical 4-to-5 item Construction Plan** for the Master Constructor (prioritizing any unresolved Top-Priority Mandates above before general polish!).
 3. Keep all invariants intact (single-file `Explore Ambrogio.html`, preserve `const data=decodeBase64('...')`, `onresize=resize;resize();`, all 5 billboards/URLs, Supabase & multiplayer contracts, mobile virtual analog joystick, and zero dragon).
 
 Output ONLY the concise critique and numbered 4-5 item Construction Plan in Markdown.
