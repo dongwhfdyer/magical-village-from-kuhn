@@ -39,7 +39,7 @@ CRITIC_PROMPT = """You are the Dreaming Film Director, Cinematographer & Compose
 ### TOP-PRIORITY USER MANDATES (CHECK IF STILL UNRESOLVED IN `Explore Ambrogio.html` AND PUT FIRST!)
 1. **UNIVERSAL SNOW COVERAGE WHEN SNOWING / WINTER:** Every outdoor upward-facing surface must receive realistic snow cover when snow/winter is active — specifically including the **Sky-Gate floating island & gate roof, 大雄宝殿 golden roof, Sky-Bell Pavilion teal roof, alpine pine trees, market stall canopies, bridges, cliffs, and cottages** (zero bare bright-green islands or bare roofs in winter snow!).
 2. **FIX MOVIE BLACK-SCREEN FREEZE & MISSING MUSIC:** Audit `VillageMovieDirector`, `oakUnderworld.setFilmIndoor`, `ui.style.backgroundColor` dip-to-black, and `filmScore` / `audioCtx` unlock. Eliminate any stall or opaque black-screen lock (e.g. pre-build/pre-warm `oakUnderworld` cleanly before Act VII instead of stalling mid-cut, clamp `dt`, ensure dip-to-black can never stick at opacity 1, and ensure starting the movie from a user gesture cleanly unlocks & plays the lush Ghibli score!).
-3. **30-SECOND SHORT CUT OF THE MOVIE (`Short 30s` / `Full 2:24`):** Add a punchy, breathtaking **30-second Four-Seasons Highlight Cut** alongside the full 144s cut — accessible via a clean `30s Short` / `2:24 Full` toggle in the Film HUD, `?movie=short`, and `window.villageMovie.start('short')` — gliding smoothly across the 8 most iconic ~3.75s hero beats with continuous music and zero black stalls!
+3. **30-SECOND SHORT CUT — CALM WIDE-DIORAMA LIVING PAINTING STYLE (`Short 30s` / `Full 2:24`):** Redesign the 30-second Short Cut (`?movie=short` / `30s Short` toggle) away from rapid tight close-ups! Instead, use **3–4 calm, unhurried, wide-to-medium-wide Ghibli tableau shots (~7–10s each with slow gentle breathing drift)** anchored around the iconic wide village diorama perspective (framing the serene Sky-Gate on the left, the colossal Great Oak + Bough-Nest Commons + upper treehouses + floating balloons center-right, and the red viaduct bridge + bustling square + waterwheel + waterfall + Sky-Bell Grove below all at once!) smoothly flowing from Spring/Golden-Hour → Autumn → Winter Snow → Lantern Night so viewers feel peaceful wonder watching the whole vivid miniature society move!
 4. **SPEED & PERFORMANCE OPTIMIZATION:** Optimize frame rate and eliminate hitches (cap pixelRatio cleanly e.g. `<= 1.5` / `1.25` during Film Mode, pre-warm indoor shaders, eliminate per-frame allocations/redundant sky/shadow work, keep draw calls lean).
 5. **FRIENDLY VILLAGERS WAVING AT THE MOVIE CAMERA:** During Film Mode (both 30s Short Cut and 2:24 Full Cut), when the camera glides near villagers (by the waterwheel, in the market square, on Bough-Nest balconies, on the red viaduct bridge, or in the Cozy Oak Underworld), nearby folks should turn warmly toward the camera and raise a hand to wave hello to the viewer!
 6. **SCROLL-WHEEL ZOOM IN WALK MODE:** Currently `canvas.onwheel` only zooms when `!walking`. Enable smooth mouse-wheel (and two-finger pinch) **zoom in / zoom out while walking** (`walking && !composition && walkingCamera.value !== 'eye'`), smoothly scaling the third-person camera distance (e.g. `0.45x` intimate close-up to `2.8x` wide vista) while respecting indoor/tent clearance!
@@ -245,6 +245,7 @@ def main() -> int:
     parser.add_argument("--hours", type=float, default=12.0, help="Run duration in hours if --deadline not set.")
     parser.add_argument("--deadline", type=str, default=None, help="Hard deadline ISO timestamp, e.g. 2026-12-20T08:00:00-05:00")
     parser.add_argument("--weekly-floor", type=float, default=5.0, help="Keep burning until weekly remaining <= this %%.")
+    parser.add_argument("--burn-pct", type=float, default=None, help="Enforce burning at least this %% of weekly quota from startup (sets target floor = max(weekly_floor, start_weekly_rem - burn_pct)).")
     parser.add_argument("--primary-floor", type=float, default=12.0, help="Sleep for 5h reset when 5h remaining < this %%.")
     parser.add_argument("--max-passes", type=int, default=40, help="Safety upper bound on total passes.")
     parser.add_argument("--wait-account-switch", action="store_true", default=True, help="Wait for user to switch account when weekly hits floor.")
@@ -261,15 +262,24 @@ def main() -> int:
     assert_no_quota_leak(CONSTRUCTOR_TEMPLATE.format(critique="test"))
     assert_no_quota_leak(FIX_TEMPLATE.format(error="test"))
 
+    start_q = get_quota()
+    start_weekly = start_q.get("weekly_remaining_pct")
+    effective_weekly_floor = args.weekly_floor
+    if args.burn_pct is not None and start_weekly is not None:
+        effective_weekly_floor = max(args.weekly_floor, round(start_weekly - args.burn_pct, 2))
+
     run_dir = Path("/tmp/ambrogio_refinement_loop") / now_local.strftime("%Y%m%d_%H%M%S")
     run_dir.mkdir(parents=True, exist_ok=True)
     print(f"=== Codex Visual Refinement Loop (Model: {MODEL}) ===")
-    print(f"Deadline: {deadline.isoformat()} | Weekly floor: <= {args.weekly_floor}% | 5h floor: >= {args.primary_floor}%")
+    print(
+        f"Deadline: {deadline.isoformat()} | Start weekly: {start_weekly}% | "
+        f"Target weekly floor: <= {effective_weekly_floor}% (burn_pct={args.burn_pct}) | "
+        f"5h floor: >= {args.primary_floor}%"
+    )
     print(f"Artifacts dir: {run_dir}")
 
     if args.dry_run:
-        q = get_quota()
-        print("DRY RUN OK. Current quota:", json.dumps(q, indent=2))
+        print("DRY RUN OK. Current quota:", json.dumps(start_q, indent=2))
         return 0
 
     pass_idx = 0
@@ -279,17 +289,17 @@ def main() -> int:
         primary_rem = q.get("primary_remaining_pct")
         print(
             f"\n[{datetime.now().strftime('%H:%M:%S')}] Quota gate: "
-            f"weekly_remaining={weekly_rem}% | 5h_remaining={primary_rem}% | "
-            f"5h_resets={q.get('primary_resets_at')}"
+            f"weekly_remaining={weekly_rem}% (target <= {effective_weekly_floor}%) | "
+            f"5h_remaining={primary_rem}% | 5h_resets={q.get('primary_resets_at')}"
         )
 
-        # Gate 1: Weekly quota floor -> ask user to switch account in Codex Account Switcher
-        if weekly_rem is not None and weekly_rem <= args.weekly_floor:
-            msg = f"Active Codex account reached {weekly_rem}% weekly remaining! Click Codex Account Switcher to switch accounts."
+        # Gate 1: Weekly quota floor -> stop or ask user to switch account
+        if weekly_rem is not None and weekly_rem <= effective_weekly_floor:
+            msg = f"Target reached: weekly remaining {weekly_rem}% <= {effective_weekly_floor}%!"
             print(f"*** {msg} ***")
             notify_mac("Codex Refinement Loop", msg)
             if not args.wait_account_switch:
-                print("Weekly floor reached and --no-wait-account-switch set. Exiting cleanly.")
+                print("Target weekly floor reached and --no-wait-account-switch set. Exiting cleanly.")
                 break
             time.sleep(45)
             continue
