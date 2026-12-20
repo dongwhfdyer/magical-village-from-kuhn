@@ -422,7 +422,7 @@ function seasonSurface(mat,kind='snow'){
         float wash=.5+.27*sin(dot(seasonPoint,vec3(.35,.24,-.21)))+.22*sin(seasonPoint.z*.59+seasonPoint.y*.41);
         vec3 flame=mix(vec3(.64,.019,.009),vec3(.94,.165,.015),smoothstep(.16,.56,wash));
         flame=mix(flame,vec3(1.,.61,.052),smoothstep(.54,.88,wash));
-        diffuseColor.rgb=lightness*(uSeason.x*vec3(.39,.68,.078)+uSeason.y*vec3(.043,.31,.088)
+        diffuseColor.rgb=lightness*(uSeason.x*vec3(.39,.68,.078)+uSeason.y*mix(vec3(.026,.22,.095),vec3(.16,.52,.072),smoothstep(.15,.87,wash))
           +uSeason.z*flame+uWinter*vec3(.39,.51,.49));`,
       meadow:`
         float patchTone=.5+.29*sin(dot(seasonPoint.xz,vec2(.48,.32)))+.21*cos(seasonPoint.z*.93-seasonPoint.x*.21);
@@ -430,7 +430,7 @@ function seasonSurface(mat,kind='snow'){
         lightness*=1.-uSeason.y*.24*smoothstep(.35,1.6,canopy);
         vec3 ochre=mix(vec3(.115,.142,.022),vec3(.39,.105,.017),smoothstep(.1,.48,patchTone));
         ochre=mix(ochre,vec3(.63,.306,.028),smoothstep(.42,.83,patchTone));
-        diffuseColor.rgb=lightness*(uSeason.x*vec3(.29,.48,.085)+uSeason.y*vec3(.064,.295,.085)
+        diffuseColor.rgb=lightness*(uSeason.x*vec3(.29,.48,.085)+uSeason.y*mix(vec3(.038,.25,.108),vec3(.15,.42,.062),patchTone)
           +uSeason.z*ochre+uWinter*mix(vec3(.51,.59,.62),ochre,smoothstep(.0,.25,uSeason.z)));`,
       grove:`
         float pink=smoothstep(.0,.11,diffuseColor.b-diffuseColor.g*.45);
@@ -598,7 +598,7 @@ for(const mesh of g.meshes){if(['Priest','Teacher','Pupil','Blacksmith'].include
      if(triangle===60||triangle===61||triangle===86||triangle===87||(hood&&triangle>=160&&triangle<176))continue;
      // Recess post ends behind the crossbeam on both wall faces.
      if(triangle<36||(triangle>=48&&triangle<74)){
-       for(let j=i;j<i+3;j++)if(position.getY(j)>0)position.setY(j,position.getY(j)-.04);
+       for(let j=i;j<i+3;j++)if(position.getY(j)>0)position.setY(j,position.getY(j)-.09);
      }
      // Give the crossbeam 6 cm relief over the posts on both sides.
      if((triangle>=36&&triangle<48)||(triangle>=74&&triangle<86)){
@@ -618,11 +618,11 @@ for(const mesh of g.meshes){if(['Priest','Teacher','Pupil','Blacksmith'].include
  if(cottage&&primitive===mesh.primitives[3]){
    const {position}=geo.attributes;
    for(let i=0;i<72;i++)position.setY(i,Math.min(position.getY(i),2.57));
-   for(let i=72;i<108;i++)position.setZ(i,position.getZ(i)+.046);
+   for(let i=72;i<108;i++)position.setZ(i,position.getZ(i)+.068);
    // The open leaf runs along Z. Its two straps face the aisle (-X).
    for(let i=108;i<216;i++){
      position.setZ(i,position.getZ(i)+.035);
-     if(i>=144)position.setX(i,position.getX(i)-.014);
+     if(i>=144)position.setX(i,position.getX(i)-.036);
    }
  }
  if(mesh.name==='Cliff and falls'){
@@ -1858,7 +1858,8 @@ function focusSun(){
     THREE.MathUtils.smoothstep(cam.position.distanceTo(focus),55,185);
   // Anchor panoramic shadows to the plaza throughout the crane.
   const half=aerial?68:38+57*wide,c=sun.shadow.camera;
-  sun.shadow.normalBias=Math.max(.055,(aerial?1.7:1.4)*half/shadowSize);
+  // Keep the aerial receiver bias at one shadow texel throughout the orbit.
+  sun.shadow.normalBias=aerial?2*half/shadowSize:Math.max(.055,1.4*half/shadowSize);
   if(movie.active&&c.right===half&&shadowDirection.equals(dir)&&
      (aerial||sun.target.position.distanceToSquared(focus)<.0025))return false;
   shadowDirection.copy(dir);
@@ -1947,7 +1948,7 @@ function floatLanterns(t,light){
 // Leave the gallery, clear the eastern boughs and bank above the 101 m crown.
 const guardianPath=new THREE.CatmullRomCurve3([
   [11.6,17.4,-1.2],[10,18,1],[8,20,5],[5,22,10],[1,26,16],
-  [-6,34,22],[-9,54,29],[1,108,36],[10,179,40],[6,238,38],[-6,262,34],[-23,269,30],[-48,271,23],[-78,270,12]
+  [-6,34,22],[-9,54,29],[1,108,36],[10,179,40],[22,238,35],[28,267,35],[22,277,37],[11,281,42],[0,280,48]
 ].map(p=>new THREE.Vector3(...p)));
 const flyFinale=(()=>{
   // Lead the viewer down to the round door before the hearth interlude.
@@ -1998,11 +1999,12 @@ const flyFinale=(()=>{
     if(!flight.visible)return;
     if(flight.parent!==parent)parent.add(flight);
     const inside=parent!==scene,path=inside?ember:approach?doorstep:guardianPath;
-    const t=(inside||approach?5.5:panoramic?25.5:18)*u;
+    const t=(inside?8:approach?5.5:panoramic?25.5:18)*u;
     if(inside)u+=.17*Math.sin(Math.PI*u);
     path.getPointAt(u,bird.position);
     const span=approach?.044:.049+.024*THREE.MathUtils.smoothstep(u,.04,.52);
-    const size=inside?.044:cam.position.distanceTo(bird.position)*span;
+    const zoom=approach?1:Math.min(1,Math.tan(THREE.MathUtils.degToRad(cam.fov/2))/.62);
+    const size=inside?.044:cam.position.distanceTo(bird.position)*span*zoom;
     bird.lookAt(path.getTangentAt(u,ahead).add(bird.position));
     bird.rotateZ(.38*Math.sin(t*.62));bird.scale.setScalar(size);
     const stroke=.32*(1-THREE.MathUtils.smoothstep(u,.55,inside||approach?.92:.8))*(.66+.34*Math.cos(t));
@@ -2122,7 +2124,7 @@ const summerBounce=new THREE.Color(0x92bb78),springSun=new THREE.Color(0xffcc82)
 function animateSkyLights(glow,twilight,seconds){
   const duskLight=movie.panoramic?.86*THREE.MathUtils.smoothstep(seconds,183,210):
     seconds>194&&seconds<240 ? .86*THREE.MathUtils.smoothstep(twilight,.28,1) : 0;
-  hearthGlow.value=glow+(seconds>150 ? .76*twilight*(1-glow) : 0)+.62*weights.w;
+  hearthGlow.value=glow+THREE.MathUtils.smoothstep(seconds,150,174)*.76*twilight*(1-glow)+.62*weights.w;
   burnerLight.opacity=.46*hearthGlow.value*(.98+.02*Math.sin(atmos.time.value*1.3));
   floatLanterns(atmos.time.value,Math.max(glow,duskLight));
   const approach=movie.active&&movie.time>=108&&movie.time<113.5;
@@ -9353,7 +9355,7 @@ function animateCraft(t){
   lotusAura.opacity=.4+.05*Math.sin(t*4.7);
   silkMotions.forEach((m,i)=>{m.rotation.z=.045*Math.sin(t*1.23+i);m.rotation.x=.045*Math.cos(t*.91+i)});
   votiveFlames.forEach((m,i)=>{m.scale.y=.092+.018*Math.sin(t*13+i)+.012*Math.sin(t*22);m.rotation.z=.16*Math.cos(t*9+i)});
-  const light=Math.max(atmos.night.value,.61*atmos.twilight.value);
+  const light=movie.panoramic?lanternLight.value:Math.max(atmos.night.value,.61*atmos.twilight.value);
   gardenMist.opacity=light*.86;gardenGlass.emissiveIntensity=.16+light*2.5;
   fallingLeaves.visible=cam.position.y>-3&&weights.w<1&&!inTent&&!oakUnderworld.active();
   fallingLeaves.material.color.setRGB(1,.74-.54*weights.z,.87*weights.x+.04);
@@ -10534,7 +10536,7 @@ function makeOakUnderworld(){
     if(player.parent!==parent)parent.add(player);
     if(!indoor){r.render(scene,cam);return}
     animate(atmos.time.value);
-    flyFinale(film?(atmos.time.value-120.5)/5.5:-1,room);
+    flyFinale(film?(atmos.time.value-118)/8:-1,room);
     r.render(inside,cam);
     filmReady=true;
   }
@@ -13177,7 +13179,7 @@ function makeBridgeAndSkyLife(){
         x=18+2.4*sin(a);y=6*(1-f);z=14+2*cos(a*.65);
       }
       // A few copper leaves skim the near bank while the boat passes the piers.
-      if(movie.active&&t>=77&&t<90&&i%16===0){
+      if(movie.active&&t>=76.25&&t<90&&i%16===0){
         x=(i%48===0?22.94:21.4)+.46*sin(a);y=waterY+.11+2.8*(1-f);z=45+13*b.phase+.56*cos(a);
       }
       // Split the breeze upstream of the rails. Pick a stable side from the undisturbed path.
@@ -13187,7 +13189,7 @@ function makeBridgeAndSkyLife(){
         x+=side*turn*max(0,3.4-side*(x+3));
       }
       const dx=x-cam.position.x,dy=y-cam.position.y,dz=z-cam.position.z;
-      const skiff=movie.active&&t>=77&&t<90;
+      const skiff=movie.active&&t>=76.25&&t<90;
       const fade=smooth(min(f,1-f),0,.095)*smooth(dx*dx+dy*dy+dz*dz,1,skiff?26:10)*(skiff?.59:1);
       place(leaves,i,x,y,z,a*.84+.61*sin(2*a),a*(1+.13*(i%6)),.95*cos(1.42*a),max(.0001,b.size*fade*(weights.x+1.24*weights.z+.22*weights.y)));
     }
@@ -14184,7 +14186,7 @@ function filmScore(acts,short=false){
       const turn=voice==='oboe'?2:at<10?3:4;
       const breath=i===notes.length-1||i===turn;
       const length=voice==='piano'?4.32:voice==='harp'?2.7:voice==='strings'?span+(breath?.26:.58+.19*arc):
-        breath?span-Math.min(.07,span*.12):span+.42;
+        breath?span+.09:span+.46;
       const linked=i>0&&i!==turn+1&&(voice==='flute'||voice==='oboe');
       const rubato=(voice==='harp'?.048:.018)*Math.sin(i*2.31+at);
       cues.push([at+rubato,length,note,voice,pan,level*(.72+.28*arc)*(1+rubato*3),arc,linked?notes[i-1]:note]);
@@ -14207,8 +14209,8 @@ function filmScore(acts,short=false){
     const quiet=!short&&at>=93&&at<126;
     const swell=THREE.MathUtils.smoothstep(at,short?15:126,short?23:138);
     if(i===harmony.length-1)notes=[38,57,62,66];
-    chord(at,'strings',notes,span+2.76,quiet?.021:.034+.015*swell);
-    chord(at+1.24+.31*Math.sin(i*2.17),'piano',notes.slice(1),span+1.64,quiet?.014:.022);
+    chord(at,'strings',notes,span+3.05,quiet?.021:.034+.015*swell);
+    chord(at+1.24+.31*Math.sin(i*2.17),'piano',notes.slice(1),span+1.64,quiet?.012:.018);
   });
   if(short){
     const breath=[.55,1.34,.48,.85,1.53,.62,.54,1.39];
@@ -14217,6 +14219,7 @@ function filmScore(acts,short=false){
     phrase(2.63,'flute',theme.slice(3),breath.slice(3),.056,.19);
     phrase(7.5,'harp',[50,57,62,66,69],[.39,.39,.48,.61,1],.05,-.28);
     phrase(6.94,'oboe',[66,71,73,74,78,76,74,71],breath,.057,.14);
+    phrase(9.21,'flute',[74,73,69],[1.35,.86,2.51],.034,.19);
     phrase(13.82,'flute',[69,74,76,78,79,76,74,73],[.67,1.53,.66,1,1.6,.78,.56,1.62],.05,.16);
     phrase(15.42,'piano',[57,62,64,66,69,66],[.68,1.55,.61,1.18,1.8,1.24],.058,.09);
     phrase(20.86,'flute',theme,breath,.069,.19);
@@ -14237,6 +14240,7 @@ function filmScore(acts,short=false){
   phrase(69.86,'flute',[76,74,73,71],[.79,1.01,.69,2.78],.054,.19);
   phrase(106.95,'flute',theme.map(n=>n-12),[.88,1.96,.94,1.38,2.4,1.35,1.31,2.04],.047,.19);
   phrase(124.54,'flute',theme.slice(0,4),[1.24,3.04,1.67,3.82],.052,.19);
+  phrase(16.45,'flute',[69,74,73,69],[1.15,1.68,.64,2.16],.039,.19);
   phrase(36.4,'harp',[50,57,62,66,74,69,66,64],[.28,.31,.42,.66,1.02,.44,.66,1.42],.053,-.32);
   phrase(36.7,'strings',[62,61,59,57,54],[1.56,1.41,2.11,.72,1.32],.056,.32);
   phrase(43.2,'strings',[66,69,71,74,73,69,64],[1.1,.62,.63,1.68,1.24,.62,2.27],.081,.13);
@@ -14278,7 +14282,7 @@ function filmScore(acts,short=false){
   cues.push([102.51,4.6,62,'bell',.32,.035]);
   }
   if(!short)cues.push([121.48,.29,93,'bell',.21,.031],[121.494,.17,100,'bell',.21,.013]);
-  // Reprise the opening fourth and leave 2.6 seconds for the final release.
+  // Reprise the opening fourth and leave 2.1 seconds for the final release.
   if(short)phrase(9.93,'piano',theme.slice(0,4).map(n=>n-12),[.51,1.4,.63,1.3],.039,-.11);
   else phrase(60.82,'piano',theme.map(n=>n-12),[.72,1.79,.68,1.24,2.12,.72,1.03,2],.038,-.11);
   chord(acts.at(-1).end-3.12,'piano',[50,57,62],3.1,.042);
@@ -14320,7 +14324,7 @@ function filmScore(acts,short=false){
     const env=ctx.createGain(),stereo=ctx.createStereoPanner(),filter=ctx.createBiquadFilter();
     stereo.pan.value=pan;
     filter.type=midi?'lowpass':'bandpass';filter.Q.value=.46;
-    filter.frequency.value=({rain:2180,bell:1600,fire:710,breeze:440,pour:1700,pop:3150,click:2350,strings:1310,piano:1130+7200*level,flute:2250,oboe:1930})[voice]||4100;
+    filter.frequency.value=({rain:2180,bell:1600,fire:710,breeze:440,pour:1700,pop:3150,click:2350,strings:1310,harp:1940,piano:1130+7200*level,flute:2250,oboe:1930})[voice]||4100;
     filter.connect(env);env.connect(stereo);stereo.connect(bus);
     if(at>=113.5&&at<126&&!midi)stereo.connect(hearthRoom);
     else if(midi&&voice!=='wood'){
@@ -14329,7 +14333,7 @@ function filmScore(acts,short=false){
     }
     const touch=Math.sin(midi*2.37+at*.83);
     const velocity=Math.min(1,level*10+.09*touch);
-    const attack=Math.min(span*.31,(bow?1.12+.16*Math.sin(at*4):wind?.163+.105*(1-arc)+.014*touch:sustain?.43:felt?.164-.026*velocity+.009*touch:midi?.022:.004)/speed);
+    const attack=Math.min(span*.31,(bow?1.12+.16*Math.sin(at*4):wind?.163+.105*(1-arc)+.014*touch:sustain?.43:felt?.164-.026*velocity+.009*touch:voice==='harp'?.087+.013*touch:midi?.022:.004)/speed);
     if(wind||felt){
       const tone=filter.frequency.value;
       filter.frequency.setValueAtTime(tone*(wind?.57:.68+.49*velocity),start);
@@ -14449,7 +14453,7 @@ function filmScore(acts,short=false){
       bus.gain.setTargetAtTime(.78,audioCtx.currentTime,.08);
       // Let both stereo returns decay before the last captured video frame.
       const remaining=(acts.at(-1).end-time)/speed;
-      bus.gain.setTargetAtTime(0,audioCtx.currentTime+Math.max(0,remaining-2.6/speed),.46/speed);
+      bus.gain.setTargetAtTime(0,audioCtx.currentTime+Math.max(0,remaining-2.1/speed),.36/speed);
       next=0;
       while(next<cues.length&&cues[next][0]<time-.04){
         const cue=cues[next++];
@@ -14495,7 +14499,7 @@ soundButton.onclick=()=>setSound(!audioOn||audioCtx?.state!=='running');
 function skiffPosition(t,out,film){
   const a=2.3+.084*t;
   // Track parallel to the viaduct, inside the eastern rock shelf.
-  if(film&&t>=72&&t<90)return out.set(19,lakeY,56-1.2*(t-78)+.16*Math.cos(2.2*t));
+  if(film&&t>=72&&t<90)return out.set(19,lakeY,55.4-1.02*(t-78)+.16*Math.cos(2.2*t));
   return out.set(22+18*Math.cos(a),lakeY,49+10*Math.sin(a));
 }
 function breadTravel(t){
@@ -14552,19 +14556,19 @@ function VillageMovieDirector(){
     shot(22.5,49,50,[
       [-18.87,1.38,11.45, -19.18,.92,9.52],[-18.14,1.63,11.55, -18.55,1.28,9.27],
       [-16.71,1.88,10.96, -17.61,1.41,8.96]]),
-    shot(25,49,46,[
-      [.94,.46,2.87, -.26,-.37,.44],[1.02,.51,3.12, -.12,-.38,.41],
-      [1.05,.48,3.35, -.06,-.19,.34]]),
-    shot(28.8,46,52,[
-      [1.05,.48,3.35, -.06,-.19,.34],[1.33,1.27,3.42, -.44,-.14,.16],
+    shot(25,47,43,[
+      [.94,.46,2.87, -.42,-.43,.44],[1.02,.51,3.12, -.32,-.44,.41],
+      [1.05,.48,3.35, -.24,-.28,.34]]),
+    shot(28.8,43,52,[
+      [1.05,.48,3.35, -.24,-.28,.34],[1.33,1.27,3.42, -.44,-.14,.16],
       [-2.42,3.61,3.33, .16,.05,0],[1.42,.87,3.26, .57,.01,-.33]]),
     shot(36,52,45,[
       [9.62,8.56,3.91, 8.77,7.7,.32],[11.57,10.47,5.87, 8.96,9.91,.03],
       [12.86,13.54,8.54, 9.48,12.92,-.47],[12.29,16.18,7.31, 9.62,15.41,-.47],
-      [10.22,18.97,5.89, 9.16,17.72,-.32]]),
-    shot(44,45,49,[[10.22,18.97,5.89, 9.16,17.72,-.32],[10.82,18.95,5.67, 9.32,17.69,-.34]]),
+      [10.22,18.71,6.38, 9.16,17.45,-.32]]),
+    shot(44,45,49,[[10.22,18.71,6.38, 9.16,17.45,-.32],[10.82,18.67,6.22, 9.32,17.44,-.34]]),
     shot(46,49,55,[
-      [10.82,18.95,5.67, 9.32,17.69,-.34],[12,18.96,10, 9.89,16.34,-.56],
+      [10.82,18.67,6.22, 9.32,17.44,-.34],[12,18.96,10, 9.89,16.34,-.56],
       [16,18,20, 10.14,13.17,-1],[19,18,24, 10.27,12.83,-1],
       [24,21,20, 14,16,-2],[29,24,11, 25,22,-6],[33,25,0, 31,24,-9.5]]),
     // Track in the ferry's frame, dropping behind as it crosses the gate.
@@ -14576,14 +14580,14 @@ function VillageMovieDirector(){
       [-4,8,32, -3,3,48],[.7,5.6,40, -1.32,3.3,49],[1.1,4.46,45.8, -1.32,3.48,49],
       [1.26,3.93,46.9, -1.32,3.47,49],[1.66,3.75,47.35, -1.32,3.41,49]]),
     // Waterline tracking offsets. The viaduct deck is 49 m above the boat.
-    shot(77,43,39,[
+    shot(76.25,43,39,[
       [6.42,.98,1.32, -.47,1.19,-.48],[6.18,.84,.95, -.35,1.12,-.34],
       [5.94,.82,.78, -.29,1.08,-.38],[5.8,.93,.21, -.28,1.12,-.21]]),
     shot(90,50,43,[crossingRow(-5),crossingRow(-1),crossingRow(3),[30,2.5,16, 37,2.7,14],[34,2.1,14.5, 37,2.2,14]]),
     // Arc below the canopy, keeping the board between both faces.
     shot(96,53,50,[
       [28.95,1.51,2.09, 28.76,.98,4.14],[28.66,1.46,2.16, 28.76,.97,4.14]]),
-    shot(98.78,56,54,[[29.14,1.54,2.53, 28.31,.78,4.02],[29.06,1.49,2.62, 28.31,.76,4.02]]),
+    shot(98.78,58,56,[[29.14,1.58,2.16, 28.69,.88,4.08],[29.06,1.54,2.24, 28.68,.85,4.08]]),
     shot(100.08,46,40,[[28.51,1.22,2.87, 29.55,1,4.08],[28.57,1.19,3.09, 29.61,1.05,4.11]]),
     shot(102,46,37,[[34,1.9,14.4, 37,2.35,13.6],[35,1.8,15.4, 38.4,3,12.2],[36,2.23,16, 38.4,4.08,12.2]]),
     shot(108,54,41,[
@@ -14689,7 +14693,7 @@ function VillageMovieDirector(){
       breadPoint(ferry,breadTravel(time));ferry.y-=.46;
       cam.position.add(ferry);aim.add(ferry);
     }
-    if(s.start===77){
+    if(s.start===76.25){
       skiffPosition(time,ferry,true);
       cam.position.add(ferry);aim.add(ferry);
     }
@@ -14697,24 +14701,27 @@ function VillageMovieDirector(){
       ferryPath.getPointAt(frame,ferry);
       cam.position.add(ferry);aim.add(ferry);
     }
-    // The hearth ember leads into the climb. Match velocity at the five-second glide.
+    // Ease into a six-second glide with matching velocity at the crest.
     const span=shortCut?25.5:18,elapsed=playhead-duration+span;
-    const climb=THREE.MathUtils.clamp(elapsed/(span-5),0,1);
-    const startArc=shortCut?.065:0,crest=.795;
-    flight=elapsed<0?-1:elapsed>=span-5?crest+(1-crest)*(elapsed-span+5)/5:
-      startArc+(crest-startArc)*smooth(climb,0,1)+climb*(1-climb)*
-        ((shortCut?.43:.07)*(1-climb)-climb*(1-crest)*(span-5)/5);
-    const lens=THREE.MathUtils.lerp(s.from,s.to,s.start===126?smooth(f,0,.68):frame)+(shortCut?18*smooth(climb,0,1):0);
+    const climb=THREE.MathUtils.clamp(elapsed/(span-6),0,1);
+    const startArc=shortCut?.065:0,crest=.88;
+    const rise=smooth(climb,0,1),crane=.5-.5*Math.cos(Math.PI*climb);
+    flight=elapsed<0?-1:elapsed>=span-6?crest+(1-crest)*(elapsed-span+6)/6:
+      startArc+(crest-startArc)*rise+climb*(1-climb)*
+        ((shortCut?.13:.07)*(1-climb)-climb*(1-crest)*(span-6)/6);
+    // Close the lens as the camera overtakes the bird above the plaza.
+    const lens=THREE.MathUtils.lerp(THREE.MathUtils.lerp(s.from,s.to,frame),24,smooth(climb,.24,1));
+    if(shortCut)cam.position.y+=.68*Math.sin(f*4*Math.PI);
     if(flight>=0){
       guardianPath.getPointAt(flight,guardian);
-      const crane=smooth(climb,0,1);
-      cam.position.x+=48*crane;cam.position.z+=275*crane;
-      cam.position.y+=302*crane;
+      cam.position.x+=(32-cam.position.x)*crane;
+      cam.position.z+=(77-cam.position.z)*crane;
+      cam.position.y+=(395-cam.position.y)*crane;
       // Measure elevation in the lens's vertical plane. The bars leave a 2.39:1 aperture.
-      const track=smooth(climb,0,shortCut?.52:.28);
+      const track=smooth(climb,0,shortCut?.71:.23);
       aim.lerp(guardian,track);
       const reveal=smooth(climb,.08,.64);
-      aim.x*=1-.66*reveal;aim.z+=(10-aim.z)*.66*reveal;
+      aim.x*=1-reveal;aim.z+=(10-aim.z)*reveal;
       heading.subVectors(aim,cam.position);heading.y=0;heading.normalize();
       const depth=(guardian.x-cam.position.x)*heading.x+(guardian.z-cam.position.z)*heading.z;
       const elevation=Math.atan2(guardian.y-cam.position.y,depth);
@@ -14723,7 +14730,7 @@ function VillageMovieDirector(){
     }
     cam.lookAt(aim);
     const fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(lens/2))*1.78/Math.min(2.39,cam.aspect)));
-    const near=shortCut?3+5*smooth(flight,.18,.67):s===shots[0]?2:.08+7.92*smooth(flight,.18,.67);
+    const near=shortCut?4+6*rise:s===shots[0]?2:.08+9.92*rise;
     if(cam.fov!==fov||cam.near!==near){cam.fov=fov;cam.near=near;cam.updateProjectionMatrix()}
     if(shortCut){
       const season=3*f,i=Math.min(2,Math.floor(season));
@@ -15541,7 +15548,7 @@ const LivingVillageLife=(()=>{
       const radius=(.09+2.46*u)*contact;
       wave.position.x=s*(2.29+.07*u);
       wave.position.z=(k?-1.24:.91)-age;
-      if(movie.active&&t>=77&&t<90)wave.position.z+=.2*age+.16*(cos(2.2*t)-cos(2.2*(t-age)));
+      if(movie.active&&t>=76.25&&t<90)wave.position.z+=.02*age+.16*(cos(2.2*t)-cos(2.2*(t-age)));
       wave.position.y=.018+.024*sin(PI*u);
       wave.scale.set(radius,radius*(1-THREE.MathUtils.smoothstep(u,.62,1)),1);
     });
@@ -15617,7 +15624,7 @@ const LivingVillageLife=(()=>{
       c.fillStyle='#f0dab2';
       for(let i=0;i<1700;i++)c.fillRect(256+255*sin(i*73),256+255*cos(i*17),3,2);
     })});
-    const pane=new THREE.MeshLambertMaterial({polygonOffset:true,polygonOffsetFactor:-.25,polygonOffsetUnits:-1,emissive:0xff982e,map:villagePaint(c=>{
+    const pane=new THREE.MeshLambertMaterial({polygonOffset:true,polygonOffsetFactor:-.025,polygonOffsetUnits:-2,emissive:0xff982e,map:villagePaint(c=>{
       const g=c.createRadialGradient(256,270,20,256,270,340);
       g.addColorStop(0,'#fff6bb');g.addColorStop(1,'#dd7034');c.fillStyle=g;c.fillRect(0,0,512,512);
     })});
@@ -15629,8 +15636,8 @@ const LivingVillageLife=(()=>{
     for(const [name,ridge,sill,hood] of [['Bakery',7.66,1.978,4],['Tavern',8.98,2.236,4.6],
         ['Schoolhouse',7.06,1.72],['Smithy',6.48,1.677]]){
       const {x,z,w,d}=rooms.find(r=>r.name===name),front=joint(fixed,x,0,z+d/2);
-      // Cap the exported door header (+.316) and carry it past the jambs (+.26).
-      box(front,wood,0,2.62,.39,2.18,.19,.16,cedar);
+      // Cap the exported door header (+.338) and carry it past the jambs (+.26).
+      box(front,wood,0,2.62,.44,2.18,.19,.14,cedar);
       if(hood){
         for(const s of [-1,1])beam(front,wood,s*(w/2-.12),hood-1.64,.05,s*(w/2-.12),hood-.79,2.13,.11);
         const tint=name==='Bakery'?0xefd8ae:0xbac29b;
@@ -15641,8 +15648,8 @@ const LivingVillageLife=(()=>{
       for(let j=0;j<13;j++){
         const tile=post(front,j%3?clayRed:0xe08450,0,ridge,-d-.6+(j+.5)*(d+1.2)/13,.26,(d+1.2)/13-.004);
         tile.rotation.x=PI/2;
-        oval(front,0xf1f7ff,0,ridge+.156,tile.position.z,.32,.11+.04*cos(j*4),(d+1.2)/10,snow);
-        if(hood)oval(front,0xe4f1ff,w*(j-6)/13,hood-.55,2.1,w/10,.11+.045*sin(j*3),.23,snow);
+        oval(front,0xf1f7ff,0,ridge+.18,tile.position.z,.32,.11+.04*cos(j*4),(d+1.2)/13,snow);
+        if(hood)oval(front,0xe4f1ff,w*(j-6)/13,hood-.536,2.1,w/13,.11+.045*sin(j*3),.23,snow);
       }
       for(const side of [-1,1]){
         for(let j=0;j<4;j++){
@@ -15651,12 +15658,13 @@ const LivingVillageLife=(()=>{
           oval(front,moss,u,.42,.17,.31+.14*sin(j),.11,.17);
         }
         // Seat the glazing proud of the +.23 surround, behind both rails.
-        box(front,0xffd695,side*.31*w,sill+.63,.294,.82,1,.048,pane);
-        for(const b of [0,1])box(front,wood,side*.31*w,sill+.63,.371+b*.085,b?.089:1.1,b?1.21:.065,.052);
+        box(front,0xffd695,side*.31*w,sill+.63,.306,.82,1,.048,pane);
+        for(const b of [0,1])box(front,wood,side*.31*w,sill+.63,.4+b*.106,b?.089:1.04,b?1.21:.065,.052);
         // Keep the light spill parallel to the glass through high-angle passes.
-        part(front,plane,0xffae53,side*.31*w,sill+.62,.68,3.5,3.3,1,aura).userData.wallLight=true;
+        part(front,plane,0xffae53,side*.31*w,sill+.62,.87,3.5,3.3,1,aura).userData.wallLight=true;
         for(const k of [-1,1]){
-          const shutter=joint(front,side*.31*w+k*.72,sill+.62,.465);
+          // Inner shutters clear the +.51 door cap even on the narrow smithy.
+          const shutter=joint(front,side*.31*w+k*.75,sill+.62,k===-side&&w<=6?.63:.49);
           shutter.rotation.y=-k*.24;
           box(shutter,wood,0,0,0,.34,1.18,.09,cedar);
           for(const h of [-.42,.42])box(shutter,bark,0,h,.086,.36,.076,.068);
@@ -15730,7 +15738,7 @@ const LivingVillageLife=(()=>{
     const plaque=joint(moving,-17.44,3.61,5.55);
     for(const s of [-1,1])post(plaque,iron,s*.39,-.14,0,.032,.29);
     box(plaque,wood,0,-.54,0,1.28,.61,.105,cedar);
-    for(const s of [-1,1])box(plaque,brass,0,-.54+s*.265,.099,1.22,.024,.066);
+    for(const s of [-1,1])box(plaque,brass,0,-.54+s*.265,.124,1.22,.024,.066);
     part(plaque,hoop,linen,.21,-.58,.084,.19,.18,.6);
     part(plaque,hem,linen,0,-.58,.113,.49,.21,.09).rotation.z=PI;
     for(const s of [-1,1])oval(plaque,brass,s*.067,-.384,.087,.038,.131,.079).rotation.z=-.32;
@@ -15762,10 +15770,10 @@ const LivingVillageLife=(()=>{
       const sign=joint(moving,x-.72,2.94,z);
       for(const s of [-1,1])post(sign,brass,s*.32,-.2,0,.034,.43);
       box(sign,wood,0,-.7,0,1.15,.71,.12,cedar);
-      for(const s of [-1,1])box(sign,brass,0,-.7+s*.32,.109,1.1,.034,.027);
+      for(const s of [-1,1])box(sign,brass,0,-.7+s*.32,.128,1.1,.034,.027);
       if(bread){
         oval(sign,0xffb534,0,-.7,.09,.88,.41,.21);
-        for(let j=-1;j<=1;j++)oval(sign,linen,j*.18,-.67,.209,.063,.2,.037).rotation.z=-.48;
+        for(let j=-1;j<=1;j++)oval(sign,linen,j*.18,-.67,.241,.063,.2,.037).rotation.z=-.48;
       }else lamp(sign,0,-.67,.19,.44);
       actions.push(t=>sign.rotation.x=.14*sin(2.2*t+x)+.05*sin(t*4));
     }
@@ -16703,13 +16711,13 @@ const LivingVillageLife=(()=>{
 
     const landing=new V(28.505,.623,3.885),stone=post(moving,0x181623,0,0,0,.079,.039);
     for(const side of [-1,1])part(fixed,plane,0xffab55,28.76+side*.93,1.29,4.5,1.26,1.22,1,aura);
-    for(let j=0;j<230;j++){
-      const a=j*2.4,r=2.21+2.61*(.5+.5*cos(13*j));
+    for(let j=0;j<320;j++){
+      const a=j*2.4,r=1.96+2.61*(.5+.5*cos(13*j));
       const x=28.76+r*sin(a),z=4.14+r*cos(a);
       oval(fixed,[0xce5324,0xe78d23,0xffc048][j%3],x,floor(x,z)+.034,z,.23,.035,.12).rotation.y=j;
     }
-    for(let j=0;j<57;j++){
-      const a=j*2.4,r=2.36+.71*(1+sin(j*13)),x=28.76+r*cos(a),z=4.14+r*sin(a);
+    for(let j=0;j<77;j++){
+      const a=j*2.4,r=2.19+.71*(1+sin(j*13)),x=28.76+r*cos(a),z=4.14+r*sin(a);
       const tuft=joint(fixed,x,floor(x,z)+.06,z);
       tuft.rotation.y=a;tuft.scale.setScalar(.81+.33*cos(j*4));
       for(let k=-2;k<=2;k++)oval(tuft,k%2?0xab5227:0xe39727,k*.074,.043,0,.13,.32,.09).rotation.z=-k*.54;
