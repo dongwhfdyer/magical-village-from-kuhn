@@ -470,8 +470,8 @@ for(const [index,description] of g.materials.entries()){
         float grain=.5+.5*sin(rootPoint.x*3.3+rootPoint.z*2.7+sin(rootPoint.y*.92));
         float underside=smoothstep(-.47,.22,inverseTransformDirection(normal,viewMatrix).y);
         diffuseColor.rgb*=mix(.57,1.,underside);
-        totalEmissiveRadiance+=rootLight*underside*(diffuseColor.rgb*vec3(.81,.35,.12)*(.52+.38*rim)
-          +vec3(.049,.014,.004)*(.58+.42*grain));
+        totalEmissiveRadiance+=rootLight*underside*(diffuseColor.rgb*vec3(1.02,.39,.13)*(.56+.41*rim)
+          +vec3(.063,.019,.005)*(.58+.42*grain));
         vec2 barkUV=rootPoint.xy+rootPoint.z*vec2(.34,-.52);
         float flecks=sin(4.*barkUV.x+sin(7.*barkUV.y))+cos(4.7*barkUV.y+sin(3.*barkUV.x));
         diffuseColor.rgb*=.94+.12*sin(barkUV.y*.73+sin(barkUV.x*2.1))+.036*flecks;
@@ -1064,6 +1064,8 @@ function makeWaterfall(){
       vec3 pool=mix(vec3(.006,.016,.043),vec3(.021,.063,.081),ripple);
       vec3 cascade=mix(vec3(.012,.034,.071),vec3(.092,.16,.235),froth);
       float amber=glint*smoothstep(.31,.72,streak)*(1.-.92*drop);
+      float lantern=pow(max(0.,cos(6.28318*(flow.y/10.667-t*.09375))),18.);
+      amber+=lantern*(1.-drop)*smoothstep(.53,.87,streak)*smoothstep(.48,.74,u)*.72;
       vec3 moon=mix(pool,cascade,drop)+vec3(.027,.042,.062)*sparkle+vec3(.32,.117,.012)*amber;
       vec3 col=mix(mix(day,sunset,uTwilight),moon,uNight);
       float fogFactor=1.0-exp(-uFogDensity*uFogDensity*vDepth*vDepth);
@@ -2049,7 +2051,7 @@ function lightVillage(ms,underwater){
   atmos.fogColor.value.copy(scene.fog.color);
   atmos.pixelHeight.value=r.domElement.height;
   for(let j=0;j<ridgeMats.length;j++)ridgeMats[j].color.copy(ridgeDay[j]).lerp(ridgeDusk[j],twilight).lerp(ridgeNight[j],glow);
-  if(windows?.map)windows.emissiveIntensity=glow*.88+twilight*(1-glow)*.32+.86*weights.w;
+  if(windows?.map)windows.emissiveIntensity=glow*.88+twilight*(1-glow)*.32+1.17*weights.w;
   goldNight.value=glow;bridgeGlow.value=glow;postHalos.visible=night;
   haloMaterial.uniforms.intensity.value=glow;
   haloMaterial.uniforms.pixelHeight.value=r.domElement.height;
@@ -9192,7 +9194,7 @@ for(const [k,color] of ['#fff1ce','#ffb836','#e190c1','#b6acff'].entries()){
 }
 const stone=new THREE.MeshStandardMaterial({color:0x869384,roughness:.94});
 const brass=new THREE.MeshStandardMaterial({color:0xe8ab4b,metalness:.36,roughness:.38});
-const posts=[[-15.52,2.38],[-10.5,2.4],[-18.34,9.33],[-14.02,14.77],[-7.43,17.52],[.6,12.8],[-5.54,23.68],[-.49,23.68]];
+const posts=[[-15.52,2.38],[-10.5,2.4],[-20.46,9.33],[-14.02,14.77],[-7.43,17.52],[.6,12.8],[-5.54,23.68],[-.49,23.68]];
 for(const [x,z] of posts)craftGlow(scene,x,1.57,z,3.3,gardenMist);
 for(const [y,w,h,mat] of [[.14,.6,.28,stone],[.34,.47,.14,stone],[.82,.234,.92,extWoodMat],[1.18,.33,.09,brass],[1.29,.57,.13,extWoodMat],[1.59,.39,.5,gardenGlass],[1.9,.67,.115,extWoodMat]]){
   craftInstances(scene,new THREE.BoxGeometry(w,h,w),mat,posts.length,(o,i)=>o.position.set(posts[i][0],y,posts[i][1]));
@@ -9969,33 +9971,35 @@ function makeOakUnderworld(){
         if(s>0)for(let i=-2;i<=2;i++)orb(page,0x52604a,i*.021,.039,-.042,.012,.002,.057).rotation.y=i*.32;
       }
     }
+    const nod=joint(room,0,1.06,0);
     function reader(p,host){
       const skin=host?0xb57246:0xe4ad78,hair=host?bark:linen,coat=host?0x53736a:leather;
       orb(p,coat,0,.81,0,.246,.363,.18);
       orb(p,leather,0,.708,0,.25,.072,.184);
       box(p,brass,0,.709,.186,.09,.061,.017);
       if(host){
-        vine(p,0x804135,.006,[-.045,1.147,.222],[0,1.133,.224],[.045,1.147,.222]);
         for(let k=0;k<3;k++)vine(p,0x69897b,.009,[-.17,.83+k*.04,.13],[0,.76+k*.046,.18],[.16,.82+k*.043,.13]);
       }
-      orb(p,skin,0,1.237,.065,.187,.214,.18);
-      orb(p,hair,0,1.349,.018,.206,.159,.194);
-      orb(p,hair,0,1.221,-.062,.19,.198,.134);
+      if(host)p.add(nod);
+      const face=host?joint(nod,0,-1.06,0):p;
+      orb(face,skin,0,1.237,.065,.187,.214,.18);
+      orb(face,hair,0,1.349,.018,.206,.159,.194);
+      orb(face,hair,0,1.221,-.062,.19,.198,.134);
       for(let j=-3;j<=3;j++){
-        orb(p,hair,j*.047,1.387-.006*j*j,.154-.006*j*j,.047,.087,.046).rotation.z=-.65+.08*j;
+        orb(face,hair,j*.047,1.387-.006*j*j,.154-.006*j*j,.047,.087,.046).rotation.z=-.65+.08*j;
         orb(p,coat,j*.053,.643,.132-.005*j*j,.048,.104,.044).rotation.z=.09*j;
       }
-      if(host)vine(p,0x70342b,.008,[-.054,1.158,.228],[0,1.144,.231],[.054,1.158,.228]);
-      if(host)orb(p,hair,0,1.443,-.126,.112,.103,.111);
+      if(host)vine(face,0x70342b,.008,[-.054,1.158,.228],[0,1.144,.231],[.054,1.158,.228]);
+      if(host)orb(face,hair,0,1.443,-.126,.112,.103,.111);
       else {orb(p,linen,0,1.105,.167,.153,.155,.072);book(p,0,.85,.398)}
-      orb(p,skin,0,1.195,.235,.034,.039,.038);
+      orb(face,skin,0,1.195,.235,.034,.039,.038);
       for(const s of [-1,1]){
         vine(p,linen,.032,[s*.15,1.054,.068],[s*.083,.978,.163],[0,.916,.184]);
-        orb(p,hair,s*.151,1.306,.142,.046,.103,.049).rotation.z=s*.31;
-        orb(p,hair,s*.075,1.263,.225,.049,.013,.012).rotation.z=s*.17;
-        orb(p,0xd47a58,s*.113,1.176,.201,.041,.022,.019);
-        orb(p,skin,s*.179,1.216,.044,.035,.046,.041);
-        orb(p,iron,s*.073,1.221,.226,.02,.009,.009);
+        orb(face,hair,s*.151,1.306,.142,.046,.103,.049).rotation.z=s*.31;
+        orb(face,hair,s*.075,1.263,.225,.049,.013,.012).rotation.z=s*.17;
+        orb(face,0xd47a58,s*.113,1.176,.201,.041,.022,.019);
+        orb(face,skin,s*.179,1.216,.044,.035,.046,.041);
+        orb(face,iron,s*.073,1.221,.226,.02,.009,.009);
         if(!host)ring(p,brass,s*.073,1.229,.235,.056,.006);
         vine(p,0x423937,.087,[s*.113,.558,0],[s*.122,.486,.33],[s*.13,.098,.37]);
         orb(p,bark,s*.13,.071,.442,.096,.071,.164);
@@ -10011,6 +10015,7 @@ function makeOakUnderworld(){
     }
     const host=furnish(-1.304,-.46,.65,.67,1.55,PI/2,.03);
     legs(host,.48,.39,.48);reader(host,true);
+    nod.traverse(o=>o.userData.moving=true);
     for(const s of [-1,1]){
       const chair=furnish(s*1.51,1.06,1.13,1.3,1.43,-s*2.57,.03);
       legs(chair,1,.277,.86);
@@ -10076,22 +10081,23 @@ function makeOakUnderworld(){
     animate=t=>{
       const phase=film?t-120:(t+3)%6-3,ease=THREE.MathUtils.smoothstep;
       const tilt=1-ease(Math.abs(phase),.91,1.82),fill=ease(phase,-1.53,1.53);
-      const accept=ease(phase,-1.92,-.71)*(1-ease(phase,1.3,2.42));
+      const accept=ease(phase,.98,1.92)*(1-ease(phase,2.36,3.27));
+      nod.rotation.x=film?.21*sin(PI*ease(phase,2.04,3.46)):0;
       guest.visible=film&&accept>0;
-      guest.position.set(-.131,.582+.045*sin(PI*accept),.64-.66*accept);
+      guest.position.set(-.131,.51+.052*accept,.96-.86*accept);
       pot.rotation.z=-.08-.46*tilt;
       pot.position.set(-.667+.022*tilt,.814-.035*tilt,cup.z);
       wrist.position.set(-.238,0,0).applyQuaternion(pot.quaternion).add(pot.position);
       elbow.y=.753+.048*tilt+.012*sin(phase*3)*tilt;
       elbow.z=-.266-.053*tilt;
-      wrist.rotation.z=pot.rotation.z+.09*tilt*sin(phase*2);
+      wrist.rotation.set(.13*tilt*sin(phase*2),0,pot.rotation.z+.09*tilt*sin(phase*2));
       flow.set(-.1,0,0).applyQuaternion(pot.quaternion).add(wrist.position);
       sleeve.position.lerpVectors(elbow,flow,.5);
       sleeve.scale.y=.5*flow.sub(elbow).length()+.054;
       sleeve.quaternion.setFromUnitVectors(vertical,flow.normalize());
       surface.position.y=cup.y=.553+.065*fill;
       surface.scale.x=surface.scale.z=.065+.009*fill;
-      steam[0].material.opacity=.04+.28*fill;
+      steam[0].material.opacity=.045+.36*fill+.14*tilt;
       tip.set(.264,.124,0).applyQuaternion(pot.quaternion).add(pot.position);
       startPour.copy(tip);
       tea.forEach((segment,i)=>{
@@ -10143,7 +10149,7 @@ function makeOakUnderworld(){
         const pos=mist.geometry.attributes.position;
         for(let j=0;j<15;j++){
           const u=(j/15+t*.42+i*.23)%1,r=.009+.072*u*(1+.33*sin(9*u+t));
-          pos.setXYZ(j,r*sin(u*15-t+i)+.104*u*u,u*.5,r*cos(u*15-t+i));
+          pos.setXYZ(j,r*sin(u*15-t+i)+.138*u*u,u*(i?.46:.62),r*cos(u*15-t+i));
         }
         pos.needsUpdate=true;
       });
@@ -13761,12 +13767,13 @@ function updateAudio(now){
   const altitude=THREE.MathUtils.clamp((ear.y+10)/85,0,1);
   const wVol=(.028+.09*altitude+(piloting&&!movie.active ? .045 : 0))*(indoors?.15:1);
   const sVol=movie.active?(submerged ? .025 : 0):swimming?.025+.065*Math.min(1,swimMoveSpeed/4):0;
-  const quiet=movie.active?THREE.MathUtils.smoothstep(Math.abs(movie.time-99.36),.68,2.17):1;
+  const quiet=movie.active?Math.min(THREE.MathUtils.smoothstep(Math.abs(movie.time-99.36),.68,2.17),
+    THREE.MathUtils.smoothstep(Math.abs(movie.time-120),1.08,1.86)):1;
   fallsGain.gain.setTargetAtTime(waterToggle.checked?fVol*quiet:0,t,.15);
   rumbleGain.gain.setTargetAtTime(waterToggle.checked?rVol*quiet:0,t,.15);
   windGain.gain.setTargetAtTime(wVol*quiet,t,.18);
   swimGain.gain.setTargetAtTime(sVol,t,.12);
-  hearthGain.gain.setTargetAtTime(indoors?.18:0,t,.2);
+  hearthGain.gain.setTargetAtTime(indoors?.18*quiet:0,t,.2);
   kettleGain.gain.setTargetAtTime(indoors&&!oak?.022:0,t,.2);
   if(!movie.active&&indoors&&now>=nextCrackle){
     const src=audioCtx.createBufferSource();src.buffer=noiseBuf;
@@ -13810,8 +13817,9 @@ function filmScore(acts){
       const span=rhythm[i],arc=Math.sin(Math.PI*(i+.5)/notes.length);
       const breath=i===notes.length-1||i===3;
       const length=voice==='piano'||voice==='harp'?2.7:voice==='strings'?span+.12:
-        breath?span-Math.min(.21,span*.28):span+.14;
-      cues.push([at,length,note,voice,pan,level*(.72+.28*arc),arc]);
+        breath?span-Math.min(.21,span*.28):span+.18;
+      const linked=i>0&&i!==4&&(voice==='flute'||voice==='oboe');
+      cues.push([at,length,note,voice,pan,level*(.72+.28*arc),arc,linked?notes[i-1]:note]);
       at+=span;
     });
   }
@@ -13840,6 +13848,8 @@ function filmScore(acts){
   phrase(59.4,'flute',[76,81,83,85,86,81,78,76],[1.43,1.52,.72,.71,2.25,.77,1.58,2.81],.078,.23);
   chord(61,'strings',grove,6.2,.064);
   chord(66.4,'strings',[45,57,61,64],5.4,.048);
+  phrase(70.13,'harp',[76,69,64],[.38,.57,1.2],.043,-.37);
+  phrase(87.17,'harp',[59,66,71],[.41,.28,.98],.049,.33);
   chord(73,'piano',minor,6,.067);
   phrase(75.1,'oboe',[66,71,73,74,78,74,73,69],[1.14,2.37,.89,1.14,2.61,.76,1.28,2.75],.091,-.16);
   chord(80,'strings',grove,7.3,.044);
@@ -13852,30 +13862,38 @@ function filmScore(acts){
   chord(101.4,'piano',[47,54,62],5,.055);
   phrase(103.1,'oboe',[66,62,59,57],[1.13,.61,1.71,2.12],.061,.11);
   chord(109.2,'strings',[38,45,54],5.3,.039);
-  phrase(115.6,'piano',[57,62,64,66],[.79,1.43,2.67,1.83],.056,-.12);
+  phrase(114.4,'piano',[57,62,64],[.72,.91,1.83],.056,-.12);
   chord(122.2,'piano',grove,4,.046);
   phrase(126.3,'piano',theme,[.88,2.45,.68,1.53,2.68,.72,1.38,2.62],.071,.08);
   chord(129.4,'strings',minor,5.5,.037);
   chord(134,'strings',grove,4.5,.055);
   chord(137.6,'strings',[45,52,62,69],2.82,.057);
-  chord(139.76,'strings',[38,45,62,69,74],3.12,.056);
-  chord(140.14,'strings',[54,66],2.73,.048);
-  chord(140.17,'piano',[50,62,66,74],2.91,.061);
-  cues.push([0,12,0,'rain',-.24,.034],[90,5.6,62,'bell',.4,.052],[132.7,6,69,'bell',-.46,.037],
+  phrase(131.9,'strings',[57,62,64,66],[1.73,1.28,1.56,1.35],.032,-.51);
+  phrase(134.36,'harp',[74,69,66,64],[.44,.28,.72,.95],.041,.38);
+  chord(139.76,'strings',[38,45,62,69,74],3.93,.051);
+  chord(140.14,'strings',[54,64,66],3.68,.042);
+  chord(140.17,'piano',[50,62,64,66,74],3.45,.051);
+  cues.push([0,12,0,'rain',-.24,.034],[90,5.6,62,'bell',.4,.052],[140.53,3.47,86,'bell',-.33,.041],
     [.84,.24,88,'harp',-.35,.056],[55.7,9,0,'breeze',-.4,.07],
     [113.5,12.5,0,'fire',0,.115],[119.12,2.18,0,'pour',-.17,.061]);
   for(const t of [114.29,116.83,117.04,121.68,124.93])
     cues.push([t,.056+.021*Math.sin(t),0,'pop',.34*Math.sin(3*t),.16+.046*Math.cos(t)]);
   cues.sort((a,b)=>a[0]-b[0]);
-  let bus,tap,room,echo,impulse,next=0,last=-1;
+  let bus,tap,room,hearthRoom,echo,impulse,shortImpulse,next=0,last=-1;
   function sends(ctx,speed){
     if(!impulse){
       impulse=ctx.createBuffer(2,Math.floor(ctx.sampleRate*2.2),ctx.sampleRate);
+      shortImpulse=ctx.createBuffer(2,Math.floor(ctx.sampleRate*.54),ctx.sampleRate);
       for(let channel=0;channel<2;channel++){
+        const near=shortImpulse.getChannelData(channel);
+        for(let i=0;i<near.length;i++)near[i]=(Math.random()*2-1)*(1-i/near.length)**4;
         const samples=impulse.getChannelData(channel);
         for(let i=0;i<samples.length;i++)samples[i]=(Math.random()*2-1)*(1-i/samples.length)**3;
       }
     }
+    hearthRoom=ctx.createConvolver();hearthRoom.buffer=shortImpulse;
+    const early=ctx.createGain();early.gain.value=.12;
+    hearthRoom.connect(early);early.connect(bus);
     room=ctx.createConvolver();room.buffer=impulse;
     const wet=ctx.createGain();wet.gain.value=.22;
     room.connect(wet);wet.connect(bus);
@@ -13889,7 +13907,7 @@ function filmScore(acts){
     bus.gain.setTargetAtTime(0,audioCtx.currentTime,.018);
     bus=null;
   }
-  function sound([at,duration,midi,voice,pan,level,arc=.52],time,speed){
+  function sound([at,duration,midi,voice,pan,level,arc=.52,previous=midi],time,speed){
     const ctx=audioCtx,start=ctx.currentTime+.012+Math.max(0,at-time)/speed;
     const span=(Math.min(at+duration,acts.at(-1).end)-Math.max(at,time))/speed;
     if(span<.012)return;
@@ -13900,16 +13918,30 @@ function filmScore(acts){
     filter.type=midi?'lowpass':'bandpass';filter.Q.value=.46;
     filter.frequency.value=({rain:2180,bell:1600,fire:710,breeze:440,pour:1700,pop:3150,click:2350,strings:1310,piano:1130+7200*level,flute:2250,oboe:1930})[voice]||4100;
     filter.connect(env);env.connect(stereo);stereo.connect(bus);
-    if(midi&&voice!=='wood'){
+    if(at>=113.5&&at<126)stereo.connect(hearthRoom);
+    else if(midi&&voice!=='wood'){
       stereo.connect(room);
       if(wind||voice==='harp')stereo.connect(echo);
     }
-    const attack=Math.min(span*.31,(bow?.66+.26*Math.sin(at*4):wind?.1+.06*(1-arc):sustain?.43:felt?.018:.004)/speed);
-    const peak=sustain?level:level*Math.exp(-7*Math.max(0,time-at)/duration);
+    const touch=Math.sin(midi*2.37+at*.83);
+    if(bow){
+      filter.frequency.setValueAtTime(820+120*touch,start);
+      filter.frequency.linearRampToValueAtTime(1280+480*arc,start+span*.36);
+      filter.frequency.linearRampToValueAtTime(940+170*touch,start+span*.56);
+      filter.frequency.linearRampToValueAtTime(1430+210*touch,start+span*.74);
+      filter.frequency.linearRampToValueAtTime(710,start+span);
+    }
+    const attack=Math.min(span*.31,(bow?.66+.26*Math.sin(at*4):wind?.052+.095*(1-arc):sustain?.43:felt?.021+.006*touch:.004)/speed);
+    const peak=voice==='fire'&&time>=118.9&&time<121.2?level*.16:sustain?level:level*Math.exp(-7*Math.max(0,time-at)/duration);
     env.gain.setValueAtTime(0,start);
     env.gain.linearRampToValueAtTime(peak,start+attack);
     if(sustain){
-      if(bow){
+      if(voice==='fire'){
+        for(const [beat,gain] of [[117.86,.8],[118.9,.16],[121.2,.16],[122.25,.8]]){
+          const offset=(beat-Math.max(at,time))/speed;
+          if(offset>attack)env.gain.linearRampToValueAtTime(level*gain,start+offset);
+        }
+      }else if(bow){
         const bowTurn=.45+.09*Math.sin(midi*1.7+at);
         env.gain.linearRampToValueAtTime(level*.63,start+span*bowTurn);
         env.gain.linearRampToValueAtTime(level*(.83+.14*Math.cos(midi)),start+span*(bowTurn+.23));
@@ -13922,7 +13954,12 @@ function filmScore(acts){
     if(!midi||wind||felt){
       const noise=ctx.createBufferSource(),air=ctx.createGain();
       noise.buffer=noiseBuf;noise.loop=true;
-      air.gain.value=wind?.11:felt?.054:1;
+      air.gain.value=wind?.09:felt?.054:1;
+      if(wind){
+        air.gain.setValueAtTime(previous===midi?.21-.1*arc:.066,start);
+        air.gain.linearRampToValueAtTime(.052,start+attack);
+        air.gain.linearRampToValueAtTime(.14,start+span);
+      }
       noise.connect(air);air.connect(filter);noise.start(start,at%4);
       noise.stop(start+(felt?Math.min(span,.042/speed):span));
       if(!midi)return;
@@ -13930,7 +13967,9 @@ function filmScore(acts){
     let depth;
     if(wind||bow){
       const vibrato=ctx.createOscillator();depth=ctx.createGain();
-      vibrato.frequency.value=(5+.27*Math.sin(at))*speed;
+      vibrato.frequency.setValueAtTime((4.63+.23*touch)*speed,start);
+      vibrato.frequency.linearRampToValueAtTime((5.31-.35*touch)*speed,start+span*.61);
+      vibrato.frequency.linearRampToValueAtTime((4.97+.31*Math.sin(at))*speed,start+span);
       depth.gain.setValueAtTime(0,start+Math.min((wind?.32:.41)/speed,span*.37));
       depth.gain.linearRampToValueAtTime((bow?6:9)*arc,start+span*.68);
       depth.gain.linearRampToValueAtTime(0,start+span);
@@ -13940,15 +13979,25 @@ function filmScore(acts){
       voice==='bell'?[[1,.61],[2.003,.23],[2.71,.084],[4.08,.044]]:
       voice==='oboe'?[[1,.5],[2,.27],[3,.17],[4,.06]]:
       wind?[[1,.83],[2,.12],[3,.035]]:
-      felt?[[1,.77],[1.002,.13],[2.004,.044+1.26*level],[3.015,7*level*level]]:
+      felt?[[1,.73],[1.0015+.0006*touch,.16],[2.002+.001*touch,.036+1.38*level],[3.009,9*level*level],[4.021,4*level*level]]:
       [[1,.77],[2.01,.17],[3.03,.082]];
     for(const [ratio,weight] of spectrum){
       const osc=ctx.createOscillator(),gain=ctx.createGain();
       osc.type=bow&&ratio<2?'triangle':'sine';
       osc.frequency.value=440*2**((midi-69)/12)*ratio;
+      if(wind){
+        osc.detune.setValueAtTime(previous===midi?-12+8*arc:18*Math.sign(previous-midi),start);
+        osc.detune.linearRampToValueAtTime(0,start+attack);
+      }
       if(bow)osc.detune.value=2.7*Math.sin(midi+at*1.7+ratio);
       if(depth)depth.connect(osc.detune);
       gain.gain.setValueAtTime(weight,start);
+      if(bow&&ratio>=2){
+        gain.gain.linearRampToValueAtTime(weight*(1.31+.26*touch),start+span*.32);
+        gain.gain.linearRampToValueAtTime(weight*.57,start+span*.52);
+        gain.gain.linearRampToValueAtTime(weight*1.19,start+span*.71);
+        gain.gain.linearRampToValueAtTime(weight*.48,start+span);
+      }
       if((felt||voice==='bell')&&ratio>2)gain.gain.exponentialRampToValueAtTime(.001,start+span*(felt?.17+level*1.6:.39));
       osc.connect(gain);gain.connect(filter);osc.start(start);osc.stop(start+span);
     }
@@ -13991,11 +14040,11 @@ soundButton.onclick=async()=>{
 function skiffPosition(t,out,film){
   const a=2.3+.084*t;
   // Track parallel to the viaduct, inside the eastern rock shelf.
-  if(film&&t>=72&&t<90)return out.set(19,lakeY,56-(t-78));
+  if(film&&t>=72&&t<90)return out.set(19,lakeY,56-(t-78)+.16*cos(2.2*t));
   return out.set(22+18*Math.cos(a),lakeY,49+10*Math.sin(a));
 }
 function breadTravel(t){
-  return .5*(THREE.MathUtils.smoothstep(t,27.3,36)+THREE.MathUtils.smoothstep(t,36,44));
+  return .5*(THREE.MathUtils.smoothstep(t,27.65,36)+THREE.MathUtils.smoothstep(t,36,44));
 }
 function breadPoint(out,u){
   const a=Math.min(1,2*u),b=Math.max(0,2*u-1);
@@ -14023,65 +14072,65 @@ function VillageMovieDirector(){
   const wheel=millstream.source;
   const crossingRow=d=>[crossing.x+d*crossing.dz,2.6,crossing.z-d*crossing.dx,37.4,2,13.6];
   const shots=[
-    shot(0,44,51,[
-      [18.49,19.56,-7.22, 18.1,19.25,-8.76],[19.6,19.4,-5.2, 16.8,17.8,-7.6],
-      [20.3,16.1,-3, 15.76,14.2,-7],[21,13.8,-1.2, 15.74,11.6,-5],
-      [20.6,12.2,-.7, 15.7,9.4,-2.8],[20.5,10.55,-.65, 16,6.51,1.1],
-      [20.3,8.8,2, 16.3,5.1,4.7],[20,6.9,6, 16.7,3.7,9],
-      [21.6,4.4,12, wheel.x,2,wheel.z],[21.8,2.1,16, wheel.x,1.32,wheel.z],
-      [20,2.6,18, wheel.x-.85,1.21,wheel.z]]),
-    shot(18,53,41,[
-      [-23.9,1.68,4.9, -23,1.29,1.4],[-22.86,1.57,3.83, -23,1.25,1.42],
-      [-22.32,1.49,3.38, -23.18,1.17,1.48]]),
-    shot(22.5,49,47,[
-      [-18.58,1.32,11.29, -19.23,.91,9.51],[-17.38,1.67,11.32, -18.55,1.22,9.27],
-      [-15.89,1.66,9.45, -17.53,1.36,8.86]]),
-    // Stay inside the ring of market stalls until the sling clears the awnings.
-    shot(25,46,52,[
-      [.98,.08,.91, -.23,-.22,.23],[1.08,.24,.95, -.19,-.17,.2],
-      [1.86,.93,1.19, -.27,-.12,.19],[1.48,1.77,3.26, 0,0,0],
-      [-.6,3.84,3.7, .42,.23,0],[1.74,.63,5.1, .94,.04,-.52]]),
-    shot(36,52,42,[
-      [9.94,8.32,5.75, 9.14,7.73,.13],[12,9.4,7.1, 9.3,9.5,0],
-      [15,11,14, 9.6,11.8,-.6],[16,13,18, 9.8,12.9,-1],
-      [14,15,13, 9.5,14.3,-.5],[11.8,17,7, 9.4,16.3,0],
-      [10.98,18.32,4.67, 9.46,17.52,-.16]]),
-    shot(46,42,53,[
-      [10.98,18.32,4.67, 9.46,17.52,-.16],[12,18.66,5.3, 10.6,17.77,-.22],
-      [15,20,7, 13,19,0],[20,22,8, 18,21,-1],[27,24,5, 25,23,-5],
+    shot(0,46,43,[
+      [18.49,19.56,-7.22, 18.1,19.25,-8.76],[19,19.36,-6.42, 16.8,17.8,-7.6],
+      [18.3,16.1,-4, 15.76,14.2,-7],[17.17,13.55,-6.22, 15.74,11.6,-5],
+      [16.94,11.83,-5.76, 15.7,9.4,-2.8],[17.34,8.38,-3.84, 16,6.28,.04],
+      [17.16,7.08,-.35, 16.26,5.08,4.67],[17.67,5.74,3.78, 16.68,3.72,9],
+      [18.8,4.94,9.35, wheel.x,2.94,wheel.z],[20.9,2.62,14.75, wheel.x,1.69,wheel.z],
+      [19.7,1.94,15.8, wheel.x,1.43,wheel.z]]),
+    shot(18,43,49,[
+      [-19.47,1.01,10.88, -19.29,.89,9.42],[-19.46,1.24,11.41, -19.27,.89,9.51],
+      [-18.97,1.5,11.94, -19.08,1.08,9.52]]),
+    shot(22.5,49,51,[
+      [-18.58,1.46,11.29, -19.19,1,9.51],[-17.38,1.78,11.32, -18.55,1.28,9.27],
+      [-16.04,2.15,10.61, -17.53,1.39,8.86]]),
+    // Look across the sling from the southeast, clear of the market lantern.
+    shot(25,51,53,[
+      [1.21,.57,2.02, -.28,-.19,.27],[1.39,.61,2.04, -.21,-.13,.18],
+      [2.27,.98,.81, -.18,-.08,.16],[1.48,1.77,3.26, 0,0,0],
+      [-1.2,5.21,3.53, .42,.23,0],[2.9,.93,5.35, .94,.04,-.52]]),
+    shot(36,53,44,[
+      [11.1,8.62,6, 9.14,7.73,.13],[12.2,10.54,6.8, 9.38,9.56,0],
+      [13.5,12.46,8.3, 9.56,11.12,-.36],[13.6,14,9.5, 9.69,12.91,-.51],
+      [12.6,15.84,8, 9.32,14.59,-.32],[11.2,17.91,5.9, 9.26,16.46,-.1],
+      [10.14,18.91,4.23, 9.32,17.46,-.14]]),
+    shot(46,44,53,[
+      [10.14,18.91,4.23, 9.32,17.46,-.14],[11.7,19.31,5.6, 10.56,17.82,-.22],
+      [15,20,8, 13,19,0],[20,22,9, 18,21,-1],[27,24,5, 25,23,-5],
       [33,25,0, 31,24,-9.5]]),
-    shot(54,53,41,[
+    shot(54,53,46,[
       [36.93,24.54,-6.26, 33.7,24.38,-8.5],[39,27,1, 34,25.8,-3],
       [41,31,14, 31,29,8],[36,33,28, 7,27,18],
-      [21,32,34, -25.5,23,21],[7,29,33, -25.5,23,21],[-5,26,30, -25.5,23,21]]),
+      [21,32,41, -13,27.3,17],[8,31,46, -16,26.1,18],[-3,29,47, -18,25.6,20]]),
     shot(72,48,41,[
       [-4,8,32, -3,3,48],[-3,5,40, -1.32,3,49],[-3.5,3.9,46, -1.32,3.2,49],
       [-3.6,4.2,50, -1.32,3,49],[2,6,53, -1,2,49]]),
     // Waterline tracking offsets. The viaduct deck is 49 m above the boat.
     shot(78,58,53,[
-      [9,1.81,3, -1,2.29,-2.45],[7.35,1.39,1, -1,1.72,-2.13],
-      [7.17,1.24,-.6, -1,1.58,-1.81],[10,2.15,-3, -1,2.42,-1.43]]),
+      [9,1.81,3, -1,2.29,-2.45],[7.67,1.62,1.45, -.64,1.22,-1.24],
+      [7.41,1.55,-.91, -.64,1.15,-1.14],[10,2.15,-3, -1,2.42,-1.43]]),
     shot(90,50,43,[crossingRow(-5),crossingRow(-1),crossingRow(3),[30,2,16, 37,1.4,14],[34,1.7,14.5, 37,1,14]]),
     // Arc below the canopy, keeping the board between both faces.
     shot(96,51,48,[
-      [29.23,1.64,1.63, 28.76,.92,4.14],[28.94,1.49,1.87, 28.76,.94,4.14]]),
+      [29.29,2.07,1.69, 28.76,.96,4.14],[28.98,1.94,1.94, 28.76,.96,4.14]]),
     shot(99.36,42,41,[[28.83,1.23,3.18, 28.51,.67,3.89],[28.8,1.21,3.21, 28.51,.64,3.89]]),
     shot(99.92,46,40,[[28.51,1.22,2.87, 29.55,1,4.08],[28.57,1.19,3.09, 29.61,1.05,4.11]]),
     shot(102,46,37,[[34,1.6,14.4, 37,1.2,13.6],[35,1.8,15.4, 38.4,3,12.2],[36,2,16, 38.4,3.2,12.2]]),
     shot(108,54,41,[
       [10,2.72,1.4, 6.45,1.28,-6.32],[8.1,1.72,-1.36, 6.45,.98,-6.32],
       [6.91,1.18,-3.12, 6.45,.79,-6.32],[6.52,.94,-4.69, 6.45,.74,-6.32]]),
-    shot(113.5,58,39,[
+    shot(113.5,58,44,[
       [0,1.6,3.38, -.75,1,-1.27],[.32,1.56,2.37, -.81,1.12,-.63],
-      [.43,1.39,1.79, -.72,.99,-.51],[.46,1.22,1.42, -.68,.91,-.55],
-      [.51,1.13,1.18, -.66,.89,-.565],[.53,1.14,1.17, -.66,.89,-.565],
-      [.55,1.21,1.23, -.74,.96,-.565],[.56,1.3,1.32, -.87,1.05,-.52]]),
+      [.16,1.39,1.79, -.72,.99,-.51],[-.21,1.11,1.54, -.59,.89,-.55],
+      [-.44,.91,1.16, -.5,.91,-.565],[-.42,.93,1.18, -.5,.92,-.565],
+      [.048,1.21,1.37, -.74,.96,-.565],[.56,1.3,1.32, -.87,1.05,-.52]]),
     shot(126,39,48,[
       [12,17.92,2.12, 11.28,17.57,-.53],[13,18,5, 10.4,17.37,-1],[17,18,14, 10,14,-3],
-      [26,24,29, 7,18,-4],[32,31,51, 2,19.5,1],[36,33,63, -2,19,5],[37,34,66, -3,19,6]])
+      [26,24,29, 7,18,-4],[31,30,55, 2,19.5,1],[32,32,70, -2,19,5],[32,33,74, -3,19,6]])
   ];
   const cuts=shots.slice(1).filter(s=>![36,46,99.36,99.92,126].includes(s.start)).map(s=>s.start);
-  const ferryPath=curve([[33.7,23.07,-8.5],[34,24,-3],[32,26,7],[22,27,10],[-5,25,15],[-15,24,17],[-20,22,19]]);
+  const ferryPath=curve([[33.7,23.07,-8.5],[34,24,-3],[32,26,7],[22,27,10],[1,24,15],[-6,23,17],[-11,22,19]]);
   const ferry=new THREE.Vector3();
   const watch=document.createElement('button'),ui=document.createElement('dialog');
   watch.className='sky-clock watch-film';watch.textContent='Watch Film';watch.ariaLabel='Watch Film';
@@ -14126,7 +14175,7 @@ function VillageMovieDirector(){
     // Pause on the handoff, the gate, the pour and the final panorama.
     const frame=s.start===126?smooth(time,126,140):
       s.start===54?smooth(time,54,69):s.start===46?smooth(time,47.6,54):
-      s.start===36?2*breadTravel(time)-1:s.start===25?smooth(time,25,36):
+      s.start===36?2*breadTravel(time)-1:s.start===25?smooth(time,26.55,36):
       s.start===113.5?(time<119.12?4*smooth(time,113.5,119.12):4+3*smooth(time,119.12,126))/7:
       s.start===108?1-(1-u)**1.55:
       s.start===0?(f<.15?f*f/.3:f>.85?.85-(1-f)**2/.3:f-.075)/.85:u;
@@ -14608,7 +14657,7 @@ const LivingVillageLife=(()=>{
           head.rotation.x=-.16*pull+.09*cos(2.2*t);
           arm.rotation.x=-.98+.12*pull;elbow.rotation.x=-.52-.13*pull;
           grip.rotation.x=-body.rotation.x-arm.rotation.x-elbow.rotation.x;
-          oar.rotation.set(0,s*.46*pull,s*(-.34+.14*cos(2.2*t)),'YXZ');
+          oar.rotation.set(0,s*.58*pull,s*(-.32+.17*cos(2.2*t)),'YXZ');
         });
       }
       if(pray){
@@ -14793,7 +14842,7 @@ const LivingVillageLife=(()=>{
   }
   // Backlit rushes cross the lower edge of the waterline track.
   for(let j=0;j<32;j++){
-    const x=24.9+.31*cos(j*3),z=50.8+.14*j+(j>15?2:0)+.24*sin(j*5),h=.76+.42*sin(j*4);
+    const x=24.57+.31*cos(j*3),z=46.6+.23*j+Math.floor(j/9)*1.65+.24*sin(j*5),h=.54+.32*sin(j*4);
     beam(fixed,0x786531,x,lakeY-.1,z,x-.12,lakeY+h,z+.19,.025);
     oval(fixed,j%2?0xad7331:0xefbd68,x-.12,lakeY+h,z+.19,.084,.33,.084).rotation.x=.19;
     oval(fixed,0xa48a38,x,lakeY+.4,z-.2,.074,1.26,.14).rotation.x=-.47;
@@ -14816,8 +14865,8 @@ const LivingVillageLife=(()=>{
     const trail=oval(boat,j%4?0xd3fffa:0xffb059,0,0,0,.1,.024,.53,wake);
     actions.push(t=>{
       const u=(j/18+t*.34)%1;
-      trail.position.set(s*(.57+2.36*u+.12*sin(j)),.037,-1.24-6.8*u);
-      trail.rotation.y=-s*.34;trail.scale.x=(.165-.134*u)*sin(PI*u);trail.scale.z=.92-.48*u;
+      trail.position.set(s*(.57+3.17*u+.17*sin(j)),.037,-1.24-6.8*u);
+      trail.rotation.y=-s*.43;trail.scale.x=(.165-.134*u)*sin(PI*u);trail.scale.z=.92-.48*u;
     });
   }
   for(const s of [-1,1])for(let k=0;k<2;k++){
@@ -14826,7 +14875,7 @@ const LivingVillageLife=(()=>{
     actions.push(t=>{
       // The blade enters at .21 of the stroke and lifts free at .67.
       const u=(2.2*t/tau+.79-k*.46)%1;
-      const radius=.09+2.05*u;
+      const radius=.09+2.46*u;
       wave.position.x=s*(2.41+.07*u);
       wave.position.z=(k?-1.12:.65)-2.85*u;
       wave.position.y=.018+.024*sin(PI*u);
@@ -14943,12 +14992,12 @@ const LivingVillageLife=(()=>{
       }
     }
     const bakery=rooms.find(r=>r.name==='Bakery');
-    // At 27 s the tea awning sits against the east return of the Bakery.
+    // Light the oven mouth until the baker turns toward the lift.
     const hearthGlow=new THREE.PointLight(0xffac53,3.4,5);
-    hearthGlow.position.set(-23,2.16,2.36);scene.add(hearthGlow);
+    hearthGlow.position.set(-19.29,1.04,9.89);scene.add(hearthGlow);
     actions.push(t=>{
-      hearthGlow.visible=movie.active&&t>=18&&t<22.5;
-      hearthGlow.intensity=3.6+.27*sin(t*7)+.15*cos(t*12);
+      hearthGlow.visible=movie.active&&t>=18&&t<25;
+      hearthGlow.intensity=(1.38+.17*sin(t*7)+.09*cos(t*12))*(1-THREE.MathUtils.smoothstep(t,23,25));
     });
     const rack=joint(fixed,-23,0,1.43);
     for(const h of [1.08,1.54]){
@@ -15209,8 +15258,8 @@ const LivingVillageLife=(()=>{
           part(bay,hoop,wood,k*.59,-.973,.095,.31,.31,1.7).rotation.y=PI/2;
         }
         // Recess the luminous backing so the fittings shift behind the mullions.
-        box(bay,wood,0,0,-.13,1.56,1.61,.3);
-        box(bay,[0xffdeaa,0xffac68,0xfff6ce,0xffc794][i],0,0,.09,1.34,1.36,.06,pane);
+        box(bay,wood,0,0,-.24,1.56,1.61,.3);
+        box(bay,[0xffdeaa,0xffac68,0xfff6ce,0xffc794][i],0,0,-.041,1.34,1.36,.06,pane);
         part(bay,plane,0xffab49,0,0,.43,2.47,2.37,1,aura);
         const drawWidth=.18+.28*(.5+.5*cos(3*i+s));
         for(const k of [-1,1])box(bay,i%2?red:jade,k*(.68-drawWidth/2),.06,.26,drawWidth,1.24,.05,cloth).rotation.z=k*.12;
@@ -15224,8 +15273,8 @@ const LivingVillageLife=(()=>{
           });
         }
         for(const k of [-1,1]){
-          box(bay,wood,k*.725,0,.17,.11,1.58,.32);
-          box(bay,wood,0,k*.736,.17,1.45,.11,.32);
+          box(bay,wood,k*.725,0,.12,.11,1.58,.46);
+          box(bay,wood,0,k*.736,.12,1.45,.11,.46);
         }
         const drop=.42+.055*((i+s+1)%3);
         post(bay,bark,0,drop,.19,.021,2*(.68-drop));
@@ -15293,14 +15342,14 @@ const LivingVillageLife=(()=>{
       for(let j=-10;j<=10;j++){
         const u=j*.32,d=depth-.085*u*u;
         box(home,j%2?honey:0xb97340,u,-.081,(d+2)/2,.312,.16,d-2);
-        if(j%2===0){
+        if(j%2===0&&!(i===3&&j===-6)){
           post(home,wood,u,.43,d,.092,.95);
           if(Math.abs(j)%4===2){
             post(home,honey,u,.92,d,.154,.073);
             oval(home,roof,u,.993,d,.143,.163,.143);
           }
-          if(j<10&&!(Math.abs(j+1)===7)){
-            for(const h of [.44,.86])beam(home,h===.86?wood:rope,u,h,d,u+.64,h,depth-.085*(u+.64)**2,h===.86?.1:.044);
+          if(j<10&&Math.abs(j+1)!==7){
+            for(const h of [.44,.86])beam(home,h===.86?wood:rope,u,h,d,u+.64,h,depth-.085*(u+.64)**2,h===.86?.066:.029);
           }
         }
       }
@@ -15308,6 +15357,11 @@ const LivingVillageLife=(()=>{
       lamp(home,2.68,1.97,2.38,.52);
       beam(home,bark,2.68,2.59,2.38,2.68,2.27,2.38,.04);
       const resident=neighbor(x-(i===3?1.93:.74),y,z+2.97,-.25,'wave',-1,1.04);
+      if(i===1||i===2){
+        const twig=joint(fixed,x+3.18,y+.54,z+4.35);
+        beam(twig,wood,0,0,-1.8,.49,.29,1.71,.057);
+        for(let k=0;k<11;k++)oval(twig,k%2?0x739b37:0x447834,.37+.34*cos(k*3),.23+.13*sin(k),.19*k,.46,.09,.23).rotation.z=.55*cos(k);
+      }
       if(i===3){
         receiver=resident;
         plume(x+.46,y+1.21,z+3.46,.33,1.6);
@@ -15663,10 +15717,20 @@ const LivingVillageLife=(()=>{
         }
       }
       for(const s of [-1,1]){
-        beam(cargo,rope,s*.36,.26,0,0,1.08,0,.035);
+        if(i)beam(cargo,rope,s*.36,.26,0,0,1.08,0,.035);
+        else{
+          const lower=beam(cargo,rope,s*.36,.26,0,s*.18,.67,0,.035);
+          const upper=beam(cargo,rope,s*.18,.67,0,0,1.08,0,.035);
+          actions.push(t=>{
+            const sag=movie.active?.093*(1-THREE.MathUtils.smoothstep(t,27.12,27.65)):0;
+            lower.position.y=.465-sag/2;upper.position.y=.875-sag/2;
+            lower.scale.y=Math.hypot(.18,.41-sag);upper.scale.y=Math.hypot(.18,.41+sag);
+            lower.rotation.z=s*Math.atan2(.18,.41-sag);upper.rotation.z=s*Math.atan2(.18,.41+sag);
+          });
+        }
         box(cargo,s>0?linen:0xbe4933,0,.31+s*.026,0,.56,.055,.48,cloth);
       }
-      loaf(cargo,-.04,.43,.17);
+      if(i)loaf(cargo,-.04,.43,.17);
       box(cargo,jade,.04,.46,-.13,.41,.21,.23,cloth);
       box(cargo,rope,.04,.46,-.13,.031,.23,.25);
       box(cargo,rope,.04,.46,-.13,.43,.23,.031);
@@ -15792,7 +15856,7 @@ const LivingVillageLife=(()=>{
     oval(oven,bark,0,.73,.655,.92,.94,.14);
     oval(oven,0xff8524,0,.71,.72,.73,.69,.12,pane);
     box(oven,wood,0,.58,.86,1.34,.13,.68);
-    for(const s of [-1,1])oval(oven,honey,s*.24,.74,.94,.39,.24,.48);
+    for(const s of [-1,1])oval(oven,honey,s*.399,.724,.94,.26,.18,.35);
     post(oven,0x825743,0,1.81,0,.38,.91);plume(-19.29,2.3,8.62,.74,2);
     // Pass the same tied flour sacks from the mill apron into the market.
     function flour(p,x,y,z){
@@ -15807,7 +15871,7 @@ const LivingVillageLife=(()=>{
     flour(porter,0,1,.45);
     actions.push(t=>{
       const u=movie.active?THREE.MathUtils.smoothstep(t,14,21):.5+.5*sin(.22*t);
-      porter.position.set(9-27*u,.08+.046*sin(11*t),10.43-.34*u+(movie.active?1.87*THREE.MathUtils.smoothstep(t,21,22.5):0));
+      porter.position.set(9-(movie.active?24.1:27)*u,.08+.046*sin(11*t),10.43-.34*u+(movie.active?1.87*THREE.MathUtils.smoothstep(t,21,22.5):0));
       for(const {s,arm,elbow,hip} of porter.userData.limbs){
         hip.rotation.x=s*.46*sin(t*5.5);arm.rotation.set(-1.12,0,-s*.13);elbow.rotation.x=-.64;
       }
@@ -15831,17 +15895,17 @@ const LivingVillageLife=(()=>{
       baker.userData.head.rotation.y=movie.active&&t>=25&&t<30?-.94+.8*THREE.MathUtils.smoothstep(t,26,29):-.08*(1-away);
       const load=movie.active?THREE.MathUtils.smoothstep(t,25.25,26.58):1;
       baker.userData.body.rotation.x=(.13+.04*load)*(1-away);
-      const reach=movie.active?THREE.MathUtils.smoothstep(t,25.18,26.13)*(1-THREE.MathUtils.smoothstep(t,26.52,27.21)):0;
+      const reach=movie.active?THREE.MathUtils.smoothstep(t,24.15,25.37)*(1-THREE.MathUtils.smoothstep(t,26.52,27.21)):0;
       baker.position.x+=.12*reach;baker.position.z-=.12*reach;
       for(const {arm,elbow} of baker.userData.limbs){
-        arm.rotation.x=-1.29-.84*reach+.27*away;elbow.rotation.x=-1.38+.91*reach;
+        arm.rotation.x=-1.29-1.17*reach+.27*away;elbow.rotation.x=-1.38+1.12*reach;
       }
     });
     // Both poses and the cable have updated. Place the loaf between the actual palms.
     const palm=new V(),grip=new V();
     actions.push(t=>{
       delivery.position.set(0,.62,0);
-      if(!movie.active||t<22.5||t>=54)return;
+      if(!movie.active||t<18||t>=54)return;
       const taking=t>=44;
       const contact=taking?THREE.MathUtils.smoothstep(t,44,44.8):1-THREE.MathUtils.smoothstep(t,25.86,26.55);
       if(!contact)return;
@@ -15852,7 +15916,8 @@ const LivingVillageLife=(()=>{
       }
       if(!taking){
         const pickup=THREE.MathUtils.smoothstep(t,22.8,23.35);
-        grip.lerp(palm.set(-19.29,.84,9.61),1-pickup);
+        const slide=THREE.MathUtils.smoothstep(t,20.54,22.96);
+        grip.lerp(palm.set(-19.29,.746+.094*slide,9.45+.16*slide),1-pickup);
       }
       delivery.position.lerp(delivery.parent.worldToLocal(grip),contact);
       delivery.position.y+=.085*sin(PI*contact);
@@ -15970,10 +16035,11 @@ const LivingVillageLife=(()=>{
         head.rotation.x=.27+.14*sin(PI*ease(u,0,1.74))-.26*glance;
         head.rotation.y=-s*.39*(1-glance)+.04*sin(t);
         if(s>0){
-          head.rotation.y-=.18*glance;
-          smile.forEach((lip,i)=>lip.position.y=-.101+.0039*(i-3)**2*glance);
+          const answer=ease(u,4.17,4.91);
+          head.rotation.y+=.12*glance-.21*answer;
+          smile.forEach((lip,i)=>lip.position.y=-.101+.0053*(i-3)**2*answer);
           head.rotation.z=-.14+.13*ease(u,3.36,3.77);
-          head.rotation.x=.29-.24*glance-.31*sip+.21*ease(u,3.32,3.74)*(1-ease(u,3.74,4.19));
+          head.rotation.x=.29-.24*glance+.118*sin(PI*answer)-.31*sip+.21*ease(u,3.32,3.74)*(1-ease(u,3.74,4.19));
           arm.rotation.x=-1.38-.16*sip;arm.rotation.z=-.25*sip;
           elbow.rotation.x=-.36-1.42*sip;
           elbow.updateWorldMatrix(true,false);
