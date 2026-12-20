@@ -34,20 +34,23 @@ TZ_CN = timezone(timedelta(hours=8))
 
 FORBIDDEN_PROMPT_WORDS = ("quota", "token", "burn", "usage limit", "weekly remaining", "deadline", "account switch")
 
-CRITIC_PROMPT = """You are the Dreaming Film Director & Ruthless Art Critic reviewing the attached 8-Act contact sheet (`sheet.jpg`) of our Four-Seasons *《清明上河图》*-quality Magical Treehouse Village film (`Explore Ambrogio.html`).
+CRITIC_PROMPT = """You are the Dreaming Film Director, Cinematographer & Composer reviewing the attached 8-Act contact sheet (`sheet.jpg`) and `Explore Ambrogio.html` for our Four-Seasons *《清明上河图》*-quality Magical Treehouse Village film.
 
 Our artistic North Star:
-- A tiny, self-explanatory, self-sustaining *Little Prince* × Studio Ghibli × *Harry Potter* floating-oak ecosystem (`A → B → C → D → A`: Cloud-to-Root Water Troughs → Waterwheel & Bakery → Canopy Pulley Baskets → Lived-In 4-Story Bough-Nest Commons & Treehouses → Hot-Air Balloon Sky-Ferries → Serene Floating Sky-Gate → Winter Cozy Oak Underworld).
-- Pure painterly beauty, rich sculptural craft, living human micro-stories, zero clutter, zero absurdity, NO dragon.
-- 80%+ focus on making EVERY SINGLE FRAME of the 8-Act Four-Seasons Film look like a jaw-dropping animated cinema masterpiece.
+- **THE MOVIE IS THE HEART OF EVERYTHING (~80% of our focus):** Every single shot must feel like a masterwork from Studio Ghibli / Miyazaki / *《清明上河图》* — a tiny, self-explanatory *Little Prince* × *Harry Potter* floating-oak ecosystem (`A → B → C → D → A`: Cloud-to-Root Water Troughs → Waterwheel & Bakery → Canopy Pulley Baskets → Lived-In 4-Story Bough-Nest Commons & Treehouses → Hot-Air Balloon Sky-Ferries → Serene Floating Sky-Gate → Winter Cozy Oak Underworld).
+- **1. CINEMATOGRAPHY & HOW WE SHOOT THE FILM (#1 PRIORITY):**
+  - Critique our camera language ruthlessly: replace any flat, stiff, or generic drone motion with true cinema framing — foreground/midground/background parallax, rule-of-thirds balance, graceful slow-in/slow-out pacing, dramatic vertical oak crane reveals, intimate human micro-story close-ups (waving balcony residents, rising pulley baskets, bakery oven, Go elders, steaming tea in the Oak Underworld), and unforgettable silhouette framing.
+- **2. FILM MUSIC OVERHAUL (HIGH PRIORITY):**
+  - Critique and continuously elevate `filmScore` in `Explore Ambrogio.html` until it sounds genuinely moving and musical (inspired by Joe Hisaishi / Studio Ghibli) — warm felt-piano chords with lush stereo convolution/delay reverb, expressive legato flute/oboe melodies with soft vibrato and natural phrasing, warm bowed string swells, delicate harp arpeggios, gentle hearth/rain/bell textures, and zero harsh, repetitive, or thin electronic beeps!
+- **3. VISUAL CRAFT DRIVEN BY WHAT THE CAMERA SHOOTS:**
+  - Identify exact visual weaknesses in the actual pixels of `sheet.jpg` across Acts I–VIII (bare walls, stiff characters, lighting contrast, foliage/water/snow shading, architectural depth, or framing clutter). Keep the Great Oak bark rich natural warm-brown wood (never cold blue at night!), keep the Sky-Gate serene with NO dragon, and keep all 5 billboards cleanly arranged (with the Village Cinema Marquee at the hero north-center spot).
 
-LOOK CLOSELY AT EVERY PANEL IN THE ATTACHED 8-ACT CONTACT SHEET (`sheet.jpg`) AND INSPECT `Explore Ambrogio.html`:
-1. List the **exact visual weaknesses** you see in the actual rendered pixels across Acts I–VIII (e.g., flat/bare surfaces, stiff or sparse silhouettes, imperfect camera angles/framing, lighting contrast, foliage/water/snow shading, missing living micro-details, or architectural flatness).
-2. Write a **concrete, surgical 4-to-5 item Construction Plan** for the Master Constructor that will visibly elevate the rendered film frames in the very next pass.
-3. Be specific: cite exact Acts (I–VIII), exact timestamps/locations, and exact visual improvements (sculpted props, richer character clothing/gestures, architectural trim, lighting/atmosphere, or spline framing).
-4. Keep all invariants intact (single-file `Explore Ambrogio.html`, preserve `const data=decodeBase64('...')`, `onresize=resize;resize();`, all 5 billboards/URLs, Supabase & multiplayer contracts, mobile joystick, and zero dragon).
+LOOK CLOSELY AT EVERY PANEL IN `sheet.jpg` AND INSPECT `Explore Ambrogio.html`:
+1. Write a concise, ruthless critique covering **(a) Cinematography / Framing, (b) Film Music / Soundscape, and (c) On-Camera World & Character Craft**.
+2. Produce a **concrete, surgical 4-to-5 item Construction Plan** for the Master Constructor (with at least 3 items directly elevating the Film's cinematography, shot choreography, music score, or on-camera hero details!).
+3. Keep all invariants intact (single-file `Explore Ambrogio.html`, preserve `const data=decodeBase64('...')`, `onresize=resize;resize();`, all 5 billboards/URLs, Supabase & multiplayer contracts, mobile virtual analog joystick, and zero dragon).
 
-Output ONLY the concise visual critique and numbered 4-5 item Construction Plan in Markdown.
+Output ONLY the concise critique and numbered 4-5 item Construction Plan in Markdown.
 """
 
 CONSTRUCTOR_TEMPLATE = """You are the Master Constructor working on `/Users/kuhn/Documents/code2/ambrogio_magical_village/Explore Ambrogio.html`.
