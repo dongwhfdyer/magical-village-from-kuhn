@@ -466,8 +466,8 @@ for(const [index,description] of g.materials.entries()){
         #include <project_vertex>`);
       shader.fragmentShader='varying vec3 rootPoint; uniform float rootLight;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
         #include <emissivemap_fragment>
-        float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
-        totalEmissiveRadiance+=rootLight*vec3(.038,.081,.167)*(.31+rim);
+        float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.6);
+        totalEmissiveRadiance+=diffuseColor.rgb*rootLight*vec3(.22,.19,.16)*(.14+.42*rim);
         vec2 barkUV=rootPoint.xy+rootPoint.z*vec2(.34,-.52);
         float flecks=sin(4.*barkUV.x+sin(7.*barkUV.y))+cos(4.7*barkUV.y+sin(3.*barkUV.x));
         float bank=1.-smoothstep(2.,9.,distance(rootPoint,vec3(15.,13.,-6.)));
