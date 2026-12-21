@@ -79,8 +79,17 @@ body.filming>:is(header,footer,.avatar-tags,.village-people){opacity:0;pointer-e
 #cinema .grade{position:absolute;inset:var(--bar) 0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 47%,rgba(12,9,22,.26) 100%),linear-gradient(135deg,rgba(255,169,60,var(--warm)),transparent 85%)}
 #filmDock .sky-clock{margin:0!important;padding:3px 6px!important;white-space:nowrap}
 #filmDock .transport{flex-wrap:wrap}
+#screening{position:fixed;inset:0;max-width:none;max-height:none;width:100%;height:100%;border:0;padding:0;background:#080908;color:#fff4da}
+#screening[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+#screening video{width:min(100%,calc((100dvh - 108px)*2.39));aspect-ratio:2.39;object-fit:cover;background:#000}
+#screening div{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
+#screening button{font:14px system-ui;color:inherit;border:1px solid #dac59561;border-radius:24px;padding:9px 16px;background:#191912}
+#screening button:hover,#screening button:focus-visible{color:#ffd17d;border-color:currentColor}
 #cinema::backdrop{background:transparent}
 #cinema::before,#cinema::after{content:'';position:absolute;left:0;right:0;height:var(--bar);background:#080908;animation:curtain .7s ease-out}
+body.filming:has(#chapter[hidden])>:is(header,footer,.avatar-tags,.village-people){transition:none}
+body.filming:has(#chapter[hidden])::before{visibility:hidden;transition:none}
+#cinema:has(#chapter[hidden])::before,#cinema:has(#chapter[hidden])::after{animation:none}
 #cinema::before{top:0;transform-origin:top}
 #cinema::after{bottom:0;transform-origin:bottom}
 @keyframes curtain{from{transform:scaleY(0)}}
@@ -1952,7 +1961,8 @@ const guardianPath=new THREE.CatmullRomCurve3([
 ].map(p=>new THREE.Vector3(...p)));
 const flyFinale=(()=>{
   const vistaPath=new THREE.CatmullRomCurve3([
-    [6,10,3],[14,14,7],[6,20,13],[-6,24,20],[-4,32,27],[8,39,31]
+    // Bank across the near side of the crown, clear of the branches and letterbox.
+    [32,34,82],[29,37,72],[34,39,61],[38,40,48],[46,39,35],[50,41,18],[48,42,3]
   ].map(p=>new THREE.Vector3(...p)));
   // Lead the viewer down to the round door before the hearth interlude.
   const doorstep=new THREE.CatmullRomCurve3([
@@ -2002,17 +2012,19 @@ const flyFinale=(()=>{
     if(!flight.visible)return;
     if(flight.parent!==parent)parent.add(flight);
     const inside=parent!==scene,path=inside?ember:approach?doorstep:panoramic?vistaPath:guardianPath;
-    const t=(inside?8:approach?5.5:panoramic?10.5:18)*u;
+    const t=(inside||panoramic?8:approach?5.5:18)*u;
     if(inside)u+=.17*Math.sin(Math.PI*u);
     path.getPointAt(u,bird.position);
     const span=approach?.044:.049+.024*THREE.MathUtils.smoothstep(u,.04,.52);
     const zoom=approach?1:Math.min(1,Math.tan(THREE.MathUtils.degToRad(cam.fov/2))/.62);
     const size=inside?.044:cam.position.distanceTo(bird.position)*span*zoom;
     bird.lookAt(path.getTangentAt(u,ahead).add(bird.position));
+    // Pitch into the climb so the wings stay readable from the fixed wide camera.
+    if(panoramic)bird.rotateX(-.46*THREE.MathUtils.smoothstep(u,.08,.6));
     bird.rotateZ(.38*Math.sin(t*.62));bird.scale.setScalar(size);
     const stroke=.32*(1-THREE.MathUtils.smoothstep(u,.55,inside||approach?.92:.8))*(.66+.34*Math.cos(t));
     wings.forEach(w=>w.rotation.z=w.scale.x*(.26+stroke*Math.sin(t*3.25)));
-    const fade=approach?1-THREE.MathUtils.smoothstep(u,.87,1):inside?THREE.MathUtils.smoothstep(u,0,.14):panoramic?THREE.MathUtils.smoothstep(t,0,2):1;
+    const fade=approach?1-THREE.MathUtils.smoothstep(u,.87,1):inside?THREE.MathUtils.smoothstep(u,0,.14):panoramic?THREE.MathUtils.smoothstep(t,0,.45):1;
     silver.opacity=.97*fade;stars.material.uniforms.alpha.value=.69*fade;
     for(let i=0;i<n;i++){
       const age=i/n,spread=size*age*(i%3===0?.16:1.1);
@@ -11403,7 +11415,7 @@ canvas.addEventListener('pointerup',e=>{
     if(nHit[0].object.userData.keeperHollow){openKeeper();return}
     if(nHit[0].object.userData.cinemaBoard){
       canvas.style.cursor='';
-      if(window.villageMovie) window.villageMovie.start();
+      movie.watchShort();
       return;
     }
     if(nHit[0].object===artistBoardHit){openArtistJournal();return}
@@ -14533,7 +14545,7 @@ function VillageMovieDirector(){
     ['初雪','Snow','First snow',3,18,209],
     ['灯夜','Lanterns','Lantern night',3,22.25,260]
   ].map(([zh,label,title,season,hour,sky],i)=>Object.freeze({
-    start:i*7.5,end:i===3?33:(i+1)*7.5,short:zh,zh,label,title,caption:'',season,hour,sky
+    start:i*7.5,end:(i+1)*7.5,short:zh,zh,label,title,caption:'',season,hour,sky
   })));
   const fullScore=filmScore(acts),shortScore=filmScore(tableaux,true);
   let score=fullScore;
@@ -14637,7 +14649,7 @@ function VillageMovieDirector(){
       <div class="chapters"></div>
       <div class="transport"><button autofocus>Pause</button><output></output>
       <button aria-label="Playback speed">1×</button><button>Record Clip</button>
-      <button aria-pressed="false">33s Short</button><button aria-pressed="true">2:24 Full</button>
+      <button aria-pressed="false">30s Short</button><button aria-pressed="true">2:24 Full</button>
       <button class="leave">Step Into World</button></div>
     </div>`;
   document.body.append(ui);
@@ -14658,7 +14670,7 @@ function VillageMovieDirector(){
     const index=chapters.findLastIndex(a=>playhead>=a.start),act=chapters[index];
     const age=playhead-act.start;
     // Use the open-air balloon and lantern choreography for the entire panorama.
-    time=shortCut?THREE.MathUtils.lerp(acts[7].start,acts[7].end,playhead/30):playhead;
+    time=shortCut?THREE.MathUtils.lerp(acts[7].start,acts[7].end,playhead/duration):playhead;
     if(index!==chapter){
       chapter=index;lastSky=-Infinity;
       card.children[0].textContent='0'+(index+1)+' · '+act.zh;
@@ -14669,7 +14681,7 @@ function VillageMovieDirector(){
     if(opacity!==lastOpacity)card.style.opacity=lastOpacity=opacity;
     const progress=playhead.toFixed(transition?1:2);
     if(progress!==lastRange)range.value=lastRange=progress;
-    const stamp=Math.floor(playhead/60)+':'+String(Math.floor(playhead%60)).padStart(2,'0')+(shortCut?' / 0:33':' / 2:24');
+    const stamp=Math.floor(playhead/60)+':'+String(Math.floor(playhead%60)).padStart(2,'0')+(shortCut?' / 0:30':' / 2:24');
     if(readout.value!==stamp)readout.value=stamp;
     let j=0;
     if(!shortCut)while(j+1<shots.length&&shots[j+1].start<=time)j++;
@@ -14707,12 +14719,11 @@ function VillageMovieDirector(){
       ferryPath.getPointAt(frame,ferry);
       cam.position.add(ferry);aim.add(ferry);
     }
-    // Hold the last vista after 30s. The original swallow enters at source time 139.5.
     const span=18,elapsed=playhead-126;
     const climb=THREE.MathUtils.clamp(elapsed/(span-6),0,1);
     const crest=.88;
     const rise=smooth(climb,0,1),crane=.5-.5*Math.cos(Math.PI*climb);
-    flight=shortCut?(playhead-22.5)/(duration-22.5):elapsed<0?-1:elapsed>=span-6?crest+(1-crest)*(elapsed-span+6)/6:
+    flight=shortCut?(playhead-22)/(duration-22):elapsed<0?-1:elapsed>=span-6?crest+(1-crest)*(elapsed-span+6)/6:
       crest*rise+climb*(1-climb)*
         (.07*(1-climb)-climb*(1-crest)*(span-6)/6);
     // Close the lens as the camera overtakes the bird above the plaza.
@@ -14788,11 +14799,46 @@ function VillageMovieDirector(){
       if(saved&&enabled!==undefined){soundPending=!enabled;wake()}
     });
   }
+  let screening;
+  function closeScreening(){
+    if(!screening)return;
+    const video=screening.querySelector('video');
+    video.onerror=null;video.pause();
+    video.removeAttribute('src');video.load();
+    screening.close();screening.remove();screening=null;
+    if(masterGain)masterGain.gain.setTargetAtTime(audioOn?.65:0,audioCtx.currentTime,.08);
+    needsRender=true;
+  }
+  function watchShort(){
+    if(!(location.protocol==='http:'||location.protocol==='https:')||location.search.includes('render3d=1')){
+      start('short');return;
+    }
+    stop();
+    screening=document.createElement('dialog');
+    screening.id='screening';screening.ariaLabel='Four Seasons of Ambrogio';
+    screening.innerHTML=`<video playsinline controls preload="metadata"></video>
+      <div><button>Watch Live 3D Full Film (2:24)</button><button>Step Into World</button></div>`;
+    const [video,buttons]=screening.children;
+    buttons.firstElementChild.onclick=()=>start('full');
+    buttons.lastElementChild.onclick=closeScreening;
+    screening.oncancel=e=>{e.preventDefault();closeScreening()};
+    document.body.append(screening);screening.showModal();
+    if(masterGain)masterGain.gain.setTargetAtTime(0,audioCtx.currentTime,.025);
+    video.onerror=()=>start('short');
+    video.src='./village-film-30s.mp4?v=fourseasons';
+    // A direct link may need a tap to start audible playback. Keep native controls available.
+    video.play().catch(error=>{
+      if(error.name==='NotAllowedError'&&video.isConnected){
+        video.muted=true;video.play().catch(()=>{});
+      }
+    });
+  }
   function start(cut){
+    closeScreening();
     if(saved&&cut===undefined)return;
     if(recorder?.state==='recording')recorder.stop();
     score.hush();
-    shortCut=cut==='short';duration=shortCut?tableaux.at(-1).end:144;
+    shortCut=cut==='short';duration=shortCut?30:144;
     score=shortCut?shortScore:fullScore;
     chapters=shortCut?tableaux:acts;
     labels.forEach((b,i)=>{
@@ -14819,6 +14865,7 @@ function VillageMovieDirector(){
     mixAmbience();playback(true);resize();
   }
   function stop(){
+    closeScreening();
     if(!saved)return;
     if(recorder?.state==='recording')recorder.stop();
     seasons.clearFilmSeason();
@@ -14840,7 +14887,15 @@ function VillageMovieDirector(){
     score.hush();
     playhead=THREE.MathUtils.clamp(seconds,0,duration);previous=performance.now();lastSky=-Infinity;compose();wake();
   }
-  function toggle(){if(saved)stop();else start()}
+  // Public seeks pin the clock. The transport slider still scrubs during playback.
+  async function seekFrame(seconds){
+    if(!Number.isFinite(seconds))return;
+    if(saved&&playing)playback(false);
+    seek(seconds);
+    if(time>=113.5&&time<126&&!oakUnderworld.filmReady)await hearthWarmup;
+    await new Promise(requestAnimationFrame);
+  }
+  function toggle(){if(saved||screening)stop();else start()}
   function tick(now){
     if(!playing||document.hidden)return;
     const delta=Math.max(0,now-previous);
@@ -14860,7 +14915,7 @@ function VillageMovieDirector(){
     else unlock();
     wake();
   },true);
-  shortButton.onclick=()=>start('short');fullButton.onclick=()=>start('full');
+  shortButton.onclick=watchShort;fullButton.onclick=()=>start('full');
   watch.onclick=()=>start();leave.onclick=stop;ui.oncancel=e=>{e.preventDefault();stop()};
   ui.onpointermove=wake;
   ui.onpointerdown=e=>{if(e.target!==soundButton&&(soundPending||audioOn&&audioCtx?.state!=='running'))unlock();wake()};
@@ -14930,10 +14985,10 @@ function VillageMovieDirector(){
       clip.start();record.textContent='Stop Clip';playback(true);
     }catch(error){release();record.textContent='Retry Clip';console.warn('Film recording unavailable',error)}
   };
-  window.villageMovie={start,stop,toggle,setHud,play(){start();playback(true)},pause(){if(saved)playback(false)},seek,
+  window.villageMovie={start,stop,toggle,setHud,play(){start();playback(true)},pause(){if(saved)playback(false)},seek:seekFrame,
     setAct(i){if(Number.isInteger(i)&&chapters[i])seek(chapters[i].start)},
     getState:()=>({active:!!saved,playing,time:playhead,sourceTime:time,cut:shortCut?'short':'full',duration,speed,filmReady:oakUnderworld.filmReady,act:chapter,hour,recording:recorder?.state==='recording'}),get acts(){return chapters}};
-  return {get active(){return !!saved},get flight(){return saved?flight:-1},get panoramic(){return shortCut&&!!saved},get playing(){return playing},get time(){return time},get ms(){return sky*1000},aim,ferry,tick,compose,afterRender,wake,hush:()=>score.hush()};
+  return {watchShort,get screening(){return !!screening},get active(){return !!saved},get flight(){return saved?flight:-1},get panoramic(){return shortCut&&!!saved},get playing(){return playing},get time(){return time},get ms(){return sky*1000},aim,ferry,tick,compose,afterRender,wake,hush:()=>score.hush()};
 }
 const movie=VillageMovieDirector();
 // Borrow the orbit controls without changing the visitor's walk or saved view.
@@ -17068,6 +17123,7 @@ function updateVisitor(now,dt){
 }
 function frame(now){
   const dt=THREE.MathUtils.clamp((now-last)/1000,0,.08);last=now;
+  if(movie.screening){requestAnimationFrame(frame);return}
   seasons.tick(dt);
   if(movie.active)movie.tick(now);
   else if(!composition){
@@ -17339,7 +17395,8 @@ onresize=resize;resize();view(restoreVisit());persistVisit();
 // Let the village paint before building the room, then spread uploads over idle turns.
 function idleFrame(){
   return new Promise(resolve=>{
-    if(window.requestIdleCallback)window.requestIdleCallback(resolve,{timeout:90});
+    if(movie.screening)document.getElementById('screening').addEventListener('close',resolve,{once:true});
+    else if(window.requestIdleCallback)window.requestIdleCallback(resolve,{timeout:90});
     else setTimeout(resolve,16);
   });
 }
@@ -17350,7 +17407,8 @@ hearthWarmup.then(()=>{
   if(movie.active&&movie.time>=113.5&&movie.time<126)movie.compose();
 });
 const movieParam=new URLSearchParams(location.search).get('movie');
-if(movieParam==='1'||movieParam==='short')window.villageMovie.start(movieParam);
+if(movieParam==='short')movie.watchShort();
+else if(movieParam==='1')window.villageMovie.start('full');
 requestAnimationFrame(now=>{
   frame(now);
   delete document.documentElement.dataset.loading;
