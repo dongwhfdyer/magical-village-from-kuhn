@@ -60,3 +60,4 @@
 | 2026-12-21 01:36 | `manual` | `cafd146` | **41.0%** | 59.0% | `2026-12-27 07:01:55` | 19.0% | Auto-Refinement Pass 1: Director’s Critique |
 | 2026-12-21 04:42 | `manual` | `cc76d87` | **35.0%** | 65.0% | `2026-12-27 07:01:55` | 84.0% | Auto-Refinement Pass 3: 🎬 Director’s Critique — Pass 03 |
 | 2026-12-21 04:49 | `manual` | `a27d577` | **33.0%** | 67.0% | `2026-12-27 07:01:55` | 70.0% | Auto-Refinement Pass 4: Director’s Critique |
+| 2026-12-21 09:14 | `manual` | `d271952` | **32.0%** | 68.0% | `2026-12-27 07:01:55` | 65.0% | Restore 8be84dd 30s camera/pacing + smooth continuous Spring->Autumn->Winter transitions + original 22.5s Guardian Angel entrance extended +3s |
