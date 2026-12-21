@@ -1951,6 +1951,9 @@ const guardianPath=new THREE.CatmullRomCurve3([
   [-6,34,22],[-9,54,29],[1,108,36],[10,179,40],[22,238,35],[28,267,35],[22,277,37],[11,281,42],[0,280,48]
 ].map(p=>new THREE.Vector3(...p)));
 const flyFinale=(()=>{
+  const vistaPath=new THREE.CatmullRomCurve3([
+    [6,10,3],[14,14,7],[6,20,13],[-6,24,20],[-4,32,27],[8,39,31]
+  ].map(p=>new THREE.Vector3(...p)));
   // Lead the viewer down to the round door before the hearth interlude.
   const doorstep=new THREE.CatmullRomCurve3([
     [7.1,.29,-4.84],[6.03,.54,-5.36],[6.72,.83,-5.89],[6.45,1.02,-6.22]
@@ -1998,8 +2001,8 @@ const flyFinale=(()=>{
     flight.visible=u>=0;
     if(!flight.visible)return;
     if(flight.parent!==parent)parent.add(flight);
-    const inside=parent!==scene,path=inside?ember:approach?doorstep:guardianPath;
-    const t=(inside?8:approach?5.5:panoramic?25.5:18)*u;
+    const inside=parent!==scene,path=inside?ember:approach?doorstep:panoramic?vistaPath:guardianPath;
+    const t=(inside?8:approach?5.5:panoramic?10.5:18)*u;
     if(inside)u+=.17*Math.sin(Math.PI*u);
     path.getPointAt(u,bird.position);
     const span=approach?.044:.049+.024*THREE.MathUtils.smoothstep(u,.04,.52);
@@ -2009,7 +2012,7 @@ const flyFinale=(()=>{
     bird.rotateZ(.38*Math.sin(t*.62));bird.scale.setScalar(size);
     const stroke=.32*(1-THREE.MathUtils.smoothstep(u,.55,inside||approach?.92:.8))*(.66+.34*Math.cos(t));
     wings.forEach(w=>w.rotation.z=w.scale.x*(.26+stroke*Math.sin(t*3.25)));
-    const fade=approach?1-THREE.MathUtils.smoothstep(u,.87,1):inside?THREE.MathUtils.smoothstep(u,0,.14):panoramic?THREE.MathUtils.smoothstep(u,.065,.079):1;
+    const fade=approach?1-THREE.MathUtils.smoothstep(u,.87,1):inside?THREE.MathUtils.smoothstep(u,0,.14):panoramic?THREE.MathUtils.smoothstep(t,0,2):1;
     silver.opacity=.97*fade;stars.material.uniforms.alpha.value=.69*fade;
     for(let i=0;i<n;i++){
       const age=i/n,spread=size*age*(i%3===0?.16:1.1);
@@ -14526,11 +14529,11 @@ function VillageMovieDirector(){
   Object.freeze(acts);
   const tableaux=Object.freeze([
     ['春曦','Dawn','Spring gold',0,6.75,9],
-    ['夏荫','Summer','Summer canopy',1,12.5,104],
-    ['秋桥','Autumn','Autumn bridge',2,16.85,180],
-    ['灯夜','Lanterns','Lantern night',3,21.5,244]
+    ['秋桥','Autumn','Autumn bridge',2,17.25,201],
+    ['初雪','Snow','First snow',3,18,209],
+    ['灯夜','Lanterns','Lantern night',3,22.25,260]
   ].map(([zh,label,title,season,hour,sky],i)=>Object.freeze({
-    start:Math.max(0,10*i-5),end:Math.min(30,10*i+5),short:zh,zh,label,title,caption:'',season,hour,sky
+    start:i*7.5,end:i===3?33:(i+1)*7.5,short:zh,zh,label,title,caption:'',season,hour,sky
   })));
   const fullScore=filmScore(acts),shortScore=filmScore(tableaux,true);
   let score=fullScore;
@@ -14605,15 +14608,18 @@ function VillageMovieDirector(){
       [11.91,17.76,1.75, 11.72,17.42,-1.27],[13,18,5, 10.4,17.37,-1],[17,22,14, 10,19,-3],
       [22,25,27, 6,21,0],[29,31,46, 1,19,5],[44,39,67, -2,16,9],[63,49,83, -2,13,12],[80,56,92, 0,10,14]])
   ];
-  const panorama=shot(0,51,51,[
-    [99,51,76, -3,12,10],[91,48,85, -2,11,11],[81,46,93, 0,10,12],
-    [70,47,99, 1,11,13],[58,51,104, 0,14,14],[46,58,107, -2,18,15]
-  ]);
+  // Match eye, aim and field of view at each boundary.
+  const vistas=[
+    shot(0,51,51,[[82,51,99,0,10,14],[77,49,96,0,10,14]]),
+    shot(7.5,51,51,[[77,49,96,0,10,14],[86,51,90,1,10,14]]),
+    shot(15,51,51,[[86,51,90,1,10,14],[84,54,92,1,10,14]]),
+    shot(22.5,51,51,[[84,54,92,1,10,14],[80,56,92,0,10,14]])
+  ];
   // Shared tangents keep the sun moving across chapter marks without overshoot.
   function daylight(i,u,key){
     u=THREE.MathUtils.clamp(u,0,1);
     const a=tableaux[i][key],b=tableaux[i+1][key],d=b-a;
-    const left=i?a-tableaux[i-1][key]:d,right=i<2?tableaux[i+2][key]-b:d;
+    const left=i?a-tableaux[i-1][key]:d,right=i<2?tableaux[i+2][key]-b:0;
     return a+d*u*u*(3-2*u)+2*d*u*(1-u)*((1-u)*left/(left+d)-u*right/(right+d));
   }
   const cuts=shots.slice(1).filter(s=>![14,18,28.8,36,44,46,98.78,100.08,119.12,122.39,123.4,126].includes(s.start)).map(s=>s.start);
@@ -14631,7 +14637,7 @@ function VillageMovieDirector(){
       <div class="chapters"></div>
       <div class="transport"><button autofocus>Pause</button><output></output>
       <button aria-label="Playback speed">1×</button><button>Record Clip</button>
-      <button aria-pressed="false">30s Short</button><button aria-pressed="true">2:24 Full</button>
+      <button aria-pressed="false">33s Short</button><button aria-pressed="true">2:24 Full</button>
       <button class="leave">Step Into World</button></div>
     </div>`;
   document.body.append(ui);
@@ -14652,7 +14658,7 @@ function VillageMovieDirector(){
     const index=chapters.findLastIndex(a=>playhead>=a.start),act=chapters[index];
     const age=playhead-act.start;
     // Use the open-air balloon and lantern choreography for the entire panorama.
-    time=shortCut?THREE.MathUtils.lerp(acts[7].start,acts[7].end,playhead/duration):playhead;
+    time=shortCut?THREE.MathUtils.lerp(acts[7].start,acts[7].end,playhead/30):playhead;
     if(index!==chapter){
       chapter=index;lastSky=-Infinity;
       card.children[0].textContent='0'+(index+1)+' · '+act.zh;
@@ -14663,16 +14669,16 @@ function VillageMovieDirector(){
     if(opacity!==lastOpacity)card.style.opacity=lastOpacity=opacity;
     const progress=playhead.toFixed(transition?1:2);
     if(progress!==lastRange)range.value=lastRange=progress;
-    const stamp=Math.floor(playhead/60)+':'+String(Math.floor(playhead%60)).padStart(2,'0')+(shortCut?' / 0:30':' / 2:24');
+    const stamp=Math.floor(playhead/60)+':'+String(Math.floor(playhead%60)).padStart(2,'0')+(shortCut?' / 0:33':' / 2:24');
     if(readout.value!==stamp)readout.value=stamp;
     let j=0;
     if(!shortCut)while(j+1<shots.length&&shots[j+1].start<=time)j++;
     const end=shots[j+1]?.start??144;
-    const s=shortCut?panorama:shots[j];
-    const f=shortCut?playhead/duration:(time-s.start)/(end-s.start);
+    const s=shortCut?vistas[index]:shots[j];
+    const f=shortCut?age/7.5:(time-s.start)/(end-s.start);
     const u=smooth(f,0,1);
     // Pause on the handoff, the gate and the pour. Ease away from the gallery.
-    const frame=shortCut?f:s.start===126?.52*f+.48*u:
+    const frame=shortCut?u:s.start===126?.52*f+.48*u:
       s.start===54?smooth(time,54,69.6):s.start===46?smooth(time,47.1,54):
       s.start===36?2*breadTravel(time)-1:s.start===25?smooth(time,25,28.4):
       s.start===108?1-(1-u)**1.55:u;
@@ -14701,24 +14707,23 @@ function VillageMovieDirector(){
       ferryPath.getPointAt(frame,ferry);
       cam.position.add(ferry);aim.add(ferry);
     }
-    // Ease into a six-second glide with matching velocity at the crest.
-    const span=shortCut?25.5:18,elapsed=playhead-duration+span;
+    // Hold the last vista after 30s. The original swallow enters at source time 139.5.
+    const span=18,elapsed=playhead-126;
     const climb=THREE.MathUtils.clamp(elapsed/(span-6),0,1);
-    const startArc=shortCut?.065:0,crest=.88;
+    const crest=.88;
     const rise=smooth(climb,0,1),crane=.5-.5*Math.cos(Math.PI*climb);
-    flight=elapsed<0?-1:elapsed>=span-6?crest+(1-crest)*(elapsed-span+6)/6:
-      startArc+(crest-startArc)*rise+climb*(1-climb)*
-        ((shortCut?.13:.07)*(1-climb)-climb*(1-crest)*(span-6)/6);
+    flight=shortCut?(playhead-22.5)/(duration-22.5):elapsed<0?-1:elapsed>=span-6?crest+(1-crest)*(elapsed-span+6)/6:
+      crest*rise+climb*(1-climb)*
+        (.07*(1-climb)-climb*(1-crest)*(span-6)/6);
     // Close the lens as the camera overtakes the bird above the plaza.
     const lens=THREE.MathUtils.lerp(THREE.MathUtils.lerp(s.from,s.to,frame),24,smooth(climb,.24,1));
-    if(shortCut)cam.position.y+=.68*Math.sin(f*4*Math.PI);
-    if(flight>=0){
+    if(!shortCut&&flight>=0){
       guardianPath.getPointAt(flight,guardian);
       cam.position.x+=(32-cam.position.x)*crane;
       cam.position.z+=(77-cam.position.z)*crane;
       cam.position.y+=(395-cam.position.y)*crane;
       // Measure elevation in the lens's vertical plane. The bars leave a 2.39:1 aperture.
-      const track=smooth(climb,0,shortCut?.71:.23);
+      const track=smooth(climb,0,.23);
       aim.lerp(guardian,track);
       const reveal=smooth(climb,.08,.64);
       aim.x*=1-reveal;aim.z+=(10-aim.z)*reveal;
@@ -14730,12 +14735,13 @@ function VillageMovieDirector(){
     }
     cam.lookAt(aim);
     const fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(lens/2))*1.78/Math.min(2.39,cam.aspect)));
-    const near=shortCut?4+6*rise:s===shots[0]?2:.08+9.92*rise;
+    const near=shortCut?4:s===shots[0]?2:.08+9.92*rise;
     if(cam.fov!==fov||cam.near!==near){cam.fov=fov;cam.near=near;cam.updateProjectionMatrix()}
     if(shortCut){
-      const season=3*f,i=Math.min(2,Math.floor(season));
-      hour=daylight(i,season-i,'hour');sky=daylight(i,season-i,'sky');
-      seasons.setFilmSeason(season);
+      // Blend independently of shot boundaries, passing through summer on the way to autumn.
+      const phase=Math.min(3,playhead/10),i=Math.min(2,Math.floor(phase));
+      hour=daylight(i,phase-i,'hour');sky=daylight(i,phase-i,'sky');
+      seasons.setFilmSeason(2*smooth(phase,0,1)+smooth(phase,1,2));
     }else{
       const next=chapters[index+1]||act,v=smooth(age,12,18);
       hour=act.hour+(next.hour-act.hour)*v;sky=act.sky+(next.sky-act.sky)*v;
@@ -14786,7 +14792,7 @@ function VillageMovieDirector(){
     if(saved&&cut===undefined)return;
     if(recorder?.state==='recording')recorder.stop();
     score.hush();
-    shortCut=cut==='short';duration=shortCut?30:144;
+    shortCut=cut==='short';duration=shortCut?tableaux.at(-1).end:144;
     score=shortCut?shortScore:fullScore;
     chapters=shortCut?tableaux:acts;
     labels.forEach((b,i)=>{
