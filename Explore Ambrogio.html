@@ -568,13 +568,18 @@ for(const [index,description] of g.materials.entries()){
       return;
     }
     // Part the leaf cards around the silk, including in the depth pass during film drift.
+    shader.uniforms.crownSnow=seasonUniforms.uWinter;
     shader.uniforms.eastOffset={value:scenicBalloons.find(b=>b.phase===4).part.position};
     shader.vertexShader='varying vec3 leafPoint;\n'+shader.vertexShader.replace('#include <project_vertex>',`leafPoint=transformed;
       #include <project_vertex>`);
-    shader.fragmentShader='varying vec3 leafPoint;uniform vec3 eastOffset;\n'+shader.fragmentShader.replace('#include <alphatest_fragment>',`
+    shader.fragmentShader='varying vec3 leafPoint;uniform vec3 eastOffset;uniform float crownSnow;\n'+shader.fragmentShader.replace('#include <alphatest_fragment>',`
       #include <alphatest_fragment>
       vec3 gap=(leafPoint-eastOffset-vec3(31.,29.2,-12.))/vec3(3.36,4.3,3.36);
-      if(dot(gap,gap)<1.)discard;`);
+      if(dot(gap,gap)<1.)discard;
+      vec2 crown=leafPoint.xz+.85*sin(leafPoint.zx*.84);
+      float clearing=min(length((crown-vec2(10.,-3.))*vec2(.83,1.)),
+                         length((crown+vec2(5.,7.))*vec2(1.,.72)));
+      if(clearing<5.7*crownSnow)discard;`);
     if(this===depth)return;
     Object.assign(shader.uniforms,{leafSun:atmos.sunDir,leafNight:atmos.night,leafDusk:atmos.twilight});
     shader.fragmentShader='uniform vec3 leafSun; uniform float leafNight,leafDusk;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -894,8 +899,9 @@ function makeGorge(){
     for(let j=0;j<3;j++){
       const offset=6+j*10+rand()*4;
       const height=12+j*6+lobe*(10+j*5)+rand()*8;
-      const width=gap?3:5+rand()*6;
-      place(crags,(72+offset)*cos(a),-55,32+(98+offset)*sin(a),width,height,4+6*rand(),-a+.5*rand());
+      const width=gap?3:(5+rand()*6)*(1+.68*sin(4*a+j)**2);
+      // Long shoulders behind the lake alternate with narrow outcrops.
+      place(crags,(72+offset)*cos(a),-55,32+(98+offset)*sin(a),width,height*(.92+.21*cos(7*a+j)),(4+6*rand())*(1+.72*sin(5*a)**2),-a+.5*rand(),null,.17*sin(11*a+j));
     }
     for(let j=0;j<3;j++){
       const s=.45+1.9*rand(),b=a+.05*rand();
@@ -1922,7 +1928,7 @@ shafts.frustumCulled=false;shafts.name='Light through the oak and falls';scene.a
 const lanternStreams=[[-64,-37,14],[-37,-40,10],[-28,3,12],[-15,9,16],
   [3,11,19],[21,7,15],[42,2,13],[63,-24,16]];
 const skyTint=new THREE.Color();
-const moonBearing=new THREE.Vector3(),lampBearing=new THREE.Vector3();
+const moonBearing=new THREE.Vector3(),lampBearing=new THREE.Vector3(),birdBearing=new THREE.Vector3();
 function floatLanterns(t,light){
   lanterns.visible=light>0;
   if(!lanterns.visible)return;
@@ -1932,6 +1938,7 @@ function floatLanterns(t,light){
   const tint=skyTint;
   moonBearing.subVectors(crescent.position,cam.position).normalize();
   const finale=movie.active&&movie.time>=126;
+  if(finale)guardianPath.getPoint(movie.flight,birdBearing).sub(cam.position).normalize();
   for(let i=0;i<count;i++){
     const f=finale?((t-126)*(.036+.003*(i%4))+i*.618034)%1:(t*(.006+.0018*(i%7))+i*.618034)%1,a=i*2.4;
     const stream=lanternStreams[i%8],x=stream[0],z=stream[1],base=stream[2],wind=.22*t+i;
@@ -1941,7 +1948,8 @@ function floatLanterns(t,light){
       lanternPose.position.set(11-35*f+4*Math.sin(a+4*f),6+37*f+2*Math.cos(a),5+14*f+5*Math.sin(a*.73)+2*Math.sin(wind));
     }
     const gap=finale?THREE.MathUtils.smoothstep(1-lampBearing.subVectors(lanternPose.position,cam.position).normalize().dot(moonBearing),.002,.009):1;
-    const fade=THREE.MathUtils.smoothstep(Math.min(f,1-f),0,.065)*gap;
+    const clearance=finale?THREE.MathUtils.smoothstep(1-lampBearing.dot(birdBearing),.009,.028):1;
+    const fade=THREE.MathUtils.smoothstep(Math.min(f,1-f),0,.065)*gap*clearance;
     const scale=(.33+(i%7)*.127)*fade*(finale?1.08+.51*(1-THREE.MathUtils.smoothstep(cam.position.distanceTo(lanternPose.position),12,55)):1),pulse=.46+.12*(i%5)+.023*Math.sin(1.24*t+i)+.009*Math.sin(2.1*t+a);
     silk.setColorAt(i,tint.setRGB(1,.66+.075*(i%5),.53).multiplyScalar(pulse));
     halosGeometry.attributes.position.setXYZ(i,lanternPose.position.x,lanternPose.position.y+.56*scale,lanternPose.position.z);
@@ -1970,13 +1978,13 @@ const flyFinale=(()=>{
   const body=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),silver);
   body.scale.set(.15,.14,.58);bird.add(body);
   const outline=new THREE.Shape();
-  outline.moveTo(0,.31);outline.quadraticCurveTo(1.05,.54,2.06,-.67);
-  outline.quadraticCurveTo(.91,-.02,.48,-.22);outline.lineTo(0,-.28);
+  outline.moveTo(0,.31);outline.quadraticCurveTo(1.15,.69,2.14,-.98);
+  outline.quadraticCurveTo(.88,.04,.48,-.19);outline.lineTo(0,-.28);
   const feather=new THREE.ShapeGeometry(outline);feather.rotateX(Math.PI/2);
-  const fork=new THREE.ConeGeometry(.096,1.78,6);fork.rotateX(-Math.PI/2);
+  const fork=new THREE.ConeGeometry(.109,2.12,6);fork.rotateX(-Math.PI/2);
   const wings=[-1,1].map(side=>{
     const wing=new THREE.Mesh(feather,silver),tail=new THREE.Mesh(fork,silver);
-    wing.scale.x=side;tail.position.set(side*.28,0,-1.13);tail.rotation.y=-side*.32;
+    wing.scale.x=side;tail.position.set(side*.36,0,-1.29);tail.rotation.y=-side*.35;
     bird.add(wing,tail);return wing;
   });
   const halo=silver.clone();
@@ -1996,7 +2004,7 @@ const flyFinale=(()=>{
     vertexShader:`attribute float age;uniform float pixels,t;varying float shine;
       void main(){
         shine=(1.-age)*(.65+.35*sin(age*231.+t*4.));
-        gl_PointSize=clamp(pixels*(age==0.0 ? .13 : .004+.016*shine),1.,180.);
+        gl_PointSize=clamp(pixels*(age==0.0 ? .13 : .005+.019*shine),1.,180.);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader:`uniform float alpha;varying float shine;
@@ -2016,7 +2024,7 @@ const flyFinale=(()=>{
     const ascent=!inside&&!approach;
     if(ascent)path.getPoint(u,bird.position);
     else path.getPointAt(u,bird.position);
-    const span=ascent?.0594+.0162*THREE.MathUtils.smoothstep(u,.04,.52):.044;
+    const span=ascent?.016+.057*THREE.MathUtils.smoothstep(u,0,.048)+.009*THREE.MathUtils.smoothstep(u,.32,.58):.044;
     const zoom=approach?1:Math.min(1,Math.tan(THREE.MathUtils.degToRad(cam.fov/2))/.62);
     const size=inside?.044:cam.position.distanceTo(bird.position)*span*zoom;
     if(ascent){
@@ -2031,9 +2039,9 @@ const flyFinale=(()=>{
     wings.forEach(w=>w.rotation.z=w.scale.x*(.26+stroke*Math.sin(t*3.25)));
     const fade=approach?1-THREE.MathUtils.smoothstep(u,.87,1):inside?THREE.MathUtils.smoothstep(u,0,.14):1;
     halo.opacity=ascent?.29*fade:0;silver.opacity=.97*fade;stars.material.uniforms.alpha.value=(ascent?.94:.69)*fade;
-    const trail=ascent?.147-.061*THREE.MathUtils.smoothstep(u,.71,1):inside?.27:.1;
+    const trail=ascent?.19-.047*THREE.MathUtils.smoothstep(u,.71,1):inside?.27:.1;
     for(let i=0;i<n;i++){
-      const age=i/n,spread=size*age*(1-.82*age)*(i%2===0?.14:1.13);
+      const age=i/n,spread=size*age*(1-.98*age)*(i%3===0?.22:1.46);
       if(ascent)path.getPoint(Math.max(0,u-age*trail),ahead);
       else path.getPointAt(Math.max(0,u-age*trail),ahead);
       pos.setXYZ(i,ahead.x+spread*Math.sin(i*73),ahead.y+spread*Math.cos(i*53+t),ahead.z+spread*Math.sin(i*39));
@@ -13701,7 +13709,7 @@ function fly(dx,dy,dz){
 // Equal time between waypoints lets the swallow accelerate out of the root square.
 const guardianPath=new THREE.CatmullRomCurve3([
   [7.1,ground(7.1,-4.84)+.25,-4.84],[7.4,2.1,-2.6],[8.6,6.8,1.8],
-  [10.7,11.6,2.6],[9.3,17.4,2.2],[7,21,7],[2,26,17],
+  [11.54,11.6,2.91],[9.3,17.4,2.2],[6.2,21,7],[2,26,17],
   [-9,34,32],[-25,46,48],[-36,66,55],[-29,88,62],
   [-10,110,62],[13,129,49],[25,149,22],[28,173,-12]
 ].map(p=>new THREE.Vector3(...p)));
@@ -14366,6 +14374,13 @@ function filmScore(acts,short=false){
       stereo.connect(room);
       if(wind||voice==='harp')stereo.connect(echo);
     }
+    // Soften the overlapping instrumental tails at chapter changes.
+    if(midi){
+      const edge=acts.reduce((d,act)=>Math.min(d,Math.abs(at-act.start)),Infinity);
+      const overlap=1-THREE.MathUtils.smoothstep(edge,0,short?.8:2.2);
+      level*=1-.15*overlap;
+      if(wind||felt)filter.frequency.value*=.94-.12*overlap;
+    }
     const touch=Math.sin(midi*2.37+at*.83);
     const velocity=Math.min(1,level*10+.09*touch);
     const attack=Math.min(span*.31,(bow?1.12+.16*Math.sin(at*4):wind?.163+.105*(1-arc)+.014*touch:sustain?.43:felt?.19-.019*velocity+.016*touch:voice==='harp'?.087+.013*touch:midi?.022:.004)/speed);
@@ -14489,7 +14504,7 @@ function filmScore(acts,short=false){
       bus=audioCtx.createGain();bus.gain.value=0;bus.connect(masterGain);if(tap)bus.connect(tap);
       sends(audioCtx,speed);
       origin=audioCtx.currentTime-time/speed;
-      bus.gain.setTargetAtTime(.78,audioCtx.currentTime,.08);
+      bus.gain.setTargetAtTime(.74,audioCtx.currentTime,.13);
       // Let both stereo returns decay before the last captured video frame.
       const remaining=(acts.at(-1).end-time)/speed;
       bus.gain.setTargetAtTime(0,audioCtx.currentTime+Math.max(0,remaining-2.1/speed),.36/speed);
@@ -14568,8 +14583,9 @@ function VillageMovieDirector(){
     ...acts[[0,1,2,4,6,7][i]],start,end:[5,10,15,19,22,30][i]
   }));
   const shortScenes=[
-    [0,5,14.8],[5,22.5,27.65],[7,27.65,36],[10,36,45.4],[13,58,63],
-    [15,74,76.25],[17,96.9,100.08],[19,115,122.39],[22,126,144]
+    [0,5,11.1],[3.4,11.1,15],[5,18,20.4],[6.5,25,28.8],[8.6,33.8,36],
+    [10,36,44],[12.6,44,46.6],[13.5,46.6,49],[15,62,64.5],[16.4,79,83],
+    [17.7,97.6,100.08],[19,115.5,122.39],[22,126,144]
   ];
   const fullScore=filmScore(acts),shortScore=filmScore(tableaux,true);
   let score=fullScore;
@@ -14582,32 +14598,34 @@ function VillageMovieDirector(){
   const crossingRow=d=>[crossing.x+d*crossing.dz,2.6,crossing.z-d*crossing.dx,37.4,2,13.6];
   const shots=[
     shot(0,50,48,[[61,48,110,-3,16,9],[53,42,96,-1,15,8]]),
-    shot(5,57,48,[
-      [22.6,15.1,1.1,15.7,10.3,-3],[22.9,12,4,15.82,6.83,-1.7],
-      [23.3,10.2,8,16.13,5.48,3.4],[23.6,8.36,12.7,16.81,3.94,9.2],
-      [23.17,6.23,15.62,wheel.x,2.68,wheel.z-.36],
-      [22.1,3.93,15.41,wheel.x,1.97,wheel.z],[21.45,2.45,14.46,wheel.x,1.55,wheel.z]]),
+    // Time these knots to the glint's arrival at each sluice.
+    shot(5,53,49,[[21,11.9,.3,15.7,10.75,-3],[20.2,8.7,-.4,15.7,7.16,-3],
+      [20.46,6.98,5,16,5.46,3],[21.45,5.28,10.44,16.7,3.86,9],
+      [22,4.48,14.22,wheel.x,wheel.y+2.98,wheel.z-.36],
+      [22,4.04,14.8,wheel.x,wheel.y+2.11,wheel.z-.36]]),
+    shot(11.1,49,48,[[22,4.04,14.8,wheel.x,wheel.y+2.11,wheel.z-.36],
+      [22.35,3.5,15.22,wheel.x,1.86,wheel.z],[21.45,2.45,14.46,wheel.x,1.55,wheel.z]]),
     shot(14,48,44,[[21.45,2.45,14.46,wheel.x,1.55,wheel.z],
       [20.93,1.68,13.61,wheel.x,1.22,wheel.z],[20.62,1.24,12.85,wheel.x,1.11,wheel.z]]),
     shot(18,44,49,[
-      [-17.25,2.04,9.3, -17.25,2.04,8.59],[-17.63,1.94,10.32, -17.78,1.62,8.87],
+      [-15.54,1.28,9.51, -15.64,1.21,8.12],[-16.99,1.84,10.57, -17.27,1.54,8.66],
       [-18.45,1.63,11.06, -18.81,1.04,9.45],[-18.87,1.38,11.45, -19.18,.92,9.52]]),
     shot(22.5,49,44,[
       [-18.87,1.38,11.45,-19.18,.92,9.52],[-18.49,1.47,11.28,-18.91,1.12,9.38],
       [-17.91,1.58,11.09,-18.46,1.25,9.19]]),
-    shot(25,47,43,[
+    shot(25,51,48,[
       [.65,.52,3.31, -.25,-.29,.25],[.85,.53,3.35, -.21,-.31,.24],
-      [1.05,.48,3.35, -.24,-.28,.34]]),
-    shot(28.8,43,52,[
-      [1.05,.48,3.35, -.24,-.28,.34],[1.33,1.27,3.42, -.44,-.14,.16],
+      [1.05,.56,3.83, .13,-.25,.34]]),
+    shot(28.8,48,55,[
+      [1.05,.56,3.83, .13,-.25,.34],[1.33,1.27,3.42, -.44,-.14,.16],
       [1.26,1.64,5.26, .28,.05,0],[2.36,1.13,6.45, .74,.02,-.38]]),
-    shot(36,52,49,[
-      [10.56,8.82,7.1,8.94,7.71,.27],[11.24,11.25,8.44,9.16,10.19,.18],
-      [12.18,13.96,9.34,9.32,12.72,.01],[12.63,16.43,9.09,9.41,15.17,-.12],
+    shot(36,55,49,[
+      [10.56,8.82,7.1,8.94,7.71,.27],[11.8,10.86,9.48,9.16,10.55,.18],
+      [13.47,13.25,11.72,9.32,13.16,.01],[13.24,16.24,10.1,9.41,15.17,-.12],
       [11.94,18.73,8.35,9.36,17.48,-.21]]),
     shot(44,49,46,[[11.94,18.73,8.35,9.36,17.48,-.21],[11.24,18.69,7.42,9.32,17.44,-.34]]),
     shot(46.6,39,43,[[11.72,11.43,2.15,11.09,10.81,-.31],[11.23,11.37,2.32,11,10.77,-.31]]),
-    shot(49,56,52,[[16,14,20,10.14,13.17,-1],[19,18,24,10.27,12.83,-1],
+    shot(50,56,52,[[16,14,20,10.14,13.17,-1],[19,18,24,10.27,12.83,-1],
       [24,21,20,14,16,-2],[29,24,11,25,22,-6],[33,25,0,31,24,-9.5]]),
     // Track in the ferry's frame, dropping behind as it crosses the gate.
     shot(54,53,52,[
@@ -14618,15 +14636,15 @@ function VillageMovieDirector(){
       [-4,8,32, -3,3,48],[.7,5.6,40, -1.32,3.3,49],[1.1,4.46,45.8, -1.32,3.48,49],
       [1.26,3.93,46.9, -1.32,3.47,49],[1.66,3.75,47.35, -1.32,3.41,49]]),
     // Waterline tracking offsets. The viaduct deck is 49 m above the boat.
-    shot(76.25,57,52,[
-      [6.42,.98,1.32, -.47,1.19,-.48],[6.18,.84,.95, -.35,1.12,-.34],
-      [5.94,.82,.78, -.29,1.08,-.38],[5.8,.93,.21, -.28,1.12,-.21]]),
+    shot(76.25,62,49,[
+      [8.6,3.1,2.13, -.47,2.12,-.48],[6.76,1.04,.95, -.35,1.09,-.34],
+      [5.94,.69,.78, -.29,.92,-.38],[5.8,.48,.21, -.28,.68,-.21]]),
     shot(90,50,43,[crossingRow(-5),crossingRow(-1),crossingRow(3),[30,2.5,16, 37,2.7,14],[34,2.1,14.5, 37,2.2,14]]),
     // Arc below the canopy, keeping the board between both faces.
     shot(96,48,45,[
       [28.95,1.51,2.09, 28.76,.98,4.14],[28.66,1.46,2.16, 28.76,.97,4.14]]),
-    shot(98.78,45,48,[[28.66,1.46,2.16, 28.76,.97,4.14],[29.06,1.54,2.24, 28.68,.85,4.08]]),
-    shot(100.08,48,40,[[29.06,1.54,2.24, 28.68,.85,4.08],
+    shot(98.78,45,48,[[28.66,1.46,2.16, 28.76,.97,4.14],[28.91,1.64,2.28, 28.62,.84,4.05]]),
+    shot(100.08,48,40,[[28.91,1.64,2.28, 28.62,.84,4.05],
       [28.62,1.32,2.65, 29.22,.98,4.08],[28.57,1.19,3.09, 29.61,1.05,4.11]]),
     shot(102,46,37,[[34,1.9,14.4, 37,2.35,13.6],[35,1.8,15.4, 38.4,3,12.2],[36,2.23,16, 38.4,4.08,12.2]]),
     shot(108,54,41,[
@@ -14644,63 +14662,14 @@ function VillageMovieDirector(){
     shot(126,46,61,[
       [-.36,1.38,2.26,0,0,0],[.64,1.36,4,0,0,0],[2,1.5,6,0,0,0],
       [2.4,1.8,7,0,0,0],[3,2,8,0,0,0],[5,3,10,0,0,0],
-      [8,5,15,0,0,0],[7,9,21,0,0,0],[0,14,27,0,0,0],
-      [-9,18,32,0,0,0],[-15,14,36,0,0,0],[-14,6,39,0,0,0],
-      [-8,-5,40,0,0,0],[-4,-24,36,0,0,0],[-1,-39,29,0,0,0]])
+      [8,5,15,0,0,0],[7,2,21,0,0,0],[0,-5,27,0,0,0],
+      [-9,-12,32,0,0,0],[-15,-18,36,0,0,0],[-14,-19,39,0,0,0],
+      [-8,-20,40,0,0,0],[-4,-24,36,0,0,0],[-1,-39,29,0,0,0]])
   ];
-  // One timed spline across the outdoor Short. Each knot shares its incoming and
-  // outgoing velocity. Limit slopes so the long crossings cannot overshoot a close-up.
-  const tour=[
-    // seconds, eye, subject, vertical lens
-    [0,22.6,15.1,1.1,15.7,10.3,-3,57],
-    [.89,23.2,10.4,8,16,5.5,3,53],[1.64,23.46,7.1,14,17,3.66,10,50],
-    [2.43,22.1,3.93,15.41,wheel.x,1.97,wheel.z,48],
-    [3.32,21.45,2.45,14.46,wheel.x,1.55,wheel.z,46],
-    [3.79,19.8,3.24,16.3,15.7,1.75,13.65,48],
-    [4.39,9,7.92,20,2,3,10,54],[5,-7.2,7.2,17.1,-12,2.8,10,54],
-    [5.51,-16.06,3.21,12.32,-17.72,1.85,9.38,49],
-    [5.95,-18.56,1.58,11.66,-19,1.14,9.45,45],
-    [6.32,-18.03,1.42,11.22,-18.31,1.19,9.29,43],
-    [6.92,-16.47,2,11.73,-17.4,1.22,8.59,46],
-    [7.5,-14,2.96,11.5,-14.77,2.11,7.82,49],
-    [8.46,-3.25,6.9,9.6,-4,4.73,4.46,54],
-    [9.38,7.35,8.94,5.84,5.54,7.03,1.48,52],
-    [10,10.56,8.82,7.1,8.94,7.71,.27,52],
-    [10.88,11.32,11.38,8.55,9.16,10.32,.18,51],
-    [11.61,12.25,15.58,9.24,9.38,14.56,-.1,50],
-    [12.18,12.3,18.68,8.76,9.61,17.36,-.32,49],
-    [12.62,16.3,21.4,12.3,16,20,-2,51],
-    [13.32,30.5,28.6,22,27,27,4,54],
-    [13.96,31,31,35,16,29,14,53],[14.67,19,28.6,46,3,24,21,54],
-    [15.22,9,17,52,0,9,36,53],[15.8,4.6,6.26,55,-1.32,3.45,49,48],
-    [16.08,5.3,5.84,53.6,1.15,3.34,46.6,48],
-    [16.62,13.2,10.9,38,13,4,20,53],
-    [17.23,24.6,9.2,17.4,28,2,5,54],
-    [17.97,28.51,1.79,6.31,28.76,.99,4.14,47],
-    [18.47,28.83,1.59,6.17,28.7,.88,4.08,46],[19,29.09,1.51,6,28.62,.83,4.09,44]
-  ];
-  // Interpolate direction separately from focus distance so a far landmark
-  // cannot whip the camera around as it leaves a close-up.
-  for(const row of tour){
-    const distance=Math.hypot(row[4]-row[1],row[5]-row[2],row[6]-row[3]);
-    for(let k=4;k<=6;k++)row[k]=(row[k]-row[k-3])/distance;
-    row.push(distance);
-  }
-  const velocities=tour.map((row,i)=>row.map((v,k)=>{
-    const slope=j=>(tour[j+1][k]-tour[j][k])/(tour[j+1][0]-tour[j][0]);
-    const a=slope(Math.max(0,i-1)),b=slope(Math.min(i,tour.length-2));
-    return a*b>0?2*a*b/(a+b):0;
-  }));
-  function tourFrame(t){
-    const i=tour.findLastIndex(row=>row[0]<=t),a=tour[i],b=tour[i+1];
-    const dt=b[0]-a[0],u=(t-a[0])/dt;
-    const at=k=>a[k]+(b[k]-a[k])*u*u*(3-2*u)+
-      dt*u*(1-u)*((1-u)*velocities[i][k]-u*velocities[i+1][k]);
-    cam.position.set(at(1),at(2),at(3));
-    aim.set(at(4),at(5),at(6)).setLength(at(8)).add(cam.position);
-    return at(7);
-  }
-  const cuts=shots.slice(1).filter(s=>![14,18,28.8,36,44,98.78,100.08,119.12,122.39,123.4,126].includes(s.start)).map(s=>s.start);
+  // Both edits share tracking shots. Change locations on a cut instead of racing between sets.
+  const tour=[5,6.12,7.53,9.06,10.65,11.1];
+  const cuts=shots.slice(1).filter(s=>![11.1,14,28.8,36,44,98.78,100.08,119.12,122.39,123.4].includes(s.start)).map(s=>s.start);
+  const shortCuts=shortScenes.filter(([,a],i)=>i&&(shortScenes[i-1][2]!==a||cuts.includes(a))).map(row=>row[0]);
   const ferryPath=curve([[33.7,23.07,-8.5],[34,24,-3],[31,26,8],[18,27,16],[1,24,22],[-14,23.6,26],[-29,24.6,31]]);
   ferryPath.getLengths();
   const ferry=new THREE.Vector3();
@@ -14759,7 +14728,15 @@ function VillageMovieDirector(){
     const f=(time-s.start)/(end-s.start),u=smooth(f,0,1);
     const frame=s.start===54?.91*smooth(time,54,69.6)+.09*f:s.start===36?2*breadTravel(time)-1:
       s.start===100.08?u:s.start===108?1-(1-u)**1.55:s.start>=113.5&&s.start<126?u:.64*f+.36*u;
-    const path=s.start===126?f*(1-.78*(1-smooth(f,0,.23))):s.eye.getUtoTmapping(frame);
+    let path=s.eye.getUtoTmapping(frame);
+    if(s.start===126){
+      // Ease off the climb as the fork clears the moon.
+      path=f*(.18+.82*smooth(f,0,.37))+.52*(1-f)*smooth(f,.55,1);
+    }
+    if(s.start===5){
+      const k=tour.findLastIndex(t=>t<=time);
+      path=(k+(time-tour[k])/(tour[k+1]-tour[k]))/(tour.length-1);
+    }
     s.eye.getPoint(path,cam.position);
     s.aim.getPoint(path,aim);
     const hearth=time>=113.5&&time<126;
@@ -14783,12 +14760,14 @@ function VillageMovieDirector(){
       cam.position.add(ferry);aim.add(ferry);
     }
     flight=time<126?-1:path;
-    const lens=shortCut&&playhead<19?tourFrame(playhead):THREE.MathUtils.lerp(s.from,s.to,frame);
+    const lens=THREE.MathUtils.lerp(s.from,s.to,frame);
     if(flight>=0){
       guardianPath.getPoint(flight,guardian);
       cam.position.add(guardian);
       aim.copy(guardian);
-      aim.y-=.06*cam.position.distanceTo(guardian)*Math.sin(Math.PI*flight);
+      const distance=cam.position.distanceTo(guardian);
+      aim.x+=distance*.135*Math.sin(6.28*flight)*smooth(flight,0,.16);
+      aim.y-=distance*(.052*Math.sin(Math.PI*flight)+.035*smooth(flight,.56,1));
     }
     cam.lookAt(aim);
     const fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(lens/2))*1.78/Math.min(2.39,cam.aspect)));
@@ -14808,12 +14787,15 @@ function VillageMovieDirector(){
     const warm=(.085*warmth).toFixed(3);
     if(warm!==lastWarm)grade.style.setProperty('--warm',lastWarm=warm);
     let dip=1;
-    if(transition&&!shortCut){
+    if(transition){
       dip=playhead;
-      for(const cut of cuts)dip=Math.min(dip,Math.abs(cut-playhead));
+      for(const cut of shortCut?shortCuts:cuts)dip=Math.min(dip,Math.abs(cut-playhead));
     }
-    const alpha=(.18*(1-smooth(dip,0,.23))).toFixed(2);
-    const tint=alpha==='0.00'?'transparent':'rgba('+(Math.abs(time-113.5)<.42?'97,48,17':'8,9,8')+','+alpha+')';
+    const amber=shortCut?Math.min(Math.abs(playhead-19),Math.abs(playhead-22)):
+      Math.min(Math.abs(time-113.5),Math.abs(time-126));
+    const glow=transition?1-smooth(amber,0,shortCut?.32:.52):0;
+    const alpha=(glow?.47*glow:.13*(1-smooth(dip,0,.19))).toFixed(2);
+    const tint=alpha==='0.00'?'transparent':'rgba('+(glow?'255,175,88':'8,9,8')+','+alpha+')';
     if(tint!==lastDip)ui.style.backgroundColor=lastDip=tint;
     needsRender=true;
   }
@@ -15606,7 +15588,13 @@ const LivingVillageLife=(()=>{
       const a=k*PI/19;
       box(fixed,k===0?0xd1ae83:k%2?0x98795c:0xa98e73,-.8,lakeY+4.42+4.35*cos(a),z+4.35*sin(a),
         k===0?3.32:2.68+.14*cos(z+k),k===0?1.74:1.19+.084*sin(7*k+z),.715).rotation.x=a;
-      if(k===0)box(fixed,0xe5c69b,.91,lakeY+8.72,z,.22,1.21,.54);
+      box(fixed,k%3?0x983427:0xab4231,.64,lakeY+4.42+4.84*cos(a),z+4.84*sin(a),.23,.28,.82).rotation.x=a;
+      if(k===0){
+        box(fixed,0xe5c69b,.91,lakeY+8.72,z,.22,1.21,.54);
+        beam(fixed,bark,.91,lakeY+8.31,z,1.33,lakeY+8.31,z,.12);
+        post(fixed,honey,1.33,lakeY+7.87,z,.048,.89);
+        lamp(fixed,1.33,lakeY+7.08,z,1.12);
+      }
       if(Math.abs(k)>4&&(z+k)%3===0){
         const n=5+Math.floor(4*(1+sin(k+z)));
         for(let j=0;j<n;j++)oval(fixed,j%2?0x777239:0x52663e,.54+.07*cos(z+k),lakeY+4.74+4.35*cos(a)-j*.14,z+4.35*sin(a)+.085*sin(j*2),.14,.26,.18).rotation.x=.46*sin(j*2);
@@ -16033,6 +16021,15 @@ const LivingVillageLife=(()=>{
       const [x,y,z]=a.map((v,i)=>v+(b[i]-v)*u);
       if((z>0&&x>18&&x<29)||(z>25&&Math.abs(x+3)<3))continue;
       const length=5.4+6.3*sin(j*7)**2;
+      if(x<0||z<0)for(const step of [.13,.82]){
+        const X=a[0]+step*(b[0]-a[0]),Z=a[2]+step*(b[2]-a[2]),Y=a[1]+step*(b[1]-a[1]);
+        const drop=1.7+2.6*sin(j+7*step)**2;
+        beam(fixed,bark,X*.998,Y,Z*.998,X*1.021,Y-drop,Z*1.021,.11);
+        for(let k=0;k<9;k++){
+          const u=k/9,w=.57-.43*u;
+          oval(fixed,k<3?moss:k%2?0xbc8ede:0x8861af,X*(1+.022*u),Y-drop*u,Z*(1+.022*u),w,.56,w,blossom);
+        }
+      }
       let last=new V(x*.995,y-.08,z*.995);
       for(let k=1;k<=6;k++){
         const next=new V(x*1.012+.42*sin(j+k),y-length*k/6,z*1.012+.36*cos(j+k));
@@ -16101,12 +16098,21 @@ const LivingVillageLife=(()=>{
         box(hut,honey,0,.91,-2.95,4.61,.11,.15,cedar);
         box(hut,bark,0,3.72,0,5.52,.22,.28);
         box(hut,clayRed,1.45,3.64,-.62,.54,1.71,.5);
-        plume(x+1.45,hut.position.y+4.5,z-.62,.69,i);
+        box(hut,bark,1.45,4.48,-.62,.76,.14,.72);
+        plume(x+1.45,hut.position.y+4.55,z-.62,.95+.23*sin(i),i);
+        for(const side of [-1,1]){
+          const end=joint(hut,side*2.17,0,0);end.rotation.y=side*PI/2;
+          shutters(end,0,1.52,0);
+          beam(hut,honey,side*2.24,2.74,-2.42,side*2.24,3.74,0,.14);
+          beam(hut,honey,side*2.24,2.74,2.42,side*2.24,3.74,0,.14);
+        }
+        herbs(hut,1.04,1.04,-2.94);
+        drift(hut,-1.32,.97,-2.95,1.55);
       }else{
         for(let j=0;j<5;j++){
           const X=x+3.5*sin(i+4*j),Z=z+3*cos(i+7*j),Y=shelf(X,Z);
           if(Y===null)continue;
-          const h=3.7+3.3*sin(19*i+j)**2;
+          const h=3.2+5.7*sin(19*i+j)**2;
           part(fixed,granite,j%2?0x786d61:0x64665e,X,Y-.32,Z,2.6,1.5+.82*cos(i+j),2.2).rotation.y=j+i;
           if(j>2)continue;
           post(fixed,bark,X,Y+h*.34-.14,Z,.31,h*.72);
@@ -16140,6 +16146,11 @@ const LivingVillageLife=(()=>{
         for(let j=-4;j<=4;j++)box(deck,wood,0,0,j*.23,3.92,.18,.221,cedar);
         for(const h of [.48,1.02])box(deck,honey,0,h,.86,3.54,.11,.13,cedar);
         lamp(deck,-1.65,1.32,.86,.61);
+        beam(deck,bark,-1.65,-.55,-.86,-.96,-.09,-.86,.14);
+        beam(deck,bark,1.65,-.55,-.86,.96,-.09,-.86,.14);
+        for(let k=-3;k<=3;k++)post(deck,wood,.42*k,.54,.86,.074,.92);
+        drift(deck,.48,1.08,.86,2.35);
+        herbs(deck,1.21,.26,.52);
       }else if(i%7>=3&&i%7<=5){
         const X=x-1.46*cos(a),Z=z-1.46*sin(a),Y=shelf(X,Z);
         if(Y===null)continue;
@@ -16148,6 +16159,20 @@ const LivingVillageLife=(()=>{
         for(let k=0;k<4;k++){
           const w=h*(.49-.087*k);
           part(fixed,cone,k%2?0x254f49:0x3b6356,X,Y+h*(.39+.15*k),Z,w,h*.43,w,fir).rotation.y=i+k;
+        }
+      }
+    }
+    // A lower belt of cedar copses between the overlooks and cottage roofs.
+    for(let i=0;i<22;i++){
+      const a=2.79+.109*i,r=1.174+.019*cos(17*i);
+      for(let j=0;j<3;j++){
+        const x=45*r*cos(a)+1.45*sin(4*j+i),z=32*r*sin(a)+1.22*cos(7*j+i),y=shelf(x,z);
+        if(y===null)continue;
+        const h=1.6+3.1*cos(5*i+j)**2;
+        post(fixed,bark,x,y+.24*h-.12,z,.18,.58*h);
+        for(let k=0;k<3;k++){
+          const w=h*(.51-.11*k);
+          part(fixed,cone,j===1?0x527461:0x204d40,x,y+h*(.38+.19*k),z,w,h*.49,w,fir).rotation.y=a+j+k;
         }
       }
     }
@@ -16568,7 +16593,7 @@ const LivingVillageLife=(()=>{
         bead.position.lerpVectors(run[i],run[i+1],u);
         bead.position.y+=.16+.042*sin(PI*u);
         bead.position.x+=.074*sin(PI*u)*sin(6*t);
-        const flash=.118+.052*cos(8*t)**8;
+        const flash=.153+.062*cos(8*t)**8;
         bead.scale.set(flash,i===1||i===3||i===7?.21:.082,flash);
       }else if(age>1.03)bead.scale.setScalar(0);
     });
@@ -16871,9 +16896,17 @@ const LivingVillageLife=(()=>{
     part(winch,hoop,brass,0,0,0,.57,.57,1.6);
     box(winch,wood,0,0,0,.57,.064,.08);
     box(winch,honey,.24,0,.13,.074,.074,.26);
+    for(let i=0;i<5;i++){
+      part(winch,hoop,rope,0,0,-.15+i*.023,.39,.39,.31);
+    }
+    post(winch,brass,0,0,.048,.125,.063).rotation.x=PI/2;
     const drive=joint(moving,-15.64,1.21,7.74);
-    part(drive,hoop,brass,0,0,0,.68,.68,1.5);
-    for(let j=0;j<4;j++)box(drive,bark,0,0,0,.62,.046,.076).rotation.z=j*PI/4;
+    part(drive,hoop,brass,0,0,0,.81,.81,1.5);
+    for(let i=0;i<8;i++){
+      const a=i*PI/4;
+      oval(drive,i?bark:linen,.38*cos(a),.38*sin(a),.048,.056,.056,.042);
+    }
+    for(let j=0;j<4;j++)box(drive,honey,0,0,0,.76,.046,.076).rotation.z=j*PI/4;
     post(winch,brass,0,0,-.18,.14,.56).rotation.x=PI/2;
     post(winch,wood,0,0,-.106,.36,.11).rotation.x=PI/2;
     for(const s of [-1,1])beam(fixed,rope,-15.64+s*.18,1.21,8.014,-15.64+s*.18,2.04,8.014,.027);
@@ -16989,6 +17022,15 @@ const LivingVillageLife=(()=>{
       const tuft=joint(fixed,x,floor(x,z)+.06,z);
       tuft.rotation.y=a;tuft.scale.setScalar(.56+.25*cos(j*4));
       for(let k=-2;k<=2;k++)oval(tuft,k%2?0xab5227:0xe39727,k*.074,.043,0,.13,.32,.09).rotation.z=-k*.54;
+    }
+    // Low fans of autumn foliage behind the players leave the sightline to the stone clear.
+    for(let j=0;j<17;j++){
+      const x=23.7+.66*j,z=7.2+.86*cos(j*2.4),base=floor(x,z);
+      for(let k=-2;k<=2;k++){
+        const h=.26+.51*cos(j*3+k)**2;
+        beam(fixed,bark,x,base,z,x+.18*k,base+h,z+.18*sin(j+k),.028);
+        oval(fixed,j%3?0xe49b29:0x932f17,x+.18*k,base+h,z+.18*sin(j+k),.55,.39,.51,blossom).rotation.z=-k*.34;
+      }
     }
     const table=joint(fixed,28.76,0,4.14);
     // Stagger the stone joints over a bed of moss.
@@ -17165,6 +17207,11 @@ const LivingVillageLife=(()=>{
       });
     }
 
+    const birth=part(moving,plane,0x6edfff,7.1,guardianPath.points[0].y,-4.84,1,1,1,aura);
+    actions.push(t=>{
+      const ease=THREE.MathUtils.smoothstep;
+      birth.scale.setScalar(movie.active?(.64+.35*sin((t-126)*2.4))*ease(t,125.8,126.28)*(1-ease(t,126.52,127.95)):0);
+    });
     const farewell=joint(moving);
     lamp(farewell,0,0,0,.62);
     actions.push(t=>{
@@ -17206,6 +17253,14 @@ const LivingVillageLife=(()=>{
       }
     });
     neighbor(outlet.x-3.64,.04,outlet.z+1.8,1.34,'wave',-1,.93,0x457e78);
+    for(const side of [-1,1]){
+      const x=7.1+side*1.17,z=-5.12,size=side<0?.71:.88;
+      const witness=neighbor(x,floor(x,z),z,-side*1.14,'watch',-1,size,side<0?0xb64226:0x236e66);
+      actions.push(t=>{
+        witness.scale.setScalar(movie.active&&t>=126?size:0);
+        witness.userData.head.rotation.x=.43-1.34*THREE.MathUtils.smoothstep(t,127,129.7);
+      });
+    }
   }
   makeTreehouseEcosystem();
 
