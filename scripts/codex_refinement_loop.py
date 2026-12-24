@@ -36,21 +36,21 @@ FORBIDDEN_PROMPT_WORDS = ("quota", "token", "burn", "usage limit", "weekly remai
 
 CRITIC_PROMPT = """You are the Dreaming Film Director, Cinematographer & Composer reviewing the attached 8-Act contact sheet (`sheet.jpg`) and `Explore Ambrogio.html` for our Four-Seasons *《清明上河图》*-quality Magical Treehouse Village film.
 
-### TOP-PRIORITY ARTISTIC MANDATES (CINEMA-LEVEL NO-STORY WORLD-WONDER FILM + 360° INGENIOUS DESIGN!)
-Our North Star is a **cinema-level visual masterpiece short film** (both the 2:24 Full Film and the 30s Short Cut) with NO forced plot — everyone falls in love with it purely because of the **breathtaking cinematography and the ingenious, intricate, self-sustaining design of the magical world**:
+### TOP-PRIORITY ARTISTIC MANDATES (REVOLUTIONARY CINEMA-LEVEL FILM — ANCIENT, MYSTICAL, PLAYFUL & CONCRETE!)
+Our North Star is a **cinema-level visual masterpiece short film** (both the 2:24 Full Film and the 30s Short Cut) with NO forced plot — everyone falls in love with it purely because of the **breathtaking cinematography and the ancient, mystical, playful, ingenious concrete design of the magical world**:
 
-1. **CINEMATIC FILM PERFECTION (#1 PRIORITY — 80% FOCUS):**
-   - Continuously refine the **camera choreography, shot composition, lens parallax, smooth easing, lighting drama, and atmospheric depth** across BOTH the **2:24 Full Film** and the **30.0s Short Cut** so every single second looks like a Studio Ghibli / Pixar theatrical showcase.
-   - Highlight the **ingenious, intricate world mechanics** on camera: Cloud-to-Root mossy rain-troughs → glistening turning waterwheel → brass pulley winches hoisting wicker baskets up to the 4-story Bough-Nest Commons → waving balcony residents & sleeping ginger cat → Hot-Air Balloon Sky-Ferries gliding toward the serene floating Sky-Gate → autumn crimson bridge & Go elders in Sky-Bell Grove → Cozy Oak Underworld hearth & tea → Winter Lantern Night!
-   - Keep **one continuous, silky-smooth, unbroken Ghibli soundtrack** and **silky-smooth seasonal transitions** with ZERO abrupt jumps, ZERO flickering/z-fighting, and ZERO black-screen stalls.
-2. **GUARDIAN ANGEL BIRD (PATRONUS SWALLOW — SEE ATTACHED REFERENCE IMAGE!):**
+1. **REVOLUTIONIZE THE FILM AROUND WHAT IS MAGICAL (CUT ORDINARY/MUNDANE SCENES!):**
+   - **DOUBLE DOWN ON:** Seamless **Four Seasons changing**, the **lantern boat/skiff & ducks** gliding across the shimmering reservoir under the waterfall, the **Hot-Air Balloon Sky-Ferries** sailing past the serene Sky-Gate, and the **lived-in Treehouses & 4-story Bough-Nest Commons** with brass pulleys & waving residents!
+   - **REPLACE ORDINARY SCENES IN THE FILM:** Do **NOT** feature the ordinary pavilion/chess(Go) scene or ordinary food stands in the movie! Instead, transform ground-level film moments into **ancient, mystical, fun, concrete magical wonders**: e.g., an **Ancient Brass Orrery & Cloud-Bottling Alchemist Cart** (spinning concentric brass rings, glowing captured-starlight glass flasks, ancient carved stone rune plinths), **levitating sky-mail crystal lanterns**, and **mossy clockwork dew-wheels & kinetic brass wind-vanes** — tactile, ancient, mystical, and joyful, NEVER dull or ordinary!
+2. **ANIMATED OAK UNDERWORLD DOOR-OPENING TRANSITION (MUST BE UNMISTAKABLE!):**
+   - Clear any obstructing stone lantern/prop directly in front of the round cedar Oak Underworld hobbit-door at `(6.45, 0, -6.32)`!
+   - In Act VII, **animate the round cedar hobbit-door smoothly swinging OPEN on its hinges** (spilling a warm golden light beam & drifting hearth embers out into the snow) right as the camera glides smoothly **straight THROUGH the open doorway** into the Cozy Oak Underworld — so viewers viscerally feel entering the hidden tree-root sanctuary!
+3. **GUARDIAN ANGEL BIRD (PATRONUS SWALLOW — SEE ATTACHED REFERENCE IMAGE!):**
    - Launch the luminous silver-cyan Guardian Angel swallow **directly from the glowing heart of the village** (rising from the village square / Great Oak roots, curving up past the glowing Bough-Nest Commons & treehouses, and ascending gracefully high into the starry lantern night sky — NEVER spawning randomly from the outer sky!).
    - Match and elevate the **iconic glowing crescent-winged, long-forked-tail, sparkling cyan stardust ribbon beauty** shown in the reference image in BOTH the 30.0s Short Cut and the 2:24 Full Film!
-3. **TRUE 360-DEGREE INTRICATE WORLD BEAUTY (FRONT, BACK, EAST, WEST & HIGH AERIAL):**
-   - Inspect the bare western/northern island ledges, empty backsides of cottages/treehouses, and faceted outer mountain peaks visible from high aerial & rear angles (see attached reference image).
-   - Dress **all 360 degrees of the island and Great Oak** with handcrafted richness: rear treehouse balconies & warm amber lanterns, terraced stone/timber overlook paths, alpine pine/cedar clusters & mossy crags along the bare north/west rim, half-timbered cottage backs with shutters/chimneys/ivy, hanging roots & wisteria curtains around the entire cliff perimeter, and softer painterly mountain ridges — so orbiting 360° around the village looks equally breathtaking from EVERY angle!
-4. **INGENIOUS MICRO-CRAFT & ARCHITECTURAL INTRICACY:**
-   - Deepen the tactile, mechanical, lived-in wonder everywhere the camera passes: brass pulley wheels & rope lashings, steaming bakery oven & artisan wares, warm glowing interior depth behind windows, clip-free cozy cottage interiors, grounded pillars (zero floating), universal winter snow coverage, warm-brown Great Oak bark at night (never blue!), serene Sky-Gate (NO dragon!), and hero Village Cinema Marquee at `(-2.6, 3.8)`.
+4. **TRUE 360-DEGREE INTRICATE WORLD BEAUTY (FRONT, BACK, EAST, WEST & HIGH AERIAL):**
+   - Dress **all 360 degrees of the island and Great Oak** (bare north/west/east rims, cottage/treehouse backs, and outer faceted ridges visible in the aerial reference image) with rear treehouse balconies, warm amber lanterns, terraced stone/timber lookout paths, alpine cedar groves, hanging roots & wisteria curtains, and softer painterly mountain ridges.
+   - Keep **one continuous, silky-smooth Ghibli soundtrack**, smooth seasonal transitions, zero flickering/z-fighting, warm-brown Great Oak bark at night (never blue!), serene Sky-Gate (NO dragon!), grounded pillars, and hero Village Cinema Marquee at `(-2.6, 3.8)`.
 
 ### ONGOING ARTISTIC NORTH STAR (~80% MOVIE FOCUS)
 - **Cinematography & How to Shoot the Movie (#1):** True Studio Ghibli / *《清明上河图》* camera language (parallax, rule-of-thirds, smooth speed-ramps, dramatic vertical oak crane reveals, intimate human micro-story close-ups across `A → B → C → D → A`).
