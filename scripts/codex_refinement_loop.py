@@ -36,12 +36,21 @@ FORBIDDEN_PROMPT_WORDS = ("quota", "token", "burn", "usage limit", "weekly remai
 
 CRITIC_PROMPT = """You are the Dreaming Film Director, Cinematographer & Composer reviewing the attached 8-Act contact sheet (`sheet.jpg`) and `Explore Ambrogio.html` for our Four-Seasons *《清明上河图》*-quality Magical Treehouse Village film.
 
-### TOP-PRIORITY USER MANDATES (CHECK IF STILL UNRESOLVED IN `Explore Ambrogio.html` AND PUT FIRST!)
-1. **30-SECOND MOVIE — SILKY-SMOOTH TRANSITIONS (FIX ABRUPT `春 → 秋` JUMP!):** In the 30-second Short Cut (`?movie=short` / `30s Short`), eliminate EVERY abrupt seasonal, lighting, or camera jump — especially the jarring transition between **Spring (`春`) and Autumn (`秋`)**! Continuously interpolate season (`0 → 1 → 2 → 3`), sun/sky lighting, snow accumulation, and gentle wide-diorama breathing camera motion so every second flows like one seamless, peaceful living painting.
-2. **FIX BROKEN-LIGHT-BULB FLICKERING ON COTTAGES & NOTICEBOARD (SEE RED BOXES IN ATTACHED REFERENCE IMAGE!):** Fix the rapid flickering/strobing visible during the movie on: (a) the **left & front-left cottage doors, windows, half-timber walls & porch lanterns**, (b) the **center-plaza noticeboard**, and (c) the **right cottage doorway, sign & lantern**. Eliminate ALL coplanar z-fighting (give overlaid shutters, doors, window panes, half-timber beams, snow caps, and the noticeboard face clean depth separation + `polygonOffset` where needed) AND remove any jittery/high-frequency lantern flicker or shadow-acne strobing so every warm light glows calmly and steadily!
-3. **ONE CONTINUOUS, UNBROKEN BACKGROUND MUSIC TRACK:** Replace the discontinuous, choppy scene-switching music in `filmScore` (especially in the 30s movie, and smooth the Full Cut too!) with **ONE seamless, uninterrupted, lush Studio Ghibli / Joe Hisaishi-inspired background piece** (warm felt-piano chords with lush reverb, soft sustained strings, and gentle legato flute melody) that plays continuously from start to finish with ZERO silence gaps and ZERO abrupt resets when seasons change!
-4. **LONGER, SLOWER, HIGHER ASCENT FOR THE GUARDIAN ANGEL BIRD (PATRONUS SWALLOW):** Give the luminous silver-cyan Guardian Angel bird (Patronus swallow) significantly **more screen time** in the finale (both 30s Short Cut and Full Cut) to **soar gracefully, slowly, and majestically very high** above the snow-dusted glowing village, Great Oak, and serene Sky-Gate!
-5. **UNIVERSAL SNOW COVERAGE, FRIENDLY WAVING, WALK ZOOM, SPACIOUS ISLAND, COZY INTERIORS & GROUNDED PILLARS:** Preserve and polish all previously built upgrades: full winter snow cover across all roofs/islands/pines, zero black-screen movie freezes, villagers waving warmly at the movie camera, smooth scroll-wheel zoom in Walk mode, spacious decluttered island, clip-free cozy cottage interiors, grounded pillars (zero floating), warm-brown Great Oak bark at night (never blue), serene Sky-Gate (NO dragon), and hero Village Cinema Marquee at `(-2.6, 3.8)`.
+### TOP-PRIORITY ARTISTIC MANDATES (CINEMA-LEVEL NO-STORY WORLD-WONDER FILM + 360° INGENIOUS DESIGN!)
+Our North Star is a **cinema-level visual masterpiece short film** (both the 2:24 Full Film and the 30s Short Cut) with NO forced plot — everyone falls in love with it purely because of the **breathtaking cinematography and the ingenious, intricate, self-sustaining design of the magical world**:
+
+1. **CINEMATIC FILM PERFECTION (#1 PRIORITY — 80% FOCUS):**
+   - Continuously refine the **camera choreography, shot composition, lens parallax, smooth easing, lighting drama, and atmospheric depth** across BOTH the **2:24 Full Film** and the **30.0s Short Cut** so every single second looks like a Studio Ghibli / Pixar theatrical showcase.
+   - Highlight the **ingenious, intricate world mechanics** on camera: Cloud-to-Root mossy rain-troughs → glistening turning waterwheel → brass pulley winches hoisting wicker baskets up to the 4-story Bough-Nest Commons → waving balcony residents & sleeping ginger cat → Hot-Air Balloon Sky-Ferries gliding toward the serene floating Sky-Gate → autumn crimson bridge & Go elders in Sky-Bell Grove → Cozy Oak Underworld hearth & tea → Winter Lantern Night!
+   - Keep **one continuous, silky-smooth, unbroken Ghibli soundtrack** and **silky-smooth seasonal transitions** with ZERO abrupt jumps, ZERO flickering/z-fighting, and ZERO black-screen stalls.
+2. **GUARDIAN ANGEL BIRD (PATRONUS SWALLOW — SEE ATTACHED REFERENCE IMAGE!):**
+   - Launch the luminous silver-cyan Guardian Angel swallow **directly from the glowing heart of the village** (rising from the village square / Great Oak roots, curving up past the glowing Bough-Nest Commons & treehouses, and ascending gracefully high into the starry lantern night sky — NEVER spawning randomly from the outer sky!).
+   - Match and elevate the **iconic glowing crescent-winged, long-forked-tail, sparkling cyan stardust ribbon beauty** shown in the reference image in BOTH the 30.0s Short Cut and the 2:24 Full Film!
+3. **TRUE 360-DEGREE INTRICATE WORLD BEAUTY (FRONT, BACK, EAST, WEST & HIGH AERIAL):**
+   - Inspect the bare western/northern island ledges, empty backsides of cottages/treehouses, and faceted outer mountain peaks visible from high aerial & rear angles (see attached reference image).
+   - Dress **all 360 degrees of the island and Great Oak** with handcrafted richness: rear treehouse balconies & warm amber lanterns, terraced stone/timber overlook paths, alpine pine/cedar clusters & mossy crags along the bare north/west rim, half-timbered cottage backs with shutters/chimneys/ivy, hanging roots & wisteria curtains around the entire cliff perimeter, and softer painterly mountain ridges — so orbiting 360° around the village looks equally breathtaking from EVERY angle!
+4. **INGENIOUS MICRO-CRAFT & ARCHITECTURAL INTRICACY:**
+   - Deepen the tactile, mechanical, lived-in wonder everywhere the camera passes: brass pulley wheels & rope lashings, steaming bakery oven & artisan wares, warm glowing interior depth behind windows, clip-free cozy cottage interiors, grounded pillars (zero floating), universal winter snow coverage, warm-brown Great Oak bark at night (never blue!), serene Sky-Gate (NO dragon!), and hero Village Cinema Marquee at `(-2.6, 3.8)`.
 
 ### ONGOING ARTISTIC NORTH STAR (~80% MOVIE FOCUS)
 - **Cinematography & How to Shoot the Movie (#1):** True Studio Ghibli / *《清明上河图》* camera language (parallax, rule-of-thirds, smooth speed-ramps, dramatic vertical oak crane reveals, intimate human micro-story close-ups across `A → B → C → D → A`).
@@ -142,7 +151,7 @@ def run_codex(prompt: str, sandbox: str, image_path: Path | None = None, out_fil
         if not image_path.exists() or image_path.stat().st_size < 30_000:
             raise RuntimeError(f"Visual Gate Violation: missing or invalid image {image_path}")
         cmd.extend(["-i", str(image_path)])
-        ref_img = Path("/tmp/ambrogio_refinement_loop/flicker_ref.jpg")
+        ref_img = Path("/tmp/ambrogio_refinement_loop/bird_360_ref.jpg")
         if ref_img.exists() and ref_img.stat().st_size > 10_000:
             cmd.extend(["-i", str(ref_img)])
     if out_file is not None:
