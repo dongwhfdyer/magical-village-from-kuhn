@@ -22,9 +22,9 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_MP4 = ROOT / "village-film-30s.mp4"
 FFMPEG = "/opt/homebrew/bin/ffmpeg"
-FPS = 24
+FPS = 30
 DURATION = 30.0
-TOTAL_FRAMES = int(FPS * DURATION)  # 720 frames
+TOTAL_FRAMES = int(FPS * DURATION)  # 900 frames
 WIDTH, HEIGHT = 1280, 720
 WORKERS = 2
 
@@ -209,7 +209,7 @@ def main() -> int:
             "-vf", "fade=t=in:st=0:d=0.45,fade=t=out:st=29.2:d=0.8",
             "-c:v", "libx264",
             "-preset", "medium",
-            "-crf", "20",
+            "-crf", "23",
             "-pix_fmt", "yuv420p",
             "-movflags", "+faststart",
             "-c:a", "aac",
