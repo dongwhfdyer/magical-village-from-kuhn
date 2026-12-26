@@ -19,11 +19,11 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT_MP4 = Path("/Users/kuhn/Desktop/Magical_Treehouse_Village_50s.mp4")
+OUTPUT_MP4 = Path("/Users/kuhn/Desktop/Magical_Treehouse_Village_2min.mp4")
 FFMPEG = "/opt/homebrew/bin/ffmpeg"
 FPS = 30
-DURATION = 50.0
-TOTAL_FRAMES = int(FPS * DURATION)  # 1,500 frames
+DURATION = 120.0
+TOTAL_FRAMES = int(FPS * DURATION)  # 3,600 frames
 WIDTH, HEIGHT = 1280, 720
 WORKERS = 2
 
@@ -41,8 +41,8 @@ def render_chunk(worker_id: int, start_frame: int, end_frame: int, frame_dir: st
         page.wait_for_function("!!window.villageMovie && !!window.villageSeasons", timeout=30000)
         page.wait_for_timeout(1200)
         page.evaluate(
-            "async () => { window.villageMovie.start('full'); await window.villageMovie.seek(38.5); "
-            "window.villageMovie.setHud && window.villageMovie.setHud(false); }"
+            "async () => { window.villageMovie.start('full'); const d = window.villageMovie.getState().duration || 120; "
+            "await window.villageMovie.seek(d * 0.80); window.villageMovie.setHud && window.villageMovie.setHud(false); }"
         )
         page.wait_for_timeout(200)
         for idx in range(start_frame, end_frame):
@@ -144,23 +144,24 @@ def synthesize_full_score(wav_path: Path, duration: float = DURATION, sr: int = 
         for j, m in enumerate(pattern):
             add_piano(t0 + j * step, m, 2.5, base_amp if j == 0 else base_amp * 0.72, 0.36 + 0.28 * (j / 5.0))
 
-    # 3. Expressive legato Ghibli flute melody flowing continuously across all 4 Acts
+    # 3. Expressive legato Ghibli flute melody scaled smoothly across the full duration (4 Acts)
+    scale = duration / 50.0
     melody = [
-        # Spring (0-12s)
-        (0.7, 74, 1.5, 0.105), (2.3, 76, 1.1, 0.105), (3.5, 78, 1.6, 0.110),
-        (5.2, 81, 2.0, 0.112), (7.4, 78, 1.4, 0.105), (8.9, 76, 1.7, 0.102),
-        (10.8, 74, 1.3, 0.105),
-        # Summer (12-24s)
-        (12.3, 78, 1.4, 0.112), (13.8, 81, 1.5, 0.115), (15.4, 83, 1.8, 0.118),
-        (17.4, 86, 2.0, 0.120), (19.6, 83, 1.4, 0.115), (21.2, 81, 1.8, 0.112),
-        # Autumn (24-35s)
-        (23.8, 78, 1.7, 0.108), (25.7, 74, 1.6, 0.105), (27.5, 71, 1.7, 0.102),
-        (29.4, 74, 1.8, 0.108), (31.4, 76, 1.6, 0.108), (33.1, 78, 1.7, 0.105),
-        # Winter Hearth (35-43.5s) - warm intimate register
-        (35.4, 74, 1.8, 0.095), (37.4, 71, 1.6, 0.092), (39.2, 69, 1.8, 0.092),
-        (41.2, 74, 2.0, 0.098),
-        # 56-Lantern Grand View Finale (43.5-50s) - glowing hopeful resolution
-        (43.6, 81, 1.6, 0.120), (45.3, 83, 1.5, 0.122), (46.9, 86, 2.6, 0.125),
+        # Spring
+        (0.7 * scale, 74, 1.5 * scale, 0.105), (2.3 * scale, 76, 1.1 * scale, 0.105), (3.5 * scale, 78, 1.6 * scale, 0.110),
+        (5.2 * scale, 81, 2.0 * scale, 0.112), (7.4 * scale, 78, 1.4 * scale, 0.105), (8.9 * scale, 76, 1.7 * scale, 0.102),
+        (10.8 * scale, 74, 1.3 * scale, 0.105),
+        # Summer
+        (12.3 * scale, 78, 1.4 * scale, 0.112), (13.8 * scale, 81, 1.5 * scale, 0.115), (15.4 * scale, 83, 1.8 * scale, 0.118),
+        (17.4 * scale, 86, 2.0 * scale, 0.120), (19.6 * scale, 83, 1.4 * scale, 0.115), (21.2 * scale, 81, 1.8 * scale, 0.112),
+        # Autumn
+        (23.8 * scale, 78, 1.7 * scale, 0.108), (25.7 * scale, 74, 1.6 * scale, 0.105), (27.5 * scale, 71, 1.7 * scale, 0.102),
+        (29.4 * scale, 74, 1.8 * scale, 0.108), (31.4 * scale, 76, 1.6 * scale, 0.108), (33.1 * scale, 78, 1.7 * scale, 0.105),
+        # Winter Hearth (intimate warm register)
+        (35.4 * scale, 74, 1.8 * scale, 0.095), (37.4 * scale, 71, 1.6 * scale, 0.092), (39.2 * scale, 69, 1.8 * scale, 0.092),
+        (41.2 * scale, 74, 2.0 * scale, 0.098),
+        # 56-Lantern Grand View Finale (glowing hopeful resolution)
+        (43.6 * scale, 81, 1.6 * scale, 0.120), (45.3 * scale, 83, 1.5 * scale, 0.122), (46.9 * scale, 86, 2.6 * scale, 0.125),
     ]
     for start_s, m, dur_s, amp in melody:
         i0 = int(start_s * sr)
@@ -208,7 +209,7 @@ def main() -> int:
         frame_dir.mkdir(parents=True, exist_ok=True)
         wav_path = tmp / "score.wav"
 
-        print(f"Synthesizing continuous 50.0s stereo Ghibli score -> {wav_path} ...", flush=True)
+        print(f"Synthesizing continuous {DURATION:.1f}s stereo Ghibli score -> {wav_path} ...", flush=True)
         synthesize_full_score(wav_path)
 
         print(f"Rendering {TOTAL_FRAMES} frames ({WIDTH}x{HEIGHT} @ {FPS}fps) across {WORKERS} headless workers...", flush=True)
@@ -224,12 +225,13 @@ def main() -> int:
         print(f"Rendered {total}/{TOTAL_FRAMES} frames in {time.time() - t0:.1f}s.", flush=True)
 
         print(f"Encoding fast-start H.264/AAC MP4 -> {OUTPUT_MP4} ...", flush=True)
+        fade_out_st = max(0.0, DURATION - 1.2)
         cmd = [
             FFMPEG, "-y",
             "-framerate", str(FPS),
             "-i", str(frame_dir / "frame_%05d.jpg"),
             "-i", str(wav_path),
-            "-vf", "fade=t=in:st=0:d=0.5,fade=t=out:st=48.8:d=1.2",
+            "-vf", f"fade=t=in:st=0:d=0.5,fade=t=out:st={fade_out_st:.1f}:d=1.2",
             "-c:v", "libx264",
             "-preset", "medium",
             "-crf", "20",

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture 8 HUD-free keyframes of the 50s 4-Act Film & 30s Short Cut into a labeled 2x4 contact sheet."""
+"""Capture 8 HUD-free keyframes of the Main Film (auto-adapting to 50s or 120s) & 30s Short Cut."""
 from __future__ import annotations
 
 import argparse
@@ -10,15 +10,16 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 
-SHOTS = [
-    ("50s Act I · Spring Grand View & Windmill (0:02)", "act1_spring_grand", "full", 2.0),
-    ("50s Act I · Oak Rope Swing & Hobbit-Door (0:08)", "act1_swing_door", "full", 8.0),
-    ("50s Act II · Summer Treehouses & Airplanes (0:18)", "act2_summer_treehouses", "full", 18.0),
-    ("50s Act III · Autumn Boat, Ducks & Beacon (0:29)", "act3_autumn_waterline", "full", 29.0),
-    ("50s Act IV · Snowy Hobbit-Door Opening (0:36.8)", "act4_door_opening", "full", 36.8),
-    ("50s Act IV · Cozy Oak Underworld Hearth (0:41)", "act4_underworld_hearth", "full", 41.0),
-    ("50s Act IV · Firepit & 56-Lantern Finale (0:47)", "act4_lantern_finale", "full", 47.0),
-    ("30s Short · Crystal-Clear Autumn/Winter View (0:22)", "short_grand_view", "short", 22.0),
+# Proportional timestamps for the Main Film (works seamlessly for both 50s and 120s!) + 1 panel for 30s Short Cut
+SHOT_SPECS = [
+    ("Act I · Spring Grand View & Windmill", "act1_spring_grand", "full", 0.04),
+    ("Act I · Oak Rope Swing & Hobbit-Door", "act1_swing_door", "full", 0.16),
+    ("Act II · Summer Treehouses & Airplanes", "act2_summer_treehouses", "full", 0.36),
+    ("Act III · Autumn Boat, Ducks & Beacon", "act3_autumn_waterline", "full", 0.58),
+    ("Act IV · Snowy Hobbit-Door Opening", "act4_door_opening", "full", 0.736),
+    ("Act IV · Cozy Oak Underworld Hearth", "act4_underworld_hearth", "full", 0.82),
+    ("Act IV · Firepit & 56-Lantern Finale", "act4_lantern_finale", "full", 0.94),
+    ("30s Short · Crystal-Clear Grand View", "short_grand_view", "short", 0.73),
 ]
 
 
@@ -26,6 +27,7 @@ def capture(out_dir: Path, sheet_path: Path) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     url = (ROOT / "Explore Ambrogio.html").resolve().as_uri() + "?render3d=1"
     errors: list[str] = []
+    labels: list[tuple[str, str]] = []
 
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", headless=True, args=["--enable-unsafe-swiftshader"])
@@ -36,25 +38,31 @@ def capture(out_dir: Path, sheet_path: Path) -> None:
         page.wait_for_function("!!window.villageMovie && !!window.villageSeasons", timeout=30000)
         page.wait_for_timeout(800)
 
-        # Warm up Oak Underworld hearth interior before capturing any frames
+        page.evaluate("window.villageMovie.start('full'); window.villageMovie.setHud && window.villageMovie.setHud(false);")
+        full_dur = float(page.evaluate("window.villageMovie.getState().duration || 120"))
+        # Warm up Oak Underworld hearth interior (around 80% of full_dur)
         page.evaluate(
-            "async () => { window.villageMovie.start('full'); await window.villageMovie.seek(38.5); "
-            "window.villageMovie.setHud && window.villageMovie.setHud(false); }"
+            "async (t) => { await window.villageMovie.seek(t); window.villageMovie.setHud && window.villageMovie.setHud(false); }",
+            round(full_dur * 0.80, 2),
         )
+
         current_cut = "full"
-        for _label, name, cut, t in SHOTS:
+        for title, name, cut, frac in SHOT_SPECS:
             if cut != current_cut:
                 page.evaluate(
                     "(c) => { window.villageMovie.start(c); window.villageMovie.setHud && window.villageMovie.setHud(false); }",
                     cut,
                 )
                 current_cut = cut
+            dur = full_dur if cut == "full" else 30.0
+            t = round(dur * frac, 2)
             page.evaluate(
                 "async (t) => { await window.villageMovie.seek(t); window.villageMovie.setHud && window.villageMovie.setHud(false); }",
                 t,
             )
             page.wait_for_timeout(150)
             page.screenshot(path=str(out_dir / f"{name}.jpg"), type="jpeg", quality=86)
+            labels.append((f"{title} ({t:.1f}s / {int(dur)}s)", name))
 
         page.evaluate("window.villageMovie.stop();")
         page.wait_for_timeout(200)
@@ -67,11 +75,11 @@ def capture(out_dir: Path, sheet_path: Path) -> None:
 
     sheet = Image.new("RGB", (960 * 2, 540 * 4), (10, 10, 12))
     draw = ImageDraw.Draw(sheet)
-    for i, (label, name, _cut, _t) in enumerate(SHOTS):
+    for i, (label, name) in enumerate(labels):
         im = Image.open(out_dir / f"{name}.jpg").resize((960, 540))
         ox, oy = (i % 2) * 960, (i // 2) * 540
         sheet.paste(im, (ox, oy))
-        draw.rectangle([ox + 12, oy + 10, ox + 460, oy + 36], fill=(14, 14, 18))
+        draw.rectangle([ox + 12, oy + 10, ox + 500, oy + 36], fill=(14, 14, 18))
         draw.text((ox + 20, oy + 16), label, fill=(255, 238, 196))
 
     sheet_path.parent.mkdir(parents=True, exist_ok=True)
@@ -79,11 +87,11 @@ def capture(out_dir: Path, sheet_path: Path) -> None:
     size = sheet_path.stat().st_size
     if size < 30_000:
         raise RuntimeError(f"Captured contact sheet too small ({size} bytes): {sheet_path}")
-    print(f"Captured 8-panel 50s+30s contact sheet: {sheet_path} ({size:,} bytes, 0 errors)")
+    print(f"Captured 8-panel contact sheet (full={full_dur:.0f}s + 30s): {sheet_path} ({size:,} bytes, 0 errors)")
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Capture HUD-free 8-panel 50s+30s contact sheet for visual screening.")
+    parser = argparse.ArgumentParser(description="Capture HUD-free 8-panel contact sheet for visual screening.")
     parser.add_argument("--out-dir", type=Path, required=True, help="Directory for individual frame JPEGs.")
     parser.add_argument("--sheet", type=Path, required=True, help="Output path for the 2x4 contact sheet JPEG.")
     args = parser.parse_args()

@@ -50,23 +50,28 @@ FORBIDDEN_PROMPT_WORDS = (
     "account switch",
 )
 
-CRITIC_PROMPT = """You are the Dreaming Film Director, Cinematographer & Composer reviewing the attached 8-panel contact sheet (`sheet.jpg`, showing our 50s 4-Act Film and 30s Grand View Short Cut) and `Explore Ambrogio.html` for our *《清明上河图》*-quality Magical Treehouse Village.
+CRITIC_PROMPT = """You are the Dreaming Film Director, Cinematographer & Composer reviewing the attached 8-panel contact sheet (`sheet.jpg`, showing our main 2-minute 4-Season Film and 30s Grand View Short Cut) and `Explore Ambrogio.html` for our *《清明上河图》*-quality Magical Treehouse Village.
 
-### TOP-PRIORITY ARTISTIC MANDATES ("LESS IS MORE — BEAUTIFUL, COZY, FUN & 1-SECOND UNDERSTANDABLE")
-Our North Star is a **breathtaking Studio Ghibli / *《清明上河图》*-quality miniature floating treehouse village** where every element is instantly understandable, warm, playful, and handcrafted (~80% focus on the 50s 4-Act Film and 30s Grand View Short Cut):
+### TOP-PRIORITY ARTISTIC MANDATES ("LESS IS MORE — 2-MINUTE (120s) BEAUTIFUL, COZY, FUN & 1-SECOND UNDERSTANDABLE MASTERPIECE")
+Our North Star is a **breathtaking Studio Ghibli / *《清明上河图》*-quality miniature floating treehouse village** where every element is instantly understandable, warm, playful, and handcrafted (~80% focus on the **2-minute (`120.0s`, `2:00`) Main Film** and the **30.0s Crystal-Clear Grand View Short Cut**):
 
-1. **STRICT EXCLUSIONS (NEVER RE-ADD THESE!):**
+1. **MAIN FILM DURATION = 2:00 (`120.0s`) — CRISP, JOYFUL, ZERO DRAG (4 RICH 30-SECOND SEASONS!):**
+   - If the main film (`full` cut) is currently `50s`, **upgrade and direct it into a seamless, lively, zero-drag `120.0s` (`2:00`) 4-Season Masterpiece** (HUD button `2min Film`, readout `/ 2:00`, continuous 120s Ghibli soundtrack) — while keeping the **`30.0s` Short Cut** crystal-clear and untouched!
+   - Structure the 2-minute (`120.0s`) film with vivid, purposeful, never-slow movement across all 4 seasons:
+     - **Act I · 春 · Spring (`0–30s`):** Crystal-clear Grand View diorama awakening → turning cream-sail **Cliff Windmill** → swaying **Oak-Branch Rope Swing** among blossoms → joyful kids & puppy crossing the red bridge and waving villagers in the square;
+     - **Act II · 夏 · Summer (`30–60s`):** Rising through lived-in **Bough-Nest Commons & Treehouse balconies** with waving neighbors → **6 White Paper Airplanes** gliding playfully between branches → colorful **Hot-Air Balloons** lifting into golden summer clouds around the serene Sky-Gate;
+     - **Act III · 秋 · Autumn (`60–90s`):** Smooth waterline glide alongside the **rowing boat & swimming family of ducks** → sparkling waterfall & crimson/gold autumn foliage → warm glowing **Cliff Sky-Beacon Tower** welcoming balloons home at sunset;
+     - **Act IV · 冬 · Winter (`90–120s`):** Snowy village twilight → unobstructed **round cedar hobbit-door** smoothly swinging open (`oakUnderworld.setDoorOpen` 0→1) → gliding into the **Cozy Oak Underworld** hearth where lively smiling young friends pour tea & laugh → emerging to the warm **Cozy Stone Firepit** gathering in the square → ascending to a crystal-clear **56-Lantern Starry Grand View Finale**!
+2. **STRICT EXCLUSIONS (NEVER RE-ADD THESE!):**
    - NEVER add back any dragon, alchemy/chemistry stand, floating diamond/crystal table, pavilion chess/Go elders, plain food stands, gloomy silent old folks, or the stiff sharp-edged kite-bird in either film (keep the interactive player `Patronus` spell button intact).
-2. **CRYSTAL-CLEAR GRAND VIEW (ZERO MILKY FOG):**
+3. **CRYSTAL-CLEAR GRAND VIEW (ZERO MILKY FOG):**
    - Keep distance fog pushed far behind the floating island (`near >= 340, far >= 680`) so zooming out or filming the wide diorama looks crisp, vibrant, and miniature-sharp across all four seasons.
-3. **ELEVATE THE 5 COZY-MAGICAL WONDERS & LIVING VILLAGERS:**
-   - Make every on-camera moment joyful and alive: the cream-sail wooden **Cliff Windmill**, swaying **Oak-Branch Rope Swing** with blossoms, **6 White Paper Airplanes** gliding between treehouses, warm **Cliff Sky-Beacon Tower**, **Cozy Stone Firepit** gathering, lively smiling young friends pouring tea inside the **Oak Underworld** (revealed through the unobstructed smoothly-opening round cedar hobbit-door), waving neighbors in treehouses & Bough-Nest Commons, rowing boat & swimming ducks on the alpine river, and the 56-lantern winter finale.
 4. **TRUE 360-DEGREE HANDCRAFTED BEAUTY & CINEMA-LEVEL FILM CRAFT:**
    - Refine architectural richness, handcrafted textures, lighting contrast, water reflections, foliage silhouettes, warm-brown Great Oak bark at night (never cold blue!), smooth camera parallax/pacing, seamless seasonal color grading, and the lush continuous Ghibli soundtrack — zero flickering, zero z-fighting, zero clipping.
 
 LOOK CLOSELY AT EVERY PANEL IN `sheet.jpg` AND INSPECT `Explore Ambrogio.html`:
-1. Write a concise, ruthless visual critique covering **(a) Cinematography & Pacing (50s + 30s)**, **(b) Craft, Textures & Lighting of the 5 Cozy Wonders + 360° Island**, and **(c) Living Characters & Continuous Ghibli Score**.
-2. Produce a **concrete, surgical 4-to-5 item Construction Plan** for the Master Constructor that will create a visibly richer, more beautiful, more magical upgrade on camera.
+1. Write a concise, ruthless visual critique covering **(a) 2-Minute (120s) Film Structure, Cinematography & Pacing (+ 30s Short Cut)**, **(b) Craft, Textures & Lighting of the 5 Cozy Wonders + 360° Island**, and **(c) Living Characters & Continuous Ghibli Score**.
+2. Produce a **concrete, surgical 4-to-5 item Construction Plan** for the Master Constructor (prioritizing the `120.0s` 2-minute film upgrade first if it is still `50s`, then elevating visual craft every pass!).
 3. Keep all invariants intact (single-file `Explore Ambrogio.html`, preserve `const data=decodeBase64('...')`, `onresize=resize;resize();`, all 5 billboards/URLs, Supabase & multiplayer contracts, mobile virtual analog joystick, and zero dragon).
 
 Output ONLY the concise critique and numbered 4-5 item Construction Plan in Markdown.
@@ -74,7 +79,7 @@ Output ONLY the concise critique and numbered 4-5 item Construction Plan in Mark
 
 CONSTRUCTOR_TEMPLATE = """You are the Master Constructor working on `/Users/kuhn/Documents/code2/ambrogio_magical_village/Explore Ambrogio.html`.
 
-Look closely at the attached 8-panel contact sheet (`sheet.jpg`) showing our current 50s 4-Act Film & 30s Grand View Short Cut, and execute the Film Director & Art Critic's surgical Construction Plan below to visibly elevate the beauty, cozy living craft, lighting, and cinematic polish of our *《清明上河图》*-quality world and films:
+Look closely at the attached 8-panel contact sheet (`sheet.jpg`) showing our current Main Film & 30s Grand View Short Cut, and execute the Film Director & Art Critic's surgical Construction Plan below to visibly elevate the beauty, cozy living craft, lighting, and cinematic polish of our 2-minute (`120.0s`) *《清明上河图》*-quality film and world:
 
 ---
 {critique}
@@ -87,7 +92,7 @@ Look closely at the attached 8-panel contact sheet (`sheet.jpg`) showing our cur
 4. Keep Grand View fog pushed far behind the floating island (`near >= 340, far >= 680`), warm-brown Great Oak bark at night, and unobstructed smoothly-opening round cedar Oak Underworld hobbit-door (`oakUnderworld.setDoorOpen`).
 5. Preserve the mobile 360° virtual analog joystick (`aria-label="Walk forward"`, `>= 44x44` inside bottom 104px) and walkable dam crest `(73, 32)`.
 6. Ensure ALL helper functions are in scope and all shared state is declared before `draw()` (zero TDZ errors).
-7. Verify `node --check` on all inline `<script>` blocks, finite collision-free camera samples across both the 50s film (`0..50s`) and 30s short cut (`0..30s`), and `git diff --check` (do NOT run pytest/Chrome in sandbox — the harness runs Playwright immediately after you finish).
+7. Verify `node --check` on all inline `<script>` blocks, finite collision-free camera samples across both the 2-minute main film (`0..120s`) and 30s short cut (`0..30s`), and `git diff --check` (do NOT run pytest/Chrome in sandbox — the harness runs Playwright immediately after you finish).
 
 Report a concise summary of the visual upgrades implemented and verification passed.
 """
