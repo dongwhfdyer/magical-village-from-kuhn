@@ -112,7 +112,7 @@ body.filming:has(#chapter[hidden])::before{visibility:hidden;transition:none}
  #filmDock .leave{padding:5px;margin:0}
  #filmDock output{font-size:10px}
  #filmDock .chapters span{font-size:9px}
- #filmDock .chapters button{width:12.5%;padding:0}
+ #filmDock .chapters button{width:23%;padding:0;text-align:left}
  #chapter{top:max(8px,calc(var(--bar) - 94px));z-index:1}
 }
 @media(max-height:460px){#chapter{top:calc(var(--bar) + 5px)}}
@@ -2149,7 +2149,8 @@ function lightVillage(ms,underwater,now){
   crescent.visible=!inTent&&!underwater&&crescent.material.opacity>0;
   // Keep a fixed bearing during each orbit, in the gap above the gate or beside the oak.
   const villageOrbit=!movie.active&&(!walking||composition)&&target.x===views.Village[0];
-  if(movie.active&&movie.time>=126)crescent.position.set(.37,.59,-.84).normalize().multiplyScalar(310);
+  if(movie.active&&movie.time>=126)
+    crescent.position.set(14,36,-306);
   else if(villageOrbit)crescent.position.setFromSphericalCoords(310,Math.PI/2+.035,Math.PI-.34);
   else crescent.position.setFromSphericalCoords(310,Math.PI/2-.193,Math.PI+1.339);
   const lowSun=twilight*(1-glow);
@@ -9985,7 +9986,7 @@ function makeOakUnderworld(){
   }
   function doorway(t){
     const ease=THREE.MathUtils.smoothstep;
-    if(movie.active)setDoorOpen(filmReady&&t<113.5?ease(t,109.7,112):0);
+    if(film){coals.visible=false;return}
     const open=doorOpen;
     if(open&&movie.active)r.toneMappingExposure=THREE.MathUtils.lerp(r.toneMappingExposure,1.12,ease(t,111.8,113.15));
     coals.visible=movie.active&&filmReady&&t>110&&t<115;
@@ -10010,10 +10011,6 @@ function makeOakUnderworld(){
     portalCamera.position.add(innerEye);
     portalCamera.updateProjectionMatrix();
     animate(t);
-    if(movie.active&&cam.position.z-entry.position.z<.16){
-      r.render(inside,portalCamera);
-      return true;
-    }
     r.getDrawingBufferSize(pixels);
     portalTarget.setSize(pixels.x,pixels.y);
     const previous=r.getRenderTarget();
@@ -10576,7 +10573,7 @@ function makeOakUnderworld(){
   function render(){
     const indoor=active(),parent=indoor&&!film?inside:scene;
     if(player.parent!==parent)parent.add(player);
-    if(doorway(movie.active?movie.time:atmos.time.value))return;
+    doorway(movie.active?movie.time:atmos.time.value);
     if(!indoor){r.render(scene,cam);return}
     animate(atmos.time.value);
     r.render(inside,cam);
@@ -10876,7 +10873,7 @@ const lightCinema=(()=>{
     c.shadowColor='#170d1a';c.shadowBlur=9;c.shadowOffsetY=3;
     c.font='bold 69px Georgia, serif';c.fillText('Magical Treehouse Village',512,172,951);
     c.fillStyle='#ffdb83';c.font='bold 48px "Songti SC", serif';c.fillText('魔法树屋村落',512,234);
-    c.fillStyle='#fff6dd';c.font='bold 29px Georgia, serif';c.fillText('An 8-Act Film · 2:24 · Four Seasons',512,290,790);
+    c.fillStyle='#fff6dd';c.font='bold 29px Georgia, serif';c.fillText('A 4-Act Film · 0:50 · Four Seasons',512,290,790);
     const gold=c.createLinearGradient(0,388,0,476);
     gold.addColorStop(0,'#fffad8');gold.addColorStop(1,'#efaa39');
     c.shadowColor='#ffab21';c.shadowBlur=26;c.shadowOffsetY=0;
@@ -13209,7 +13206,7 @@ function makeBridgeAndSkyLife(){
       let x=b.x+b.dx*f+2.6*sway*sin(a*.47);
       let y=b.y-b.fall*f+.42*sway*sin(a),z=b.z+b.dz*f+1.7*sway*cos(a*.65);
       if(movie.active&&t<18&&i%8===1){
-        x=18+2.4*sin(a);y=6*(1-f);z=14+2*cos(a*.65);
+        x=1+3.2*sin(a);y=8*(1-f);z=-5+2*cos(a*.65);
       }
       // A few copper leaves skim the near bank while the boat passes the piers.
       if(movie.active&&t>=76.25&&t<90&&i%16===0){
@@ -13235,7 +13232,7 @@ function makeBridgeAndSkyLife(){
     glints.visible=lanternLight.value>0;
     leaves.visible=!inTent&&!oakUnderworld.active()&&weights.w<1;
     if(leaves.visible)drift(t);
-    plumage.opacity=1-smooth(night,.4,.98);flock.visible=plumage.opacity>0;
+    plumage.opacity=1-smooth(night,.4,.98);flock.visible=!movie.active&&plumage.opacity>0;
     if(!flock.visible)return;
     plumage.color.setHex(0xffffff).lerp(rose,dusk*.68).multiplyScalar(1-.53*night);
     // Stagger the V on nested ellipses west of the oak, banking toward the centre.
@@ -14232,20 +14229,17 @@ function filmScore(acts,short=false){
   }
   const home=[38,57,64,66],grove=[43,54,59,62],minor=[35,54,57,62],open=[45,52,59,62];
   // Overlap bow changes and answer each harmony with a softer felt-piano echo.
-  const harmony=short?[[0,home],[5.38,grove],[9.86,minor],[15.41,grove],[19.27,open],[23.66,home]]:
-    [[0,home],[7,grove],[13,open],[18,home],[22,minor],[27,grove],[33,home],
-     [39,minor],[44,grove],[49,open],[55,home],[61,grove],[66,open],[72,minor],
-     [80,grove],[85,[42,52,58,61]],[88,minor],[93,home],[101,minor],[108,home],
-     [115,minor],[121,grove],[126,home],[130,minor],[135,grove],[136.9,open],[139.62,home]];
+  const harmony=[[0,home],[5.38,grove],[9.86,minor],[15.41,grove],[19.27,open],[23.66,home]];
+  if(!short)harmony.push([29,grove],[34,open],[38,minor],[42,grove],[44.8,open],[46.6,home]);
   harmony.forEach(([at,notes],i)=>{
     const span=(harmony[i+1]?.[0]??acts.at(-1).end)-at;
-    const quiet=!short&&at>=93&&at<126;
-    const swell=THREE.MathUtils.smoothstep(at,short?17:126,short?27:137);
+    const quiet=at>=34&&at<42;
+    const swell=THREE.MathUtils.smoothstep(at,short?17:40,short?27:47);
     if(i===harmony.length-1)notes=[38,57,62,66];
-    chord(at,'strings',notes,span+3.05,quiet?(at===108?.029:.021):.034+.015*swell);
+    chord(at,'strings',notes,span+3.05,quiet?.027:.034+.015*swell);
     chord(at+1.24+.31*Math.sin(i*2.17),'piano',notes.slice(1),span+1.64,quiet?.012:.018);
   });
-  if(short){
+  {
     const breath=[.55,1.34,.48,.85,1.53,.62,.54,1.39];
     chord(.06,'piano',home,5.9,.067);
     phrase(.28,'piano',theme.map(n=>n-12),breath,.068,-.12);
@@ -14258,64 +14252,21 @@ function filmScore(acts,short=false){
     phrase(20.86,'flute',theme,breath,.069,.19);
     phrase(19.2,'strings',[64,66,69,74],[3.8,2.2,1.8,3],.039,-.2);
     phrase(24.29,'piano',theme.slice(4).map(n=>n-12),[1.53,.62,.54,1.39],.045,-.12);
-    cues.push([11,7,0,'breeze',-.4,.032],[26.36,3.59,86,'bell',.33,.027]);
-  }else{
-  chord(.08,'piano',home,5.6,.061);
-  phrase(.84,'piano',[57,62,64,66],[.37,.83,.32,.68],.047,.08);
-  phrase(3.16,'flute',theme,[.71,1.93,.43,1.28,2.22,.82,.96,2.83],.093,.19);
-  chord(7.6,'piano',grove,5,.063);
-  chord(13.5,'piano',open,4,.065);
-  phrase(18.18,'piano',theme.map(n=>n-12),[.47,.98,.53,.49,1.3,.34,.49,1.5],.084,-.18);
-  chord(21.9,'piano',minor,4,.052);
-  phrase(26.56,'flute',theme.map(n=>n-3),[.35,.68,.33,1.21,.71,.72,1.41,1.88],.086,.24);
-  phrase(33.52,'flute',[69,74,76,78,76,74],[.92,1.44,.6,1.92,.71,1.75],.05,.19);
-  phrase(48.38,'flute',[74,73,69,64],[1.18,.66,1.37,2.4],.045,.19);
-  phrase(69.86,'flute',[76,74,73,71],[.79,1.01,.69,2.78],.054,.19);
-  phrase(106.95,'flute',theme.map(n=>n-12),[.88,1.96,.94,1.38,2.4,1.35,1.31,2.04],.047,.19);
-  phrase(124.54,'flute',theme.slice(0,4),[1.24,3.04,1.67,3.82],.052,.19);
-  phrase(16.45,'flute',[69,74,73,69],[1.15,1.68,.64,2.16],.039,.19);
-  phrase(36.4,'harp',[50,57,62,66,74,69,66,64],[.28,.31,.42,.66,1.02,.44,.66,1.42],.053,-.32);
-  phrase(36.7,'strings',[62,61,59,57,54],[1.56,1.41,2.11,.72,1.32],.056,.32);
-  phrase(43.2,'strings',[66,69,71,74,73,69,64],[1.1,.62,.63,1.68,1.24,.62,2.27],.081,.13);
-  phrase(44.8,'harp',theme.slice(0,3).map(n=>n-12),[.51,1.18,1.31],.041,-.43);
-  phrase(49.31,'strings',[62,61,57],[3.28,1.34,1.33],.055,.37);
-  phrase(51.82,'oboe',[64,69,71,73,74],[.74,1.73,.45,.67,1.42],.058,-.16);
-  phrase(53.5,'harp',[57,62,64,66,69,74,78,81],[.26,.27,.52,.25,.51,.51,1.05,1.78],.049,-.29);
-  phrase(56.72,'oboe',[69,66,64,62],[.87,1.27,.51,1.63],.052,-.21);
-  phrase(59.4,'flute',theme.map(n=>n+7),[1.43,1.52,.72,.71,2.25,.77,1.58,2.81],.078,.23);
-  phrase(66.17,'strings',[74,73,69],[1.81,1.39,2.14],.05,-.31);
-  phrase(70.13,'harp',[76,69,64],[.38,.57,1.2],.043,-.37);
-  phrase(87.17,'harp',[59,66,71],[.41,.28,.98],.049,.33);
-  chord(73,'piano',minor,6,.067);
-  phrase(75.1,'oboe',[66,71,73,74,78,74,73,71],[1.14,2.37,.89,1.14,2.61,.76,1.28,2.75],.091,-.16);
-  chord(88,'piano',minor,5,.06);
-  phrase(89.6,'oboe',[64,69,71,73,69,66],[1.5,1.18,.74,.88,1.24,1.65],.074,-.12);
-  phrase(100.62,'piano',theme.slice(0,4).map(n=>n-12),[.78,1.26,.42,1.62],.042,-.12);
-  chord(101.4,'piano',[47,54,62],5,.043);
-  phrase(103.1,'oboe',[66,62,59,57],[1.13,.61,1.71,2.12],.061,.11);
-  phrase(114.4,'piano',theme.slice(0,4).map(n=>n-12),[.79,1.43,.62,2.72],.048,-.12);
-  phrase(120.62,'harp',[59,62,66,69],[.56,1.17,1.74,1.2],.026,-.26);
-  chord(122.2,'piano',grove,4,.046);
-  phrase(125.68,'piano',theme.map(n=>n-12),[1.18,2.78,.92,1.95,3.16,1.14,2.36,2.62],.071,.08);
-  phrase(134.12,'flute',theme.slice(4),[2.69,1.11,1.39,4.45],.078,.19);
-  phrase(137.32,'harp',[57,62,66,69],[.51,.97,.46,1.46],.032,-.23);
-  phrase(136.42,'strings',[67,66,62],[1.43,1.66,2.17],.052,.31);
-  // Cable under tension, then the shorter pulls of the gallery hoist.
-  for(const t of [27.63,29.21,32.68,37.17,39.54,41.76,43.82])
-    cues.push([t,.32+.07*Math.sin(t),56+2*Math.sin(4*t),'creak',-.23,.047]);
-  cues.push([12.89,3.2,0,'rain',.22,.062],[65.64,4.19,74,'bell',-.36,.032],
-    [139.84,3.1,0,'rain',-.24,.024],[140.98,1.45,86,'harp',-.35,.028]);
-  cues.push([0,12,0,'rain',-.24,.034],[90,5.6,62,'bell',.4,.052],[140.53,3.47,86,'bell',-.33,.041],
-    [.84,.24,88,'harp',-.35,.056],[55.7,9,0,'breeze',-.4,.07],
-    [113.5,12.5,0,'fire',0,.115],[118.56,2.88,0,'pour',-.17,.061]);
-  for(const t of [114.29,116.83,117.04,121.68,124.93])
-    cues.push([t,.056+.021*Math.sin(t),0,'pop',.34*Math.sin(3*t),.16+.046*Math.cos(t)]);
-  cues.push([102.51,4.6,62,'bell',.32,.035]);
+    phrase(9.93,'piano',theme.slice(0,4).map(n=>n-12),[.51,1.4,.63,1.3],.039,-.11);
+    cues.push([11,7,0,'breeze',-.4,.032]);
+    if(short)cues.push([26.36,3.59,86,'bell',.33,.027]);
+    else{
+      phrase(27.8,'oboe',[66,71,73,74,78,74,73,71],breath,.057,-.16);
+      phrase(33.5,'harp',[57,62,64,66,69,74],[.26,.27,.52,.25,.51,1.05],.049,-.29);
+      phrase(36.4,'piano',theme.slice(0,4).map(n=>n-12),[.79,1.43,.62,2.72],.048,-.12);
+      phrase(40.5,'harp',[59,62,66,69],[.56,1.17,1.74,1.2],.038,-.26);
+      phrase(42.12,'flute',theme,breath,.069,.19);
+      cues.push([32,4.6,62,'bell',.32,.035],[38.5,5,0,'fire',0,.115],
+        [41.31,1.6,0,'pour',-.17,.061],[46.4,3.6,86,'bell',-.33,.041]);
+      for(const t of [38.94,40.35,40.47,43.04])
+        cues.push([t,.056+.021*Math.sin(t),0,'pop',.34*Math.sin(3*t),.16+.046*Math.cos(t)]);
+    }
   }
-  if(!short)cues.push([121.48,.29,93,'bell',.21,.031],[121.494,.17,100,'bell',.21,.013]);
-  // Reprise the opening fourth and leave 2.1 seconds for the final release.
-  if(short)phrase(9.93,'piano',theme.slice(0,4).map(n=>n-12),[.51,1.4,.63,1.3],.039,-.11);
-  else phrase(60.82,'piano',theme.map(n=>n-12),[.72,1.79,.68,1.24,2.12,.72,1.03,2],.038,-.11);
   chord(acts.at(-1).end-3.12,'piano',[50,57,62],3.1,.042);
   cues.sort((a,b)=>a[0]-b[0]);
   let bus,tap,room,hearthRoom,echo,next=0,origin;
@@ -14341,9 +14292,10 @@ function filmScore(acts,short=false){
     soft.frequency.value=1560;send.gain.value=.084;
     echo.connect(soft);soft.connect(send);send.connect(bus);
   }
-  function hush(){
+  function hush(release=.018){
     if(!bus)return;
-    bus.gain.setTargetAtTime(0,audioCtx.currentTime,.018);
+    bus.gain.cancelScheduledValues(audioCtx.currentTime);
+    bus.gain.setTargetAtTime(0,audioCtx.currentTime,release);
     bus=null;
   }
   function sound([at,duration,midi,voice,pan,level,arc=.52,previous=midi],time,speed){
@@ -14357,7 +14309,7 @@ function filmScore(acts,short=false){
     filter.type=midi?'lowpass':'bandpass';filter.Q.value=.46;
     filter.frequency.value=({rain:2180,bell:1600,fire:710,breeze:440,pour:1700,pop:3150,click:2350,strings:1310,harp:1940,piano:1040+6500*level,flute:2250,oboe:1930})[voice]||4100;
     filter.connect(env);env.connect(stereo);stereo.connect(bus);
-    if(at>=113.5&&at<126&&!midi)stereo.connect(hearthRoom);
+    if(at>=38.5&&at<43.5&&!midi)stereo.connect(hearthRoom);
     else if(midi&&voice!=='wood'){
       stereo.connect(room);
       if(wind||voice==='harp')stereo.connect(echo);
@@ -14385,7 +14337,7 @@ function filmScore(acts,short=false){
       filter.frequency.linearRampToValueAtTime(1430+210*touch,start+span*.74);
       filter.frequency.linearRampToValueAtTime(710,start+span);
     }
-    const peak=voice==='fire'&&time>=118.9&&time<121.2?level*.16:sustain?level:level*Math.exp(-7*Math.max(0,time-at)/duration);
+    const peak=voice==='fire'&&time>=41.5&&time<42.78?level*.16:sustain?level:level*Math.exp(-7*Math.max(0,time-at)/duration);
     env.gain.setValueAtTime(0,start);
     if(felt||wind||bow){
       env.gain.linearRampToValueAtTime(peak*(felt?.075:.12),start+.23*attack);
@@ -14394,7 +14346,7 @@ function filmScore(acts,short=false){
     env.gain.linearRampToValueAtTime(peak,start+attack);
     if(sustain){
       if(voice==='fire'){
-        for(const [beat,gain] of [[117.86,.8],[118.9,.16],[121.2,.16],[122.25,.8]]){
+        for(const [beat,gain] of [[40.92,.8],[41.5,.16],[42.78,.16],[43.36,.8]]){
           const offset=(beat-Math.max(at,time))/speed;
           if(offset>attack)env.gain.linearRampToValueAtTime(level*gain,start+offset);
         }
@@ -14493,9 +14445,9 @@ function filmScore(acts,short=false){
       sends(audioCtx,speed);
       origin=audioCtx.currentTime-time/speed;
       bus.gain.setTargetAtTime(.74,audioCtx.currentTime,.13);
-      // Let both stereo returns decay before the last captured video frame.
+      // Carry the strings under the last frame with a short release.
       const remaining=(acts.at(-1).end-time)/speed;
-      bus.gain.setTargetAtTime(0,audioCtx.currentTime+Math.max(0,remaining-2.1/speed),.36/speed);
+      bus.gain.setTargetAtTime(0,audioCtx.currentTime+Math.max(0,remaining-.65/speed),.15/speed);
       next=0;
       while(next<cues.length&&cues[next][0]<time-.04){
         const cue=cues[next++];
@@ -14553,25 +14505,17 @@ function breadPoint(out,u){
 }
 function VillageMovieDirector(){
   const smooth=THREE.MathUtils.smoothstep;
-  let duration=144,shortCut=false,playhead=0;
-  const acts=[
-    ['春晨 · 凝露风轮','Spring Dawn · The Dew Wheel','Brass vanes comb the mist for drops of dawn.','春晨','Dew',0,6.25,2],
-    ['春风 · 风车','Spring Morning · The Windmill','Four linen sails catch the morning breeze.','春风','Mill',.25,9.5,63],
-    ['叠舍 · 树冠人家','Summer Noon · The Bough-Nest Commons','A loaf goes door to door. Letters cross the rope bridges.','叠舍','Homes',1,13,120],
-    ['渡船 · 风潮天门','Summer Afternoon · Wind-Tide Sky-Ferries','The wind carries the letters through the Sky-Gate.','渡船','Ferry',1.25,15.5,173],
-    ['秋桥 · 红枫画舫','Autumn Golden Hour · Crimson Bridge & Skiff','Five ducks thread the boat’s silver wake.','秋桥','Skiff',2,17+25/60,203],
-    ['暮色 · 灯塔','Autumn Dusk · The Sky Beacon','A golden light guides the balloons home.','暮色','Beacon',2.35,18.25,211],
-    ['暖巢 · 树根秘境','Winter Snow · The Cozy Oak Underworld','Snow stills the mill. Beneath the roots, tea is waiting.','暖巢','Hearth',3,19+20/60,217],
-    ['灯火 · 四季长明','Winter Night · Lanterns & Crescent Moon','Warm lanterns rise above the sleeping village.','灯火','Moon',3,22.25,260]
-  ].map(([zh,title,caption,short,label,season,hour,sky],i)=>Object.freeze({start:i*18,end:(i+1)*18,zh,title,caption,short,label,season,hour,sky}));
-  Object.freeze(acts);
-  // Source windows keep the actors, moving props and lens on the same clock.
-  const shortScenes=[
-    [0,5.6,13],[3,19,28.5],[6,38,46.5],[8.5,60,67],[11,79,85],
-    [13.5,96,102],[16.5,108.85,113.5],[20,113.5,122.39],[22,126,144]
-  ];
-  const chapterTimes=[0,3,6,8.5,11,13.5,16.5,22,30];
-  const tableaux=acts.map((act,i)=>({...act,start:chapterTimes[i],end:chapterTimes[i+1]}));
+  let duration=50,shortCut=false,playhead=0;
+  const acts=Object.freeze([
+    [0,12,'春 · 樱雨秋千','Spring · Blossoms & Rope Swing','A shower of petals follows the swing.',0,9.5,63],
+    [12,24,'夏 · 树屋纸飞机','Summer · Treehouses & Paper Airplanes','Six paper planes take to the sky.',1,13,120],
+    [24,35,'秋 · 红枫画舫','Autumn · Lantern Boat & Waterfall','Five ducks race the lantern boat.',2,17.5,204],
+    [35,50,'冬 · 推门暖火','Winter · Open Door & Lantern Night','Snow on the doorstep, cocoa by the fire.',3,19,217]
+  ].map(([start,end,zh,title,caption,season,hour,sky])=>Object.freeze({
+    start,end,zh,title,caption,short:zh[0],label:title.split(' ')[0],season,hour,sky
+  })));
+  const tableaux=Object.freeze(acts.map((act,i)=>Object.freeze({...act,start:i*7.5,end:(i+1)*7.5,
+    hour:[6.75,13,17.5,22.25][i],sky:[9,120,204,260][i]})));
   const fullScore=filmScore(acts),shortScore=filmScore(tableaux,true);
   let score=fullScore;
   const curve=points=>new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
@@ -14579,62 +14523,32 @@ function VillageMovieDirector(){
   function shot(start,from,to,rows){
     return {start,from,to,eye:curve(rows.map(p=>p.slice(0,3))),aim:curve(rows.map(p=>p.slice(3)))};
   }
-  const wheel=millstream.source;
-  const crossingRow=d=>[crossing.x+d*crossing.dz,2.6,crossing.z-d*crossing.dx,37.4,2,13.6];
-  const shots=[
-    shot(0,50,48,[[61,48,110,-3,16,9],[53,42,96,-1,15,8]]),
-    // Orbit on the open river side, below the aqueduct.
-    shot(5,57,50,[
-      [6,3.9,2.4,0,1.38,0],[4.7,2.24,.71,0,1.16,0],
-      [3.76,1.72,-1,.15,1.16,0],[2.57,1.24,-1.09,.43,1.08,0]]),
-    shot(13,50,55,[[2.57,1.24,-1.09,.43,1.08,0],[3.79,.92,-.35,0,1.07,0],
-      [5.42,1.5,1.24,-.67,1.29,.32]]),
-    shot(18,49,45,[
-      [-8,10,45,-19,5,27],[-13,7,44,-19,5,27],[-20,4,43,-19,5,27]]),
-    shot(28.5,45,53,[[-20,4,43,-19,5,27],[-26,6,42,-19,5,27],[-33,11,39,-19,4,27]]),
-    shot(36,53,46,[
-      [10.56,8.82,7.1,8.94,7.71,.27],[11.8,10.86,9.48,9.16,10.55,.18],
-      [13.47,13.25,11.72,9.32,13.16,.01],[13.24,16.24,10.1,9.41,15.17,-.12],
-      [11.94,18.73,8.35,9.36,17.48,-.21]]),
-    shot(44,46,39,[[11.94,18.73,8.35,9.36,17.48,-.21],[11.24,18.69,7.42,9.32,17.44,-.34]]),
-    shot(46.6,39,43,[[11.72,11.43,2.15,11.09,10.81,-.31],[11.23,11.37,2.32,11,10.77,-.31]]),
-    shot(50,56,52,[[16,14,20,10.14,13.17,-1],[19,18,24,10.27,12.83,-1],
-      [24,21,20,14,16,-2],[29,24,11,25,22,-6],[33,25,0,31,24,-9.5]]),
-    // Track in the ferry's frame, dropping behind as it crosses the gate.
-    shot(54,53,52,[
-      [3.23,1.47,2.24, 0,1.31,0],[6,2.81,4, -.21,1.8,0],
-      [10,4,10, -1,3,0],[14,6,18, -6,4,0],
-      [17,6,24, -7,4,-1],[20,4,25, -2,3,-4],[23,3,24, 3,3,-6]]),
-    shot(72,48,41,[
-      [-4,8,32, -3,3,48],[.7,5.6,40, -1.32,3.3,49],[1.1,4.46,45.8, -1.32,3.48,49],
-      [1.26,3.93,46.9, -1.32,3.47,49],[1.66,3.75,47.35, -1.32,3.41,49]]),
-    // Waterline tracking offsets. The viaduct deck is 49 m above the boat.
-    shot(76.25,62,49,[
-      [9.1,3.1,2.13, -.47,1.8,.5],[7.9,1.83,1.86, -.35,.88,1.17],
-      [7.5,1.27,2.11, 0,.78,1.72],[7,1.16,1.89, .14,.74,1.47],
-      [6.53,.63,.71,0,.85,0]]),
-    shot(90,50,43,[crossingRow(-5),crossingRow(-1),crossingRow(3),[30,2.5,16, 37,2.7,14],[34,2.1,14.5, 37,2.2,14]]),
-    shot(96,55,51,[[18,5,37,10,4,29],[12,5.8,39,10,4,29],[7,7,38,10,3,29]]),
-    shot(102,46,37,[[34,1.9,14.4, 37,2.35,13.6],[35,1.8,15.4, 38.4,3,12.2],[36,2.23,16, 38.4,4.08,12.2]]),
-    shot(108,54,58,[
-      [6.95,1.59,-1.65,6.45,.68,-6.32],[6.71,1.06,-3.4,6.45,.62,-6.32],
-      [6.57,.81,-4.53,6.45,.59,-6.32],[6.45,.69,-5.03,6.45,.56,-6.8],
-      [6.45,.64,-6.03,6.45,.44,-7.58],[6.45,.64,-6.32,6.45,.39,-8.2575]]),
-    shot(113.5,58,51,[
-      [0,1.6,3.38, 0,1,-1.27],[0,1.6,2.89, 0,1,-1.76],[.32,1.56,2.37, -.81,1.12,-.63],
-      [.16,1.39,2.15, -.48,.99,-.51],[-.21,1.22,1.96, -.29,.94,-.55],
-      [-.31,1.27,1.98, -.17,.96,-.565]]),
-    shot(119.12,51,52,[[-.31,1.27,1.98, -.17,.96,-.565],[.11,1.25,1.98, .04,.94,-.46]]),
-    shot(122.39,52,41,[[.11,1.25,1.98, .04,.94,-.46],[-.12,1.19,1.3, .53,1,-.46],
-      [-.16,1.12,.65, 1.16,1.12,-.46]]),
-    shot(123.4,41,36,[[-.16,1.12,.65, 1.16,1.12,-.46],[.11,1.17,.51, 1.18,1.17,-.46]]),
-    // Rise with the lanterns, keeping the lit galleries in view.
-    shot(126,46,54,[
-      [15,15,26,8,13,0],[19,23,40,6,17,0],[23,34,64,3,21,0],
-      [18,46,92,0,24,0],[4,54,120,0,26,0]])
+  const vistas=[
+    shot(0,51,51,[[82,51,99,0,10,14],[77,49,96,0,10,14]]),
+    shot(7.5,51,51,[[77,49,96,0,10,14],[86,51,90,1,10,14]]),
+    shot(15,51,51,[[86,51,90,1,10,14],[84,54,92,1,10,14]]),
+    shot(22.5,51,51,[[84,54,92,1,10,14],[80,56,92,0,10,14]])
   ];
-  const ferryPath=curve([[33.7,23.07,-8.5],[34,24,-3],[31,26,8],[18,27,16],[1,24,22],[-14,23.6,26],[-29,24.6,31]]);
-  ferryPath.getLengths();
+  const shots=[
+    shot(0,53,50,[[82,51,99,0,10,14],[61,46,109,0,10,14],[36,42,114,-2,10,13]]),
+    shot(5.5,57,51,[[-5,4.9,3,1,3,-6],[-2,3.1,1,1,2,-6],[2,1.85,.2,1,1.6,-6]]),
+    shot(9,52,45,[[3,5,40,-3,2,35],[1,4.2,44,-3,2.6,38],[-1.9,3.75,48,-3,3,41]]),
+    shot(12,53,42,[[10.56,8.82,7.1,8.94,7.71,.27],[11.8,10.86,9.48,9.16,10.55,.18],
+      [13.47,13.25,11.72,9.32,13.16,.01],[13.24,16.24,10.1,9.41,15.17,-.12],
+      [11.94,18.73,8.35,9.36,17.48,-.21],[11.24,18.69,7.42,9.32,17.44,-.34]]),
+    shot(19,55,49,[[16,16,24,11,19,-2],[22,22,31,12,24,-4],[30,28,34,14,27,-6]]),
+    // Follow the boat in its own frame, just above the reservoir.
+    shot(24,62,51,[[8.4,3.1,5.3,.4,1.8,.5],[6.8,1.83,5.8,.6,.95,1.17],
+      [5.9,1.27,6.3,.9,.78,1.72],[4.1,1.16,7.7,1.1,.84,1.47],[2,.88,8.6,1.2,1.15,0]]),
+    shot(32,55,48,[[18,5,37,10,4,29],[12,5.8,39,10,4,29],[7,7,38,10,3,29]]),
+    shot(35,54,58,[[6.95,1.59,-1.65,6.45,.68,-6.32],[6.71,1.06,-3.4,6.45,.62,-6.32],
+      [6.57,.81,-4.53,6.45,.59,-6.32],[6.45,.69,-5.03,6.45,.56,-6.8],
+      [6.45,.64,-5.88,6.45,.39,-7.8175]]),
+    shot(38.5,58,53,[[0,1.6,3.38,0,1,-1.27],[0,1.6,2.89,0,1,-1.76],[.32,1.56,2.37,-.81,1.12,-.63],
+      [.16,1.39,2.15,-.48,.99,-.51],[-.21,1.22,1.96,-.29,.94,-.55],[.11,1.25,1.98,.04,.94,-.46]]),
+    shot(43.5,53,51,[[-4,5,18,-6.4,1,8.3],[1,13,30,-4,7,6],[13,27,60,0,11,6],
+      [28,40,87,0,12,9],[43,51,112,0,11,13]])
+  ];
   const ferry=new THREE.Vector3();
 
   const watch=document.createElement('button'),ui=document.createElement('dialog');
@@ -14643,11 +14557,11 @@ function VillageMovieDirector(){
   ui.id='cinema';ui.ariaLabel='Village film';
   ui.innerHTML=`<div id="chapter"><span></span><div></div><em></em></div>
     <div id="filmDock">
-      <input type="range" min="0" max="144" step=".01" aria-label="Film timeline">
+      <input type="range" min="0" max="50" step=".01" aria-label="Film timeline">
       <div class="chapters"></div>
       <div class="transport"><button autofocus>Pause</button><output></output>
       <button aria-label="Playback speed">1×</button><button>Record Clip</button>
-      <button aria-pressed="false">30s Short</button><button aria-pressed="true">2:24 Full</button>
+      <button aria-pressed="false">30s Short</button><button aria-pressed="true">50s Film</button>
       <button class="leave">Step Into World</button></div>
     </div>`;
   document.body.append(ui);
@@ -14667,104 +14581,63 @@ function VillageMovieDirector(){
   function compose(transition=false){
     const index=chapters.findLastIndex(a=>playhead>=a.start),act=chapters[index];
     const age=playhead-act.start;
-    time=playhead;
-    if(shortCut){
-      const k=shortScenes.findLastIndex(row=>playhead>=row[0]);
-      const [start,a,b]=shortScenes[k],end=shortScenes[k+1]?.[0]??duration;
-      const progress=(playhead-start)/(end-start);
-      // Carry the doorstep clock into the compressed tea-room shot.
-      const rate=(113.5-108.85)/3.5;
-      time=a+(b-a)*progress;
-      if(a===113.5)time+=(rate*(end-start)-(b-a))*progress*(1-progress)**2;
-    }
+    // Sample the existing actor cues independently of camera travel and the score.
+    if(shortCut)time=126+.6*playhead;
+    else if(playhead<12)time=playhead;
+    else if(playhead<19)time=36+1.5*age;
+    else if(playhead<24)time=46.5+(playhead-19);
+    else if(playhead<32)time=78+1.25*age;
+    else if(playhead<35)time=96+(playhead-32);
+    else if(playhead<38.5)time=108+age*5.5/3.5;
+    else if(playhead<43.5)time=113.5+(playhead-38.5)*1.8;
+    else time=126+(playhead-43.5);
     if(index!==chapter){
       chapter=index;lastSky=-Infinity;
       card.children[0].textContent='0'+(index+1)+' · '+act.zh;
       card.children[1].textContent=act.title;card.children[2].textContent=act.caption;
       labels.forEach((b,i)=>b.setAttribute('aria-current',String(i===index)));
     }
-    const opacity=(shortCut?0:(playing?smooth(age,0,.85):1)*(1-smooth(age,4,5.6))).toFixed(2);
+    const opacity=(shortCut?0:(playing?smooth(age,0,.85):1)*(1-smooth(age,2,3))).toFixed(2);
     if(opacity!==lastOpacity)card.style.opacity=lastOpacity=opacity;
     const progress=playhead.toFixed(transition?1:2);
     if(progress!==lastRange)range.value=lastRange=progress;
-    const stamp=Math.floor(playhead/60)+':'+String(Math.floor(playhead%60)).padStart(2,'0')+(shortCut?' / 0:30':' / 2:24');
+    const stamp=Math.floor(playhead/60)+':'+String(Math.floor(playhead%60)).padStart(2,'0')+(shortCut?' / 0:30':' / 0:50');
     if(readout.value!==stamp)readout.value=stamp;
-    let j=0;
-    while(j+1<shots.length&&shots[j+1].start<=time)j++;
-    const end=shots[j+1]?.start??144,s=shots[j];
-    const f=(time-s.start)/(end-s.start),u=smooth(f,0,1);
-    const frame=s.start===54?.91*smooth(time,54,69.6)+.09*f:s.start===36?2*breadTravel(time)-1:
-      s.start>=113.5&&s.start<126?u:.64*f+.36*u;
-    let path=s.eye.getUtoTmapping(frame);
-    // Match the portal camera's 2.4x world scale at the sill.
-    const sillSpeed=.28;
-    if(s.start===113.5){
-      const tangent=2.4*sillSpeed*(end-s.start)/s.eye.getLength();
-      path=s.eye.getUtoTmapping(u+tangent*f*(1-f)**2);
-    }
-    // Settle outside the entire arch until the hinge has cleared the opening.
-    if(s.start===108){
-      const approach=1-(1-Math.min(1,(time-108)/4))**2;
-      const v=Math.max(0,(time-112.16)/1.34);
-      const glide=.35-sillSpeed*1.34*(1-v)/s.eye.getLength();
-      path=s.eye.getUtoTmapping(.65*approach+glide*THREE.MathUtils.smootherstep(v,0,1));
-    }
+    const sequence=shortCut?vistas:shots;
+    const j=sequence.findLastIndex(s=>playhead>=s.start),s=sequence[j];
+    const end=sequence[j+1]?.start??duration;
+    const f=(playhead-s.start)/(end-s.start),u=smooth(f,0,1);
+    let frame=shortCut?u:.64*f+.36*u;
+    // Keep the lens outside the swinging leaf until the opening is clear.
+    if(s.start===35)frame=.65*(1-(1-Math.min(1,age/2.5))**2)+.35*smooth(age,2.5,3.5);
+    const path=s.eye.getUtoTmapping(frame);
     s.eye.getPoint(path,cam.position);
     s.aim.getPoint(path,aim);
-    if(s.start===108){
-      const latch=.14*smooth(time,108.25,109.56)*(1-smooth(time,109.72,111.21));
-      aim.x+=latch;
-      aim.y+=.04*smooth(time,109,110)*(1-smooth(time,110,112));
-    }
-    if(s.start===36||s.start===44){
-      const track=.68*smooth(time,36,37)*(1-smooth(time,44,45.8));
-      breadPoint(ferry,breadTravel(time));
-      ferry.y-=.46;
-      aim.lerp(ferry,track);
-    }
-    const hearth=time>=113.5&&time<126;
-    const indoor=hearth&&oakUnderworld.filmReady;
-    if(time>=109.7&&time<126&&!oakUnderworld.filmReady){
-      // Stay at the lit cedar door if the driver is still compiling.
+    const indoor=s.start===38.5&&oakUnderworld.filmReady;
+    oakUnderworld.setFilmIndoor(indoor);
+    oakUnderworld.setDoorOpen(s.start===35?smooth(age,.5,2.5):indoor?1:0);
+    if(indoor){cam.position.add(oakUnderworld.center);aim.add(oakUnderworld.center)}
+    else if(time>=109.7&&time<126&&!oakUnderworld.filmReady){
       cam.position.set(6.52,.94,-4.69);aim.set(6.45,.74,-6.32);
     }
-    oakUnderworld.setFilmIndoor(indoor);
-    if(indoor){cam.position.add(oakUnderworld.center);aim.add(oakUnderworld.center)}
-    if(s.start===5||s.start===13){
-      cam.position.add(wheel);aim.add(wheel);
-      if(s.start===5){
-        const follow=.29*smooth(time,5,6)*(1-smooth(time,6,8.7));
-        aim.y+=follow*Math.cos(.544*time);
-        aim.z-=follow*Math.sin(.544*time);
-      }
-    }
-    if(s.start===76.25){
+    if(s.start===24){
       skiffPosition(time,ferry,true);
       cam.position.add(ferry);aim.add(ferry);
     }
-    if(s.start===54){
-      ferryPath.getPointAt(frame,ferry);
-      cam.position.add(ferry);aim.add(ferry);
-    }
-    const lens=THREE.MathUtils.lerp(s.from,s.to,s.start===108?u:frame);
+    const lens=THREE.MathUtils.lerp(s.from,s.to,frame);
     cam.lookAt(aim);
     const fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(lens/2))*1.78/Math.min(2.39,cam.aspect)));
-    const near=s===shots[0]?2:.08;
+    const near=shortCut||s===shots[0]?2:.08;
     if(cam.fov!==fov||cam.near!==near){cam.fov=fov;cam.near=near;cam.updateProjectionMatrix()}
-    if(shortCut){
-      const blend=(a,b)=>smooth(playhead,a,b);
-      hour=6.75+6.25*blend(0,7)+5.25*blend(7,14)+4*blend(14,26);
-      sky=9+111*blend(0,7)+91*blend(7,14)+49*blend(14,26);
-      seasons.setFilmSeason(blend(3,7)+blend(9,11.5)+blend(14.5,16.5));
-    }else{
-      const next=chapters[index+1]||act,v=smooth(age,10.5,18);
-      hour=act.hour+(next.hour-act.hour)*v;sky=act.sky+(next.sky-act.sky)*v;
-      seasons.setFilmSeason(act.season+(next.season-act.season)*v);
-    }
+    const next=chapters[index+1]||act,blend=shortCut?smooth(age,3.5,7.5):0;
+    const night=shortCut?0:smooth(playhead,35,43.5);
+    hour=act.hour+(next.hour-act.hour)*blend+3.25*night;
+    sky=act.sky+(next.sky-act.sky)*blend+43*night;
+    seasons.setFilmSeason(act.season+(next.season-act.season)*blend);
     const warmth=1-smooth(sky,0,35)+smooth(sky,182,205)*(1-smooth(sky,205,220));
     const warm=(.085*warmth).toFixed(3);
     if(warm!==lastWarm)grade.style.setProperty('--warm',lastWarm=warm);
-    const glow=transition?1-smooth(Math.abs(playhead-(shortCut?22:126)),0,.36):0;
+    const glow=!shortCut?1-smooth(Math.abs(playhead-43.5),0,.36):0;
     const tint=glow?'rgba(255,175,88,'+(.21*glow).toFixed(2)+')':'transparent';
     if(tint!==lastDip)ui.style.backgroundColor=lastDip=tint;
     needsRender=true;
@@ -14815,7 +14688,7 @@ function VillageMovieDirector(){
     screening=document.createElement('dialog');
     screening.id='screening';screening.ariaLabel='Four Seasons of Ambrogio';
     screening.innerHTML=`<video playsinline controls preload="metadata"></video>
-      <div><button>Watch Live 3D Full Film (2:24)</button><button>Step Into World</button></div>`;
+      <div><button>Watch Live 3D Film (50s)</button><button>Step Into World</button></div>`;
     const [video,buttons]=screening.children;
     buttons.firstElementChild.onclick=()=>start('full');
     buttons.lastElementChild.onclick=closeScreening;
@@ -14835,8 +14708,8 @@ function VillageMovieDirector(){
     closeScreening();
     if(saved&&cut===undefined)return;
     if(recorder?.state==='recording')recorder.stop();
-    score.hush();
-    shortCut=cut==='short';duration=shortCut?30:144;
+    score.hush(.24);
+    shortCut=cut==='short';duration=shortCut?30:50;
     score=shortCut?shortScore:fullScore;
     chapters=shortCut?tableaux:acts;
     labels.forEach((b,i)=>{
@@ -14890,7 +14763,7 @@ function VillageMovieDirector(){
     if(!Number.isFinite(seconds))return;
     if(saved&&playing)playback(false);
     seek(seconds);
-    if(time>=108&&time<126&&!oakUnderworld.filmReady)await hearthWarmup;
+    if(time>=108&&time<126&&!oakUnderworld.filmReady){await hearthWarmup;if(saved)compose()}
     await new Promise(requestAnimationFrame);
   }
   function toggle(){if(saved||screening)stop();else start()}
@@ -15362,9 +15235,22 @@ const LivingVillageLife=(()=>{
     if(i%2===0)walk(person(moving,'vendor'),path,.75+i*.054,(.17*i+.54)%1);
   });
   const chase=lane([[-12.2,12.96],[-10.6,11.84],[-8.1,12.94],[-7.42,15.37],[-10,15.95],[-12.46,14.91]]);
-  for(let i=0;i<3;i++)walk(person(moving,'child'),chase,2.46,.14*i);
+  const children=[];
+  for(let i=0;i<3;i++){
+    const child=person(moving,'child');
+    walk(child,chase,2.46,.14*i);children.push(child);
+  }
   const dog=joint(moving),tail=joint(dog,0,.423,-.34);
   walk(dog,lane([[-18.15,7.51],[-15.8,7.91],[-14.6,6.8],[-14.63,4.37],[-16.2,3.76],[-18.23,3.85],[-19.03,5.35],[-18.89,6.62]]),1.78,0);
+  const runners=[dog,...children];
+  actions.push(t=>{
+    if(!movie.active||t<9||t>=12)return;
+    runners.forEach((o,i)=>{
+      const z=36+2.46*(t-9)-1.38*i,x=-3+.78*sin(1.75*i+.83*t);
+      o.position.set(x,ground(x,z)+.055*Math.abs(sin(8*t+i)),z);
+      o.rotation.y=.26*cos(1.75*i+.83*t);
+    });
+  });
   oval(dog,honey,0,.37,0,.365,.397,.84);
   oval(dog,honey,0,.589,.354,.422,.44,.41);
   oval(dog,linen,0,.53,.53,.275,.196,.21);
@@ -16857,8 +16743,11 @@ const LivingVillageLife=(()=>{
       for(const {part,origin,phase} of scenicBalloons){
         const u=THREE.MathUtils.smoothstep(.5-.5*cos(t*.079+phase*1.43),.045,.955);
         part.position.copy(origin);
-        if(movie.active&&phase===4&&t>=46&&t<54){
-          part.position.x+=2.7;part.position.y+=.58;part.position.z+=1;continue;
+        if(movie.active&&t>=36&&t<54){
+          part.position.y+=.58+.85*(t-36);
+          part.position.x+=2.7+.35*(t-36);
+          part.position.z+=1;
+          continue;
         }
         if(movie.active&&phase===4&&t>=54&&t<72){
           part.position.add(movie.ferry).sub(ferryBase);continue;
@@ -16874,7 +16763,7 @@ const LivingVillageLife=(()=>{
           if(phase===3){part.position.x+=7;part.position.y+=6;part.position.z-=9}
         }
         if(phase===2){part.position.x+=3*u;part.position.z+=5+6*u;part.position.y+=13*u}
-        if(phase===3&&movie.active&&t>=18&&t<54){part.position.x+=6;part.position.z+=12;continue}
+        if(phase===3&&movie.active&&t>=18&&t<36){part.position.x+=6;part.position.z+=12;continue}
         if(phase===3){part.position.x-=15*u;part.position.z+=1.7+11*u}
         if(phase===4){part.position.x+=2.7+3*u;part.position.z+=1+14*u;part.position.y+=.58}
         if(phase===5){part.position.x-=10*u;part.position.z+=26*u}
