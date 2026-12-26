@@ -69,3 +69,4 @@
 | 2026-12-24 22:49 | `manual` | `53db170` | **10.0%** | 90.0% | `2026-12-27 07:01:55` | 1.0% | Auto-Refinement Pass 2: Dreaming Film Director’s Critique — Pass 02 |
 | 2026-12-25 03:06 | `manual` | `79675ac` | **7.0%** | 93.0% | `2026-12-27 07:01:55` | 84.0% | Auto-Refinement Pass 3: Director’s Critique — Pass 03 |
 | 2026-12-25 03:13 | `manual` | `7b26949` | **5.0%** | 95.0% | `2026-12-27 07:01:55` | 71.0% | Auto-Refinement Pass 4: Director’s Critique |
+| 2026-12-26 16:47 | `manual` | `5fdcd63` | **87.0%** | 13.0% | `2027-01-02 06:58:57` | 44.0% | Less is More Pass 1: remove alchemy/diamond/chess/food-stand/kite-bird, crystal-clear fog 340-680, add Cliff Windmill, Oak Rope Swing, 6 Paper Airplanes, Sky-Beacon Tower, Firepit & lively Oak Underworld + setDoorOpen() |
