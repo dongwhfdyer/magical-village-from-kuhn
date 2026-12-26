@@ -71,3 +71,4 @@
 | 2026-12-25 03:13 | `manual` | `7b26949` | **5.0%** | 95.0% | `2026-12-27 07:01:55` | 71.0% | Auto-Refinement Pass 4: Director’s Critique |
 | 2026-12-26 16:47 | `manual` | `5fdcd63` | **87.0%** | 13.0% | `2027-01-02 06:58:57` | 44.0% | Less is More Pass 1: remove alchemy/diamond/chess/food-stand/kite-bird, crystal-clear fog 340-680, add Cliff Windmill, Oak Rope Swing, 6 Paper Airplanes, Sky-Beacon Tower, Firepit & lively Oak Underworld + setDoorOpen() |
 | 2026-12-26 17:01 | `manual` | `7d28fc6` | **85.0%** | 15.0% | `2027-01-02 06:58:57` | 30.0% | Pass 2: Directed crisp 50s 4-Act film (Spring/Summer/Autumn/Winter + opening Oak Hobbit-Door + lively Underworld hearth + 56-lantern finale) and crystal-clear 30s Grand View cut; verified 2/2 Playwright + 0 console errors |
+| 2026-12-26 22:26 | `pacer` | `2158e71` | **81.0%** | 19.0% | `2027-01-02 06:58:57` | 71.0% | [acct1] Overnight Polish Pass 1: Director’s Critique — Pass 01 |
