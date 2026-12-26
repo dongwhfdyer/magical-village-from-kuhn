@@ -46,7 +46,9 @@ def render_chunk(worker_id: int, start_frame: int, end_frame: int, frame_dir: st
         for idx in range(start_frame, end_frame):
             t = (idx / FPS)
             page.evaluate(
-                f"window.villageMovie.seek({t:.6f}); window.villageMovie.setHud && window.villageMovie.setHud(false);"
+                "async (t) => { await window.villageMovie.seek(t); "
+                "window.villageMovie.setHud && window.villageMovie.setHud(false); }",
+                t,
             )
             page.screenshot(path=str(out_dir / f"frame_{idx:04d}.jpg"), type="jpeg", quality=92)
             rendered += 1
