@@ -37,8 +37,14 @@ LOG_HEADER = """# Codex Weekly Usage & Quota Pacing Log
 """
 
 
-def find_latest_rate_limits() -> dict | None:
-    pattern = os.path.expanduser("~/.codex/sessions/**/*.jsonl")
+def resolve_codex_home(codex_home: str | None = None) -> Path:
+    raw = codex_home or os.environ.get("CODEX_HOME") or "~/.codex"
+    return Path(os.path.expanduser(raw))
+
+
+def find_latest_rate_limits(codex_home: str | None = None) -> dict | None:
+    home = resolve_codex_home(codex_home)
+    pattern = str(home / "sessions" / "**" / "*.jsonl")
     files = sorted(glob.glob(pattern, recursive=True), key=os.path.getmtime, reverse=True)
     best: dict | None = None
     best_ts = -1.0
@@ -82,15 +88,17 @@ def fmt_ts(epoch: int | float | None) -> str | None:
     return datetime.fromtimestamp(epoch, tz=TZ_SHANGHAI).strftime("%Y-%m-%d %H:%M:%S")
 
 
-def compute_status() -> dict:
+def compute_status(codex_home: str | None = None) -> dict:
     now = datetime.now(tz=TZ_SHANGHAI)
-    snap = find_latest_rate_limits()
+    home = resolve_codex_home(codex_home)
+    snap = find_latest_rate_limits(str(home))
     if not snap:
         return {
             "checked_at": now.strftime("%Y-%m-%d %H:%M:%S +08:00"),
+            "codex_home": str(home),
             "snapshot_found": False,
             "should_pace_run": False,
-            "reason": "No Codex rate_limits snapshot found in ~/.codex/sessions/.",
+            "reason": f"No Codex rate_limits snapshot found in {home / 'sessions'}.",
         }
 
     rl = snap["rate_limits"]
@@ -154,6 +162,7 @@ def compute_status() -> dict:
 
     return {
         "checked_at": now.strftime("%Y-%m-%d %H:%M:%S +08:00"),
+        "codex_home": str(home),
         "snapshot_found": True,
         "snapshot_at": snap_at_local,
         "plan_type": rl.get("plan_type"),
@@ -169,8 +178,8 @@ def compute_status() -> dict:
     }
 
 
-def append_log(source: str, commit: str, summary: str) -> dict:
-    status = compute_status()
+def append_log(source: str, commit: str, summary: str, codex_home: str | None = None, account: str | None = None) -> dict:
+    status = compute_status(codex_home)
     if not LOG_PATH.exists():
         LOG_PATH.write_text(LOG_HEADER, encoding="utf-8")
 
@@ -179,7 +188,8 @@ def append_log(source: str, commit: str, summary: str) -> dict:
     w_used = f"{status['weekly_used_pct']:.1f}%" if status.get("weekly_used_pct") is not None else "n/a"
     w_reset = status.get("weekly_resets_at") or "n/a"
     p_rem = f"{status['primary_remaining_pct']:.1f}%" if status.get("primary_remaining_pct") is not None else "n/a"
-    clean_summary = summary.replace("|", "/").replace("\n", " ").strip()
+    prefix = f"[{account}] " if account else ""
+    clean_summary = (prefix + summary).replace("|", "/").replace("\n", " ").strip()
     clean_commit = commit.strip() or "uncommitted"
 
     row = f"| {ts} | `{source}` | `{clean_commit}` | **{w_rem}** | {w_used} | `{w_reset}` | {p_rem} | {clean_summary} |\n"
@@ -190,6 +200,7 @@ def append_log(source: str, commit: str, summary: str) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check Codex quota status or log post-run remaining weekly quota.")
+    parser.add_argument("--codex-home", default=None, help="Optional CODEX_HOME directory override (defaults to $CODEX_HOME or ~/.codex).")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("status", help="Print JSON quota status and whether a pacing cycle should run.")
@@ -198,13 +209,14 @@ def main() -> int:
     log_p.add_argument("--source", choices=["daily", "pacer", "manual"], required=True)
     log_p.add_argument("--commit", default="pending")
     log_p.add_argument("--summary", required=True)
+    log_p.add_argument("--account", default=None, help="Optional account label (e.g. acct1, acct2).")
 
     args = parser.parse_args()
     if args.cmd == "status":
-        print(json.dumps(compute_status(), indent=2))
+        print(json.dumps(compute_status(args.codex_home), indent=2))
         return 0
     if args.cmd == "log":
-        res = append_log(args.source, args.commit, args.summary)
+        res = append_log(args.source, args.commit, args.summary, codex_home=args.codex_home, account=args.account)
         print(json.dumps(res, indent=2))
         return 0
     return 1

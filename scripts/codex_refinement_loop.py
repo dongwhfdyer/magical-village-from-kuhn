@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""Code-enforced autonomous Codex (gpt-6.3-astra) Visual Critic -> Constructor refinement loop.
+"""Code-enforced autonomous dual-account Codex (gpt-6.3-astra) Visual Critic -> Constructor loop.
 
 Hard code-level guarantees:
 1. MODEL LOCK: Always invokes `codex exec -m gpt-6.3-astra`.
-2. VISUAL INSPECTION GATE: Every single pass MUST capture a fresh 8-Act contact sheet JPEG
-   and pass it via `-i <sheet.jpg>` to BOTH the Visual Critic and the Master Constructor.
-3. ZERO QUOTA LEAKAGE: Asserts no prompt sent to Codex mentions quota/tokens/limits/deadlines.
-4. ZERO PREMATURE EXIT: Keeps refining until `now >= deadline` or `weekly_remaining_pct <= weekly_floor`
-   (and when weekly quota hits the floor, notifies you to switch accounts in Codex Account Switcher
-   and waits to resume on the next account!).
-5. AUTO-SLEEP ON 5H WINDOW: If `primary_remaining_pct < primary_floor` while weekly quota remains,
-   sleeps cleanly until `primary_resets_at + 60s` and automatically resumes.
-6. PLAYWRIGHT + ROLLBACK GATE: Runs pytest after every Constructor pass; retries auto-fix up to 2x;
-   reverts broken edits cleanly if still failing; commits, logs quota, and pushes every verified pass.
+2. VISUAL INSPECTION GATE: Every single pass MUST capture a fresh 8-panel 50s+30s contact sheet
+   JPEG and pass it via `-i <sheet.jpg>` to BOTH the Visual Critic and the Master Constructor.
+3. ZERO QUOTA LEAKAGE: Asserts no prompt sent to Codex mentions quota/tokens/limits/deadlines/accounts.
+4. DUAL-ACCOUNT CODEX_HOME PING-PONG: Manages multiple official `CODEX_HOME` profiles
+   (e.g. `acct1:~/.codex,acct2:~/.codex-acct2`). Automatically switches to the other account the
+   moment one hits its 5-hour burst window, and never stops before `--deadline` until EVERY
+   logged-in account reaches `weekly_remaining_pct <= --weekly-floor`.
+5. AUTO-SLEEP ON 5H WINDOW: If all logged-in accounts with weekly remaining are temporarily below
+   `--primary-floor`, sleeps cleanly in <=10m chunks toward the earliest `primary_resets_at + 65s`
+   and automatically resumes.
+6. PLAYWRIGHT + ROLLBACK + WATCHDOG GATE: 25-min per-call subprocess timeout; runs pytest + 8-panel
+   film capture after every Constructor pass; retries auto-fix up to 2x; reverts broken edits
+   cleanly if still failing; commits, logs quota with account tag, and pushes every verified pass.
+7. FINAL 30FPS MP4 RENDER: When the overnight run completes, automatically re-renders both silky
+   30fps MP4s (`village-film-30s.mp4` + Desktop 30s & 50s copies) and pushes to GitHub Pages.
 """
 from __future__ import annotations
 
@@ -20,9 +25,11 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -31,35 +38,35 @@ PYTHON_PW = "/Users/kuhn/miniforge3/bin/python"
 NODE_BIN = "/Users/kuhn/.nvm/versions/node/v22.22.0/bin"
 MODEL = "gpt-6.3-astra"
 TZ_CN = timezone(timedelta(hours=8))
+CODEX_TIMEOUT_S = 1500  # 25 min watchdog per Codex call
 
-FORBIDDEN_PROMPT_WORDS = ("quota", "token", "burn", "usage limit", "weekly remaining", "deadline", "account switch")
+FORBIDDEN_PROMPT_WORDS = (
+    "quota",
+    "token",
+    "burn",
+    "usage limit",
+    "weekly remaining",
+    "deadline",
+    "account switch",
+)
 
-CRITIC_PROMPT = """You are the Dreaming Film Director, Cinematographer & Composer reviewing the attached 8-Act contact sheet (`sheet.jpg`) and `Explore Ambrogio.html` for our Four-Seasons *《清明上河图》*-quality Magical Treehouse Village film.
+CRITIC_PROMPT = """You are the Dreaming Film Director, Cinematographer & Composer reviewing the attached 8-panel contact sheet (`sheet.jpg`, showing our 50s 4-Act Film and 30s Grand View Short Cut) and `Explore Ambrogio.html` for our *《清明上河图》*-quality Magical Treehouse Village.
 
-### TOP-PRIORITY ARTISTIC MANDATES (REVOLUTIONARY CINEMA-LEVEL FILM — ANCIENT, MYSTICAL, PLAYFUL & CONCRETE!)
-Our North Star is a **cinema-level visual masterpiece short film** (both the 2:24 Full Film and the 30s Short Cut) with NO forced plot — everyone falls in love with it purely because of the **breathtaking cinematography and the ancient, mystical, playful, ingenious concrete design of the magical world**:
+### TOP-PRIORITY ARTISTIC MANDATES ("LESS IS MORE — BEAUTIFUL, COZY, FUN & 1-SECOND UNDERSTANDABLE")
+Our North Star is a **breathtaking Studio Ghibli / *《清明上河图》*-quality miniature floating treehouse village** where every element is instantly understandable, warm, playful, and handcrafted (~80% focus on the 50s 4-Act Film and 30s Grand View Short Cut):
 
-1. **REVOLUTIONIZE THE FILM WITH RICH DIVERSITY OF ANCIENT, MYSTICAL, FUN CONCRETE WONDERS (CUT ORDINARY/MUNDANE SCENES!):**
-   - **EMBRACE DIVERSITY (NEVER OVER-MAGNIFY ONE SINGLE PART):** Weave a rich, balanced, diverse tapestry of magical vignettes across the whole floating island — seamless **Four Seasons changing**, the **lantern boat/skiff & ducks** on the alpine reservoir, **Hot-Air Balloon Sky-Ferries**, **lived-in Treehouses & Bough-Nest Commons**, AND **brand-new diverse ancient mystical wonders**!
-   - **REPLACE ORDINARY SCENES IN THE FILM:** Do **NOT** feature the ordinary pavilion/chess(Go) scene or ordinary food stands in the movie! Replace them with **diverse, ancient, mystical, playful, concrete magical craft**: e.g., an **Ancient Brass Orrery & Cloud-Bottling Alchemist Cart** (spinning concentric brass rings, glowing captured-starlight glass flasks, ancient carved stone rune plinths), **levitating sky-mail crystal lanterns**, and **mossy clockwork dew-wheels & kinetic brass wind-vanes** — tactile, ancient, mystical, and joyful, NEVER dull or ordinary!
-2. **ANIMATED OAK UNDERWORLD DOOR-OPENING TRANSITION (MUST BE UNMISTAKABLE!):**
-   - Clear any obstructing stone lantern/prop directly in front of the round cedar Oak Underworld hobbit-door at `(6.45, 0, -6.32)`!
-   - In Act VII, **animate the round cedar hobbit-door smoothly swinging OPEN on its hinges** (spilling a warm golden light beam & drifting hearth embers out into the snow) right as the camera glides smoothly **straight THROUGH the open doorway** into the Cozy Oak Underworld — so viewers viscerally feel entering the hidden tree-root sanctuary!
-3. **GUARDIAN ANGEL BIRD (PATRONUS SWALLOW — SEE ATTACHED REFERENCE IMAGE!):**
-   - Launch the luminous silver-cyan Guardian Angel swallow **directly from the glowing heart of the village** (rising from the village square / Great Oak roots, curving up past the glowing Bough-Nest Commons & treehouses, and ascending gracefully high into the starry lantern night sky — NEVER spawning randomly from the outer sky!).
-   - Match and elevate the **iconic glowing crescent-winged, long-forked-tail, sparkling cyan stardust ribbon beauty** shown in the reference image in BOTH the 30.0s Short Cut and the 2:24 Full Film!
-4. **TRUE 360-DEGREE INTRICATE WORLD BEAUTY (FRONT, BACK, EAST, WEST & HIGH AERIAL):**
-   - Dress **all 360 degrees of the island and Great Oak** (bare north/west/east rims, cottage/treehouse backs, and outer faceted ridges visible in the aerial reference image) with rear treehouse balconies, warm amber lanterns, terraced stone/timber lookout paths, alpine cedar groves, hanging roots & wisteria curtains, and softer painterly mountain ridges.
-   - Keep **one continuous, silky-smooth Ghibli soundtrack**, smooth seasonal transitions, zero flickering/z-fighting, warm-brown Great Oak bark at night (never blue!), serene Sky-Gate (NO dragon!), grounded pillars, and hero Village Cinema Marquee at `(-2.6, 3.8)`.
-
-### ONGOING ARTISTIC NORTH STAR (~80% MOVIE FOCUS)
-- **Cinematography & How to Shoot the Movie (#1):** True Studio Ghibli / *《清明上河图》* camera language (parallax, rule-of-thirds, smooth speed-ramps, dramatic vertical oak crane reveals, intimate human micro-story close-ups across `A → B → C → D → A`).
-- **Lush Joe Hisaishi / Ghibli Film Score:** Warm felt-piano chords with lush stereo reverb, expressive legato flute/oboe melodies with soft vibrato, warm bowed string swells, delicate harp arpeggios — zero harsh or repetitive synth beeps!
-- **On-Camera Visual Craft:** Rich warm-brown Great Oak bark (never cold blue at night!), serene Sky-Gate (NO dragon!), clean hero Village Cinema Marquee at `(-2.6, 3.8)`, and vivid living residents across Bough-Nest Commons, treehouses, bridge, and Oak Underworld.
+1. **STRICT EXCLUSIONS (NEVER RE-ADD THESE!):**
+   - NEVER add back any dragon, alchemy/chemistry stand, floating diamond/crystal table, pavilion chess/Go elders, plain food stands, gloomy silent old folks, or the stiff sharp-edged kite-bird in either film (keep the interactive player `Patronus` spell button intact).
+2. **CRYSTAL-CLEAR GRAND VIEW (ZERO MILKY FOG):**
+   - Keep distance fog pushed far behind the floating island (`near >= 340, far >= 680`) so zooming out or filming the wide diorama looks crisp, vibrant, and miniature-sharp across all four seasons.
+3. **ELEVATE THE 5 COZY-MAGICAL WONDERS & LIVING VILLAGERS:**
+   - Make every on-camera moment joyful and alive: the cream-sail wooden **Cliff Windmill**, swaying **Oak-Branch Rope Swing** with blossoms, **6 White Paper Airplanes** gliding between treehouses, warm **Cliff Sky-Beacon Tower**, **Cozy Stone Firepit** gathering, lively smiling young friends pouring tea inside the **Oak Underworld** (revealed through the unobstructed smoothly-opening round cedar hobbit-door), waving neighbors in treehouses & Bough-Nest Commons, rowing boat & swimming ducks on the alpine river, and the 56-lantern winter finale.
+4. **TRUE 360-DEGREE HANDCRAFTED BEAUTY & CINEMA-LEVEL FILM CRAFT:**
+   - Refine architectural richness, handcrafted textures, lighting contrast, water reflections, foliage silhouettes, warm-brown Great Oak bark at night (never cold blue!), smooth camera parallax/pacing, seamless seasonal color grading, and the lush continuous Ghibli soundtrack — zero flickering, zero z-fighting, zero clipping.
 
 LOOK CLOSELY AT EVERY PANEL IN `sheet.jpg` AND INSPECT `Explore Ambrogio.html`:
-1. Write a concise, ruthless critique checking the **4 Top-Priority User Mandates** first, then **(a) Cinematography, (b) Film Music, and (c) On-Camera Craft**.
-2. Produce a **concrete, surgical 4-to-5 item Construction Plan** for the Master Constructor (prioritizing any unresolved Top-Priority Mandates above before general polish!).
+1. Write a concise, ruthless visual critique covering **(a) Cinematography & Pacing (50s + 30s)**, **(b) Craft, Textures & Lighting of the 5 Cozy Wonders + 360° Island**, and **(c) Living Characters & Continuous Ghibli Score**.
+2. Produce a **concrete, surgical 4-to-5 item Construction Plan** for the Master Constructor that will create a visibly richer, more beautiful, more magical upgrade on camera.
 3. Keep all invariants intact (single-file `Explore Ambrogio.html`, preserve `const data=decodeBase64('...')`, `onresize=resize;resize();`, all 5 billboards/URLs, Supabase & multiplayer contracts, mobile virtual analog joystick, and zero dragon).
 
 Output ONLY the concise critique and numbered 4-5 item Construction Plan in Markdown.
@@ -67,7 +74,7 @@ Output ONLY the concise critique and numbered 4-5 item Construction Plan in Mark
 
 CONSTRUCTOR_TEMPLATE = """You are the Master Constructor working on `/Users/kuhn/Documents/code2/ambrogio_magical_village/Explore Ambrogio.html`.
 
-Look closely at the attached 8-Act contact sheet (`sheet.jpg`) showing the current rendered film frames, and execute the Film Director & Art Critic's surgical Construction Plan below to visibly elevate the beauty, living detail density, and cinematic craft of our Four-Seasons *《清明上河图》*-quality film and world:
+Look closely at the attached 8-panel contact sheet (`sheet.jpg`) showing our current 50s 4-Act Film & 30s Grand View Short Cut, and execute the Film Director & Art Critic's surgical Construction Plan below to visibly elevate the beauty, cozy living craft, lighting, and cinematic polish of our *《清明上河图》*-quality world and films:
 
 ---
 {critique}
@@ -76,17 +83,18 @@ Look closely at the attached 8-Act contact sheet (`sheet.jpg`) showing the curre
 ### Hard Invariants (MUST NEVER BREAK)
 1. Single-file self-contained `Explore Ambrogio.html`.
 2. NEVER modify `const data=decodeBase64('...')`, `onresize=resize;resize();`, or any Supabase/multiplayer/billboard URLs or contracts.
-3. NEVER add a dragon (the Sky-Gate must remain serene and empty of any dragon).
-4. Preserve the mobile 360° virtual analog joystick (`aria-label="Walk forward"`, `>= 44x44` inside bottom 104px).
-5. Ensure ALL helper functions are in scope and all shared state is declared before `draw()` (zero TDZ errors).
-6. Verify ALL 289 half-second camera samples (`t = 0..144`), Act VII indoor clearance (`113.5–126s`), `node --check` on all inline `<script>` blocks, and `git diff --check` (do NOT run pytest/Chrome in sandbox — the verification harness runs Playwright immediately after you finish).
+3. NEVER re-add a dragon, alchemy/chemistry stand, floating diamond/crystal box, chess/Go elders, plain food stands, or stiff kite-bird in either film.
+4. Keep Grand View fog pushed far behind the floating island (`near >= 340, far >= 680`), warm-brown Great Oak bark at night, and unobstructed smoothly-opening round cedar Oak Underworld hobbit-door (`oakUnderworld.setDoorOpen`).
+5. Preserve the mobile 360° virtual analog joystick (`aria-label="Walk forward"`, `>= 44x44` inside bottom 104px) and walkable dam crest `(73, 32)`.
+6. Ensure ALL helper functions are in scope and all shared state is declared before `draw()` (zero TDZ errors).
+7. Verify `node --check` on all inline `<script>` blocks, finite collision-free camera samples across both the 50s film (`0..50s`) and 30s short cut (`0..30s`), and `git diff --check` (do NOT run pytest/Chrome in sandbox — the harness runs Playwright immediately after you finish).
 
 Report a concise summary of the visual upgrades implemented and verification passed.
 """
 
 FIX_TEMPLATE = """You are the Master Constructor fixing a regression in `/Users/kuhn/Documents/code2/ambrogio_magical_village/Explore Ambrogio.html`.
 
-Your last edit caused Playwright verification (`tests/test_world.py` / `tests/test_phone.py` / film capture) to fail with this exact error:
+Your last edit caused Playwright verification (`tests/test_world.py` / `tests/test_phone.py` / 8-panel film capture) to fail with this exact error:
 
 ```
 {error}
@@ -96,9 +104,32 @@ Inspect the cause, fix it cleanly while preserving the visual upgrades you just 
 """
 
 
-def codex_env() -> dict[str, str]:
+@dataclass
+class AccountProfile:
+    name: str
+    codex_home: Path
+
+
+def parse_accounts(spec: str) -> list[AccountProfile]:
+    accounts: list[AccountProfile] = []
+    for item in spec.split(","):
+        item = item.strip()
+        if not item:
+            continue
+        if ":" in item:
+            name, path_str = item.split(":", 1)
+        else:
+            name, path_str = f"acct{len(accounts) + 1}", item
+        accounts.append(AccountProfile(name=name.strip(), codex_home=Path(os.path.expanduser(path_str.strip()))))
+    if not accounts:
+        accounts.append(AccountProfile(name="acct1", codex_home=Path(os.path.expanduser("~/.codex"))))
+    return accounts
+
+
+def codex_env(codex_home: Path) -> dict[str, str]:
     env = os.environ.copy()
     env["PATH"] = f"{NODE_BIN}:{env.get('PATH', '')}"
+    env["CODEX_HOME"] = str(codex_home)
     return env
 
 
@@ -109,9 +140,24 @@ def assert_no_quota_leak(text: str) -> None:
             raise AssertionError(f"Refusing to send Codex prompt containing forbidden term: {word!r}")
 
 
-def get_quota() -> dict:
+def is_account_logged_in(acct: AccountProfile) -> bool:
+    if not acct.codex_home.exists():
+        return False
+    proc = subprocess.run(
+        ["codex", "login", "status"],
+        cwd=ROOT,
+        env=codex_env(acct.codex_home),
+        text=True,
+        capture_output=True,
+        timeout=30,
+    )
+    out = (proc.stdout or "") + " " + (proc.stderr or "")
+    return proc.returncode == 0 and "logged in" in out.lower()
+
+
+def get_quota(acct: AccountProfile) -> dict:
     out = subprocess.check_output(
-        [sys.executable, str(ROOT / "scripts/codex_quota.py"), "status"],
+        [sys.executable, str(ROOT / "scripts/codex_quota.py"), "--codex-home", str(acct.codex_home), "status"],
         cwd=ROOT,
         text=True,
     )
@@ -138,7 +184,13 @@ def parse_cn_time(ts: str | None) -> datetime | None:
     return None
 
 
-def run_codex(prompt: str, sandbox: str, image_path: Path | None = None, out_file: Path | None = None) -> tuple[int, str]:
+def run_codex(
+    acct: AccountProfile,
+    prompt: str,
+    sandbox: str,
+    image_path: Path | None = None,
+    out_file: Path | None = None,
+) -> tuple[int, str]:
     assert_no_quota_leak(prompt)
     cmd = [
         "codex", "exec",
@@ -151,23 +203,26 @@ def run_codex(prompt: str, sandbox: str, image_path: Path | None = None, out_fil
         if not image_path.exists() or image_path.stat().st_size < 30_000:
             raise RuntimeError(f"Visual Gate Violation: missing or invalid image {image_path}")
         cmd.extend(["-i", str(image_path)])
-        ref_img = Path("/tmp/ambrogio_refinement_loop/bird_360_ref.jpg")
-        if ref_img.exists() and ref_img.stat().st_size > 10_000:
-            cmd.extend(["-i", str(ref_img)])
     if out_file is not None:
         cmd.extend(["-o", str(out_file)])
     cmd.append("-")
 
-    proc = subprocess.run(
-        cmd,
-        input=prompt,
-        text=True,
-        capture_output=True,
-        cwd=ROOT,
-        env=codex_env(),
-    )
-    combined = (proc.stdout or "") + "\n" + (proc.stderr or "")
-    return proc.returncode, combined
+    try:
+        proc = subprocess.run(
+            cmd,
+            input=prompt,
+            text=True,
+            capture_output=True,
+            cwd=ROOT,
+            env=codex_env(acct.codex_home),
+            timeout=CODEX_TIMEOUT_S,
+        )
+        combined = (proc.stdout or "") + "\n" + (proc.stderr or "")
+        return proc.returncode, combined
+    except subprocess.TimeoutExpired as exc:
+        out_s = (exc.stdout.decode(errors="ignore") if isinstance(exc.stdout, bytes) else (exc.stdout or ""))
+        err_s = (exc.stderr.decode(errors="ignore") if isinstance(exc.stderr, bytes) else (exc.stderr or ""))
+        return 124, f"TIMEOUT after {CODEX_TIMEOUT_S}s\n{out_s}\n{err_s}"
 
 
 def run_playwright_gate(run_dir: Path) -> tuple[bool, str]:
@@ -180,7 +235,6 @@ def run_playwright_gate(run_dir: Path) -> tuple[bool, str]:
     out = (proc.stdout or "") + "\n" + (proc.stderr or "")
     if proc.returncode != 0:
         return False, out
-    # Also verify all 8 Film Acts render with 0 runtime/console errors before committing.
     verify_dir = run_dir / "_verify_film"
     proc2 = subprocess.run(
         [PYTHON_PW, str(ROOT / "scripts/capture_film_sheet.py"), "--out-dir", str(verify_dir), "--sheet", str(verify_dir / "sheet.jpg")],
@@ -209,35 +263,53 @@ def capture_sheet(run_dir: Path, pass_idx: int) -> Path:
     return sheet
 
 
-def commit_log_push(pass_idx: int, summary: str) -> None:
+def commit_log_push(acct: AccountProfile, pass_idx: int, summary: str) -> None:
     diff_check = subprocess.run(["git", "diff", "--quiet", "Explore Ambrogio.html"], cwd=ROOT)
     if diff_check.returncode == 0:
-        print(f"[Pass {pass_idx}] No changes in Explore Ambrogio.html; skipping commit.")
+        print(f"[Pass {pass_idx} | {acct.name}] No changes in Explore Ambrogio.html; skipping commit.")
         return
     subprocess.run(["git", "add", "Explore Ambrogio.html"], cwd=ROOT, check=True)
     subprocess.run(
-        ["git", "commit", "-m", f"Auto-Refinement Pass {pass_idx}: {summary[:72]}"],
+        ["git", "commit", "-m", f"Overnight Polish Pass {pass_idx} ({acct.name}): {summary[:64]}"],
         cwd=ROOT,
         check=True,
     )
     short_ref = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, text=True).strip()
     subprocess.run(
         [
-            sys.executable, str(ROOT / "scripts/codex_quota.py"), "log",
-            "--source", "manual",
+            sys.executable, str(ROOT / "scripts/codex_quota.py"),
+            "--codex-home", str(acct.codex_home),
+            "log",
+            "--source", "pacer",
+            "--account", acct.name,
             "--commit", short_ref,
-            "--summary", f"Auto-Refinement Pass {pass_idx}: {summary[:140]}",
+            "--summary", f"Overnight Polish Pass {pass_idx}: {summary[:130]}",
         ],
         cwd=ROOT,
         check=True,
     )
     subprocess.run(["git", "add", "codex-usage-log.md"], cwd=ROOT, check=True)
-    subprocess.run(["git", "commit", "-m", f"Log Auto-Refinement Pass {pass_idx} Codex quota"], cwd=ROOT, check=True)
+    subprocess.run(["git", "commit", "-m", f"Log Overnight Pass {pass_idx} ({acct.name}) Codex quota"], cwd=ROOT, check=True)
     push = subprocess.run(["git", "push", "origin", "main"], cwd=ROOT, text=True, capture_output=True)
     if push.returncode != 0:
-        print(f"[Pass {pass_idx}] Warning: git push failed (will retry next pass): {push.stderr.strip()}")
+        print(f"[Pass {pass_idx} | {acct.name}] Warning: git push failed (will retry next pass): {push.stderr.strip()}")
     else:
-        print(f"[Pass {pass_idx}] Committed ({short_ref}), logged quota, and pushed to origin/main.")
+        print(f"[Pass {pass_idx} | {acct.name}] Committed ({short_ref}), logged quota, and pushed to origin/main.")
+
+
+def render_final_mp4s_and_push() -> None:
+    print("\n=== Finalizing Overnight Run: Rendering Fresh 30fps 30s & 50s MP4s ===", flush=True)
+    r1 = subprocess.run([PYTHON_PW, "-u", str(ROOT / "scripts/render_short_mp4.py")], cwd=ROOT)
+    if r1.returncode == 0:
+        shutil.copy2(ROOT / "village-film-30s.mp4", Path("/Users/kuhn/Desktop/Magical_Treehouse_Village_30s.mp4"))
+    r2 = subprocess.run([PYTHON_PW, "-u", str(ROOT / "scripts/render_full_mp4.py")], cwd=ROOT)
+    if r1.returncode == 0:
+        subprocess.run(["git", "add", "village-film-30s.mp4"], cwd=ROOT, check=False)
+        diff_q = subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=ROOT)
+        if diff_q.returncode != 0:
+            subprocess.run(["git", "commit", "-m", "Render final overnight 30fps village-film-30s.mp4"], cwd=ROOT, check=False)
+            subprocess.run(["git", "push", "origin", "main"], cwd=ROOT, check=False)
+    print(f"Final MP4 render status: 30s_rc={r1.returncode}, 50s_rc={r2.returncode}", flush=True)
 
 
 def extract_first_bullet(text: str) -> str:
@@ -248,19 +320,78 @@ def extract_first_bullet(text: str) -> str:
     return "Visual film & world craft refinement"
 
 
+def choose_account(
+    accounts: list[AccountProfile],
+    weekly_floor: float,
+    primary_floor: float,
+) -> tuple[AccountProfile | None, list[dict], bool, datetime | None]:
+    """Inspect all accounts and select the best ready account for ping-pong execution.
+
+    Returns:
+      (chosen_account_or_None, statuses, any_weekly_left_on_logged_in, earliest_5h_reset)
+    """
+    statuses: list[dict] = []
+    ready: list[tuple[float, float, AccountProfile]] = []
+    any_weekly_left = False
+    earliest_reset: datetime | None = None
+
+    for acct in accounts:
+        logged_in = is_account_logged_in(acct)
+        q = get_quota(acct) if logged_in else {"snapshot_found": False}
+        w_rem = q.get("weekly_remaining_pct")
+        p_rem = q.get("primary_remaining_pct")
+        reset_dt = parse_cn_time(q.get("primary_resets_at"))
+
+        # Freshly logged-in account with no session yet -> treat as 100% ready!
+        eff_w = 100.0 if (logged_in and w_rem is None) else w_rem
+        eff_p = 100.0 if (logged_in and p_rem is None) else p_rem
+
+        statuses.append({
+            "name": acct.name,
+            "codex_home": str(acct.codex_home),
+            "logged_in": logged_in,
+            "weekly_remaining_pct": w_rem,
+            "primary_remaining_pct": p_rem,
+            "primary_resets_at": q.get("primary_resets_at"),
+        })
+
+        if not logged_in:
+            continue
+
+        if eff_w is not None and eff_w > weekly_floor:
+            any_weekly_left = True
+            if eff_p is not None and eff_p >= primary_floor:
+                ready.append((eff_p, eff_w, acct))
+            elif reset_dt is not None:
+                if earliest_reset is None or reset_dt < earliest_reset:
+                    earliest_reset = reset_dt
+
+    if ready:
+        # Prefer the account with the highest 5h burst headroom (smooth ping-pong!)
+        ready.sort(key=lambda x: (x[0], x[1]), reverse=True)
+        return ready[0][2], statuses, any_weekly_left, earliest_reset
+    return None, statuses, any_weekly_left, earliest_reset
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Code-enforced Codex Visual Critic -> Constructor refinement loop.")
+    parser = argparse.ArgumentParser(description="Code-enforced dual-account Codex Visual Critic -> Constructor loop.")
+    parser.add_argument(
+        "--accounts",
+        type=str,
+        default="acct1:~/.codex,acct2:~/.codex-acct2",
+        help="Comma-separated name:CODEX_HOME pairs.",
+    )
     parser.add_argument("--hours", type=float, default=12.0, help="Run duration in hours if --deadline not set.")
-    parser.add_argument("--deadline", type=str, default=None, help="Hard deadline ISO timestamp, e.g. 2026-12-20T08:00:00-05:00")
-    parser.add_argument("--weekly-floor", type=float, default=5.0, help="Keep burning until weekly remaining <= this %%.")
-    parser.add_argument("--burn-pct", type=float, default=None, help="Enforce burning at least this %% of weekly quota from startup (sets target floor = max(weekly_floor, start_weekly_rem - burn_pct)).")
-    parser.add_argument("--primary-floor", type=float, default=12.0, help="Sleep for 5h reset when 5h remaining < this %%.")
-    parser.add_argument("--max-passes", type=int, default=40, help="Safety upper bound on total passes.")
-    parser.add_argument("--wait-account-switch", action="store_true", default=True, help="Wait for user to switch account when weekly hits floor.")
-    parser.add_argument("--no-wait-account-switch", action="store_false", dest="wait_account_switch")
-    parser.add_argument("--dry-run", action="store_true", help="Verify quota gate, prompt hygiene, and exit without running Codex.")
+    parser.add_argument("--deadline", type=str, default=None, help="Hard deadline ISO timestamp, e.g. 2026-12-27T08:00:00+08:00")
+    parser.add_argument("--weekly-floor", type=float, default=3.0, help="Keep burning until EVERY logged-in account has weekly remaining <= this %%.")
+    parser.add_argument("--primary-floor", type=float, default=8.0, help="Switch/sleep for 5h reset when 5h remaining < this %%.")
+    parser.add_argument("--max-passes", type=int, default=80, help="Safety upper bound on total passes.")
+    parser.add_argument("--render-final-mp4", action="store_true", default=True, help="Re-render fresh 30fps 30s & 50s MP4s when finished.")
+    parser.add_argument("--no-render-final-mp4", action="store_false", dest="render_final_mp4")
+    parser.add_argument("--dry-run", action="store_true", help="Verify dual-account status, prompt hygiene, and exit without running Codex.")
     args = parser.parse_args()
 
+    accounts = parse_accounts(args.accounts)
     now_local = datetime.now().astimezone()
     deadline = datetime.fromisoformat(args.deadline) if args.deadline else now_local + timedelta(hours=args.hours)
     if deadline.tzinfo is None:
@@ -270,90 +401,85 @@ def main() -> int:
     assert_no_quota_leak(CONSTRUCTOR_TEMPLATE.format(critique="test"))
     assert_no_quota_leak(FIX_TEMPLATE.format(error="test"))
 
-    start_q = get_quota()
-    start_weekly = start_q.get("weekly_remaining_pct")
-    effective_weekly_floor = args.weekly_floor
-    if args.burn_pct is not None and start_weekly is not None:
-        effective_weekly_floor = max(args.weekly_floor, round(start_weekly - args.burn_pct, 2))
-
+    chosen, statuses, any_weekly_left, earliest_reset = choose_account(accounts, args.weekly_floor, args.primary_floor)
     run_dir = Path("/tmp/ambrogio_refinement_loop") / now_local.strftime("%Y%m%d_%H%M%S")
     run_dir.mkdir(parents=True, exist_ok=True)
-    print(f"=== Codex Visual Refinement Loop (Model: {MODEL}) ===")
-    print(
-        f"Deadline: {deadline.isoformat()} | Start weekly: {start_weekly}% | "
-        f"Target weekly floor: <= {effective_weekly_floor}% (burn_pct={args.burn_pct}) | "
-        f"5h floor: >= {args.primary_floor}%"
-    )
-    print(f"Artifacts dir: {run_dir}")
+
+    print(f"=== Dual-Account Codex Visual Refinement Loop (Model: {MODEL}) ===", flush=True)
+    print(f"Deadline: {deadline.isoformat()} | Weekly floor: <= {args.weekly_floor}% | 5h floor: >= {args.primary_floor}%", flush=True)
+    print("Accounts:", json.dumps(statuses, indent=2), flush=True)
+    print(f"Initial chosen account: {chosen.name if chosen else 'NONE'} | Artifacts dir: {run_dir}", flush=True)
 
     if args.dry_run:
-        print("DRY RUN OK. Current quota:", json.dumps(start_q, indent=2))
+        print("DRY RUN OK.", flush=True)
         return 0
 
     pass_idx = 0
+    passes_committed = 0
     while datetime.now().astimezone() < deadline and pass_idx < args.max_passes:
-        q = get_quota()
-        weekly_rem = q.get("weekly_remaining_pct")
-        primary_rem = q.get("primary_remaining_pct")
-        print(
-            f"\n[{datetime.now().strftime('%H:%M:%S')}] Quota gate: "
-            f"weekly_remaining={weekly_rem}% (target <= {effective_weekly_floor}%) | "
-            f"5h_remaining={primary_rem}% | 5h_resets={q.get('primary_resets_at')}"
+        chosen, statuses, any_weekly_left, earliest_reset = choose_account(accounts, args.weekly_floor, args.primary_floor)
+        summary_line = " | ".join(
+            f"{s['name']}: {'IN' if s['logged_in'] else 'OUT'} w={s['weekly_remaining_pct']}% 5h={s['primary_remaining_pct']}%"
+            for s in statuses
         )
+        print(f"\n[{datetime.now().strftime('%H:%M:%S')}] Dual-Account Gate -> {summary_line}", flush=True)
 
-        # Gate 1: Weekly quota floor -> stop or ask user to switch account
-        if weekly_rem is not None and weekly_rem <= effective_weekly_floor:
-            msg = f"Target reached: weekly remaining {weekly_rem}% <= {effective_weekly_floor}%!"
-            print(f"*** {msg} ***")
-            notify_mac("Codex Refinement Loop", msg)
-            if not args.wait_account_switch:
-                print("Target weekly floor reached and --no-wait-account-switch set. Exiting cleanly.")
+        if chosen is None:
+            all_logged_in = all(s["logged_in"] for s in statuses)
+            if not any_weekly_left and all_logged_in:
+                msg = f"ALL accounts reached weekly floor <= {args.weekly_floor}%! Finishing cleanly."
+                print(f"*** {msg} ***", flush=True)
+                notify_mac("Codex Dual-Account Loop", msg)
                 break
-            time.sleep(45)
-            continue
-
-        # Gate 2: 5-hour burst window -> sleep cleanly until primary_resets_at + 60s
-        if primary_rem is not None and primary_rem < args.primary_floor:
-            reset_dt = parse_cn_time(q.get("primary_resets_at"))
-            now_cn = datetime.now(TZ_CN)
-            if reset_dt and reset_dt > now_cn:
-                wait_s = min((reset_dt - now_cn).total_seconds() + 65, 1800)
-                print(f"5h window low ({primary_rem}%). Sleeping {int(wait_s)}s toward reset at {reset_dt.isoformat()}...")
-                time.sleep(max(30, wait_s))
+            if not any_weekly_left and not all_logged_in:
+                print("Logged-in account(s) reached floor, waiting 120s for remaining account login...", flush=True)
+                time.sleep(120)
                 continue
-            time.sleep(60)
+            # All active accounts with weekly quota are waiting on their 5h burst window
+            now_cn = datetime.now(TZ_CN)
+            if earliest_reset and earliest_reset > now_cn:
+                wait_s = min(max(60, int((earliest_reset - now_cn).total_seconds()) + 65), 600)
+                print(
+                    f"All active accounts below 5h floor ({args.primary_floor}%). "
+                    f"Sleeping {wait_s}s toward earliest 5h reset ({earliest_reset.isoformat()})...",
+                    flush=True,
+                )
+                time.sleep(wait_s)
+            else:
+                print("Waiting 90s for 5h quota window refresh...", flush=True)
+                time.sleep(90)
             continue
 
         pass_idx += 1
-        print(f"\n================ PASS {pass_idx} ================")
+        print(f"\n================ PASS {pass_idx} [Account: {chosen.name} ({chosen.codex_home})] ================", flush=True)
 
-        # HARD VISUAL GATE: Capture fresh 8-Act contact sheet BEFORE Critic & Constructor
+        # HARD VISUAL GATE: Capture fresh 8-panel 50s+30s contact sheet BEFORE Critic & Constructor
         try:
             sheet_path = capture_sheet(run_dir, pass_idx)
         except Exception as exc:
-            print(f"[Pass {pass_idx}] Capture error: {exc}. Sleeping 60s before retry.")
+            print(f"[Pass {pass_idx}] Capture error: {exc}. Sleeping 60s before retry.", flush=True)
             time.sleep(60)
             continue
 
         # STEP A: Visual Critic (Codex looks at sheet.jpg in read-only mode)
         critique_file = run_dir / f"pass_{pass_idx:02d}" / "critique.md"
-        print(f"[Pass {pass_idx}] Running Codex Visual Critic (-i {sheet_path.name})...")
-        rc, critic_log = run_codex(CRITIC_PROMPT, sandbox="read-only", image_path=sheet_path, out_file=critique_file)
+        print(f"[Pass {pass_idx} | {chosen.name}] Running Codex Visual Critic (-i {sheet_path.name})...", flush=True)
+        rc, critic_log = run_codex(chosen, CRITIC_PROMPT, sandbox="read-only", image_path=sheet_path, out_file=critique_file)
         if rc != 0 or not critique_file.exists() or len(critique_file.read_text().strip()) < 80:
-            print(f"[Pass {pass_idx}] Critic pass failed (rc={rc}). Checking quota / retrying next cycle.")
+            print(f"[Pass {pass_idx} | {chosen.name}] Critic failed (rc={rc}). Will re-evaluate accounts next cycle.", flush=True)
             (run_dir / f"pass_{pass_idx:02d}" / "critic_error.log").write_text(critic_log)
             time.sleep(30)
             continue
         critique_text = critique_file.read_text().strip()
-        print(f"[Pass {pass_idx}] Visual Critic complete ({len(critique_text)} chars).")
+        print(f"[Pass {pass_idx} | {chosen.name}] Visual Critic complete ({len(critique_text)} chars).", flush=True)
 
         # STEP B: Master Constructor (Codex looks at BOTH sheet.jpg and critique.md)
-        print(f"[Pass {pass_idx}] Running Codex Master Constructor (-i {sheet_path.name})...")
+        print(f"[Pass {pass_idx} | {chosen.name}] Running Codex Master Constructor (-i {sheet_path.name})...", flush=True)
         constructor_prompt = CONSTRUCTOR_TEMPLATE.format(critique=critique_text)
-        rc, build_log = run_codex(constructor_prompt, sandbox="workspace-write", image_path=sheet_path)
+        rc, build_log = run_codex(chosen, constructor_prompt, sandbox="workspace-write", image_path=sheet_path)
         (run_dir / f"pass_{pass_idx:02d}" / "constructor.log").write_text(build_log)
         if rc != 0:
-            print(f"[Pass {pass_idx}] Constructor exited rc={rc}. Reverting unstaged changes.")
+            print(f"[Pass {pass_idx} | {chosen.name}] Constructor exited rc={rc}. Reverting unstaged changes.", flush=True)
             subprocess.run(["git", "checkout", "--", "Explore Ambrogio.html"], cwd=ROOT, check=False)
             time.sleep(30)
             continue
@@ -364,26 +490,30 @@ def main() -> int:
             ok, test_out = run_playwright_gate(run_dir)
             if ok:
                 passed = True
-                print(f"[Pass {pass_idx}] Playwright PASSED (attempt {attempt + 1}).")
+                print(f"[Pass {pass_idx} | {chosen.name}] Playwright PASSED (attempt {attempt + 1}).", flush=True)
                 break
-            print(f"[Pass {pass_idx}] Playwright FAILED (attempt {attempt + 1}).")
+            print(f"[Pass {pass_idx} | {chosen.name}] Playwright FAILED (attempt {attempt + 1}).", flush=True)
             if attempt < 2:
                 err_tail = test_out[-2500:]
-                fix_rc, fix_log = run_codex(FIX_TEMPLATE.format(error=err_tail), sandbox="workspace-write")
+                fix_rc, fix_log = run_codex(chosen, FIX_TEMPLATE.format(error=err_tail), sandbox="workspace-write")
                 (run_dir / f"pass_{pass_idx:02d}" / f"fix_{attempt + 1}.log").write_text(fix_log)
                 if fix_rc != 0:
                     break
 
         if not passed:
-            print(f"[Pass {pass_idx}] Could not pass Playwright after retries — rolling back Explore Ambrogio.html cleanly.")
+            print(f"[Pass {pass_idx} | {chosen.name}] Could not pass Playwright after retries — rolling back cleanly.", flush=True)
             subprocess.run(["git", "checkout", "--", "Explore Ambrogio.html"], cwd=ROOT, check=False)
             continue
 
         # STEP D: Commit, log quota, and push!
         summary = extract_first_bullet(critique_text)
-        commit_log_push(pass_idx, summary)
+        commit_log_push(chosen, pass_idx, summary)
+        passes_committed += 1
 
-    print(f"\n=== Loop ended at {datetime.now().astimezone().isoformat()} after {pass_idx} pass(es). ===")
+    if args.render_final_mp4 and passes_committed > 0:
+        render_final_mp4s_and_push()
+
+    print(f"\n=== Dual-Account Loop ended at {datetime.now().astimezone().isoformat()} after {pass_idx} pass(es) ({passes_committed} committed). ===", flush=True)
     return 0
 
 
