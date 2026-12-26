@@ -78,3 +78,4 @@
 | 2026-12-26 23:09 | `pacer` | `4026fcf` | **70.0%** | 30.0% | `2027-01-02 06:58:57` | 71.0% | [acct1] Overnight Polish Pass 5: Director’s Critique — Pass 05 |
 | 2026-12-26 23:16 | `pacer` | `ef97e1a` | **68.0%** | 32.0% | `2027-01-02 06:58:57` | 59.0% | [acct1] Overnight Polish Pass 6: Director’s Critique — Pass 06 |
 | 2026-12-26 23:24 | `pacer` | `ce0b882` | **66.0%** | 34.0% | `2027-01-02 06:58:57` | 47.0% | [acct1] Overnight Polish Pass 7: Director’s Critique |
+| 2026-12-26 23:32 | `pacer` | `5a3bf94` | **64.0%** | 36.0% | `2027-01-02 06:58:57` | 34.0% | [acct1] Overnight Polish Pass 8: Director’s Critique · Pass 08 |
