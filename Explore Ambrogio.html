@@ -474,7 +474,12 @@ function seasonSurface(mat,kind='snow'){
         metalnessFactor*=1.-blanket;
         roughnessFactor=mix(roughnessFactor,.94,blanket);`:''}
         ${mat.isMeshPhongMaterial?'specularStrength*=1.-blanket;':''}
-        ${kind==='bark'?'diffuseColor.rgb*=mix(vec3(1.),vec3(3.14,1.74,.92),uWinter); diffuseColor.rgb+=vec3(.151,.049,.014)*uWinter*(1.-blanket);':''}
+        ${kind==='bark'?`
+        float whorl=dot(seasonPoint.xz,vec2(2.7,3.8))+.58*sin(seasonPoint.y*.83+seasonPoint.x);
+        float fiber=sin(whorl*4.+1.7*sin(whorl+.37*seasonPoint.y));
+        diffuseColor.rgb*=mix(vec3(1.),vec3(3.14,1.74,.92),uWinter);
+        diffuseColor.rgb+=vec3(.151,.049,.014)*uWinter*(1.-blanket);
+        diffuseColor.rgb*=1.+(.064*fiber+.053*sin(whorl))*(1.-smoothstep(8.,33.,length(vViewPosition)));`:''}
         diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.59,.718,.89),vec3(.91,.953,1.),smoothstep(.12,.94,worldNormal.y)),blanket);`}
       }`);
   };
@@ -1996,12 +2001,19 @@ function floatLanterns(t,light){
       lanternPose.position.set(-6.4+(2.9+2.8*rise)*Math.sin(a)+.46*rise,
         1.54+(.14+.036*(i%5))*rise*rise+.65*rise+.34*(i%7)+.68*Math.sin(a+rise*.62)+.021*i,
         6.2+(1.55+.76*rise)*Math.cos(a)+.27*rise+.85*Math.sin(a+.57*rise));
+      // Spread across the final view, keeping the lights in front of the crown.
+      const spread=THREE.MathUtils.smoothstep(t,131,135),radius=Math.sqrt((i+.5)/count);
+      const across=33*radius*Math.sin(a-.41)+.46*Math.sin(wind);
+      const height=17*radius*Math.cos(a-.41)+.64*(t-135);
+      lanternPose.position.x+=(10+.918*across-.12*height-lanternPose.position.x)*spread;
+      lanternPose.position.y+=(24+.954*height-lanternPose.position.y)*spread;
+      lanternPose.position.z+=(35-.396*across-.275*height-lanternPose.position.z)*spread;
     }else if(finale&&i%3){
       lanternPose.position.set(11-35*f+4*Math.sin(a+4*f),6+37*f+2*Math.cos(a),5+14*f+5*Math.sin(a*.73)+2*Math.sin(wind));
     }
     const gap=finale&&rise===null?THREE.MathUtils.smoothstep(1-lampBearing.subVectors(lanternPose.position,cam.position).normalize().dot(moonBearing),.002,.009):1;
     const fade=THREE.MathUtils.smoothstep(Math.min(f,1-f),0,.065)*gap;
-    const scale=(.33+(i%7)*.127)*fade*(finale?1.08+.51*(1-THREE.MathUtils.smoothstep(cam.position.distanceTo(lanternPose.position),12,55)):1),pulse=.46+.12*(i%5)+.023*Math.sin(1.24*t+i)+.009*Math.sin(2.1*t+a);
+    const scale=(.33+(i%7)*.127+(rise===null?0:.48*THREE.MathUtils.smoothstep(t,131,135)))*fade*(finale?1.08+.51*(1-THREE.MathUtils.smoothstep(cam.position.distanceTo(lanternPose.position),12,55)):1),pulse=.46+.12*(i%5)+.023*Math.sin(1.24*t+i)+.009*Math.sin(2.1*t+a);
     silk.setColorAt(i,tint.setRGB(1,.66+.075*(i%5),.53).multiplyScalar(pulse));
     halosGeometry.attributes.position.setXYZ(i,lanternPose.position.x,lanternPose.position.y+.56*scale,lanternPose.position.z);
     halosGeometry.attributes.spark.setX(i,fade*pulse*(finale?1.32:.71));
@@ -10481,7 +10493,7 @@ function makeOakUnderworld(){
       tip.set(.264,.124,0).applyQuaternion(pot.quaternion).add(pot.position);
       startPour.copy(tip);
       tea.forEach((segment,i)=>{
-        const u=(i+1)/tea.length,r=(.017-.006*u)*tilt;
+        const u=(i+1)/tea.length,r=(.023-.007*u)*tilt;
         endPour.lerpVectors(tip,cup,u);
         endPour.y=tip.y+(cup.y-tip.y)*u*u;
         endPour.x+=(.053+.013*sin(13*t-6*u))*u*(1-u);
@@ -14327,6 +14339,10 @@ function filmScore(acts,short=false){
     cues.push([11,7,0,'breeze',-.4,.032]);
     if(short)cues.push([26.36,3.59,86,'bell',.33,.027]);
     else{
+      phrase(18.64,'harp',[74,78,81],[.24,.38,.92],.028,.08);
+      phrase(43.32,'piano',[71,74,79],[1.17,1.21,.74],.026,-.13);
+      phrase(105.32,'harp',[69,74],[.46,1.1],.026,.16);
+      phrase(112.55,'harp',[67,71,74],[.31,.31,.76],.031,-.12);
       phrase(26,'flute',[74,78,76,74],[.55,.83,.51,1.8],.044,.15);
       const skip=[.34,.64,.32,.63,.68,.37,.33,.69];
       // The harp passes the rising figure from one balcony to the next.
@@ -14637,29 +14653,29 @@ function VillageMovieDirector(){
   ];
   const shots=[
     shot(0,61,57,[[101,83,115,0,36,10],[69,77,126,-2,35,11],[33,69,133,-5,34,13]]),
-    shot(7,60,56,[[-24,1.42,43,-19,5.25,29.5],[-21,1.12,42,-19,5.24,29.5],[-18,1.35,41.5,-19,5.15,29.5]]),
+    shot(7,55,50,[[-23,1.1,44,-19,5.12,29.5],[-20,.94,43.6,-19,5.24,29.5],[-17.8,1.14,43.3,-19,5.34,29.5]]),
     shot(13,49,44,[[.55,2.37,-1.5,.2,1.68,-5.4],[.19,2.16,-1.9,.18,1.55,-6.7],[.46,2.08,-2.22,.14,1.55,-5.6]]),
     shot(20,57,51,[[-3.2,3.94,42,-3,1.87,35],[-2.72,3.7,45.5,-3,2.38,38],[-3.56,3.61,49,-3,2.87,41]]),
     shot(26,52,47,[[-8,2.5,12,-11,1.2,6],[-10,1.7,11,-12,1.1,6]]),
     shot(30,54,44,[[10.56,8.82,7.1,8.94,7.71,.27],[11.8,10.86,9.48,9.16,10.55,.18],
       [13.47,13.25,11.72,9.32,13.16,.01],[13.24,16.24,10.1,9.41,15.17,-.12],
       [11.94,18.73,8.35,9.36,17.48,-.21]]),
-    shot(40,44,32,[[11.94,18.73,8.35,9.36,17.48,-.21],[10.42,18.34,7.15,10.05,17.44,-.24],[10.12,18.08,6.94,10.07,17.51,-.34]]),
+    shot(40,39,30,[[13.1,18.45,8.35,10.38,17.38,-.44],[12.54,18.03,7.38,10.55,17.31,-.42],[11.97,17.92,7.1,10.68,17.34,-.46]]),
     shot(47,51,47,[[24,19,17,41,27,13],[27,22,16,44,30,9],[31,24,13,47,32,5]]),
     shot(54,55,48,[[-4,18,47,-21,23,20],[-10,21,48,-23,24,21],[-17,25,46,-25,24,21]]),
     // Follow the boat in its own frame, just above the reservoir.
     shot(60,54,45,[[7.8,3.18,6,0,1,.35],[6.7,2.74,7.4,.25,.92,1],
       [5.3,2.54,8.7,.69,.84,1.84],[3.42,2.7,10.32,1.41,.62,3.32],[2.55,2.64,11.78,2.54,.38,5.67]]),
     shot(71,57,50,[[14,-42,61,25,-41,36],[19,-29,66,23,-27,34],[28,-9,70,20,-8,33],[34,9,68,19,3,24]]),
-    shot(80,49,38,[[20,2.75,39,10,5,29],[19,2.42,38.7,10,5.39,29],[18.2,2.1,38.2,10,5.65,29]]),
+    shot(80,44,34,[[21.8,2.6,37,10,4.97,29],[21.31,2.22,36.1,10,5.22,29],[20.9,1.93,35.4,10,5.46,29]]),
     shot(90,51,47,[[54,36,88,3,12,6],[42,29,81,4,10,4]]),
-    shot(95,46,57,[[6.9,1.22,-2.46,6.45,.64,-6.32],[6.69,.91,-3.74,6.44,.6,-6.32],
-      [6.56,.71,-4.64,6.47,.58,-6.32],[6.45,.64,-5.18,6.45,.58,-6.8],
+    shot(95,40,58,[[6.62,.97,-2.78,6.45,.58,-6.32],[6.52,.81,-3.91,6.45,.58,-6.32],
+      [6.46,.69,-4.81,6.45,.58,-6.32],[6.45,.64,-5.27,6.45,.61,-6.8],
       [6.45,.64,-6.2,6.45,.39,-8.1375]]),
-    shot(101,58,53,[[0,1.6,3.668,0,1,-.982],[0,1.6,2.89,0,1,-1.76],[.19,1.56,2.56,-.24,1.12,-.63],
-      [.16,1.39,2.42,-.13,.99,-.51],[-.12,1.28,2.32,-.08,.94,-.55],[.11,1.3,2.28,.04,.94,-.46]]),
-    shot(109,62,58,[[-5.93,1.85,11.46,-6.4,.74,8.3],[-5.59,2.07,11.62,-6.4,.76,8.3],[-5.26,2.32,11.75,-6.4,.82,8.3]]),
-    shot(114,58,49,[[-5.26,2.32,11.75,-6.4,.82,8.3],[-4.48,4.82,12.1,-6,3.7,8],[-3,7.5,20,-6,6.2,8],[1,13,30,-4,7,6],[13,27,60,0,11,6],
+    shot(101,58,46,[[0,1.6,3.668,0,1,-.982],[0,1.6,2.89,0,1,-1.76],[.19,1.56,2.56,-.24,1.12,-.63],
+      [.16,1.31,2.42,-.24,.86,-.51],[-.12,1.24,2.32,-.17,.86,-.55],[.11,1.3,2.28,.04,.94,-.46]]),
+    shot(109,59,55,[[-5.21,1.89,11.31,-6.4,.82,8.3],[-4.82,2.04,11.24,-6.4,.84,8.3],[-4.49,2.25,11.14,-6.4,.85,8.3]]),
+    shot(114,55,49,[[-4.49,2.25,11.14,-6.4,.85,8.3],[-4.48,4.82,12.1,-6,3.7,8],[-3,7.5,20,-6,6.2,8],[1,13,30,-4,7,6],[13,27,60,0,11,6],
       [28,40,87,0,12,9],[41,48,107,0,15,12]])
   ];
   const ferry=new THREE.Vector3();
@@ -14725,6 +14741,7 @@ function VillageMovieDirector(){
     if(readout.value!==stamp)readout.value=stamp;
     const sequence=shortCut?vistas:shots;
     const j=sequence.findLastIndex(s=>playhead>=s.start),s=sequence[j];
+    noticeBoardGroup.visible=saved.notice&&(shortCut||s.start<109);
     const end=sequence[j+1]?.start??duration;
     const f=(playhead-s.start)/(end-s.start),u=smooth(f,0,1);
     let frame=shortCut?u:.64*f+.36*u;
@@ -14849,7 +14866,7 @@ function VillageMovieDirector(){
     range.max=duration;playhead=0;chapter=-1;lastSky=-Infinity;
     if(saved){playback(true);compose();return}
     closeCamera();if(keeper.open)keeper.close();
-    saved={inTent,fov:cam.fov,near:cam.near,visible:player.visible,ring:swimRing.visible,boards:boards.map(b=>b.visible)};
+    saved={inTent,fov:cam.fov,near:cam.near,visible:player.visible,ring:swimRing.visible,notice:noticeBoardGroup.visible,boards:boards.map(b=>b.visible)};
     soundPending=!audioOn||audioCtx?.state!=='running';
     if(!navigator.userActivation?.isActive&&soundPending)soundButton.textContent='Tap for Sound';
     inTent=false;
@@ -14872,6 +14889,7 @@ function VillageMovieDirector(){
     soundPending=false;
     playing=false;setHud(true);ui.close();document.body.classList.remove('filming');
     inTent=saved.inTent;cam.fov=saved.fov;cam.near=saved.near;player.visible=saved.visible;swimRing.visible=saved.ring;
+    noticeBoardGroup.visible=saved.notice;
     boards.forEach((b,i)=>b.visible=saved.boards[i]);
     for(const {part,origin} of scenicBalloons)part.position.copy(origin);
     saved=null;mixAmbience();lastSky=lastAmbient=-Infinity;resize();hud();
@@ -15089,6 +15107,7 @@ const LivingVillageLife=(()=>{
   const aura=new THREE.MeshBasicMaterial({map:softPuffTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
   const wake=new THREE.MeshBasicMaterial({color:0xffedd4,transparent:true,opacity:.42,depthWrite:false,side:THREE.DoubleSide});
   const ripple=new THREE.RingGeometry(.476,.5,40);
+  const foam=new THREE.MeshBasicMaterial({map:softPuffTex,transparent:true,opacity:.31,depthWrite:false});
   const wood=0x784328,bark=0x492c26,honey=0xc58646,linen=0xffe9bf,red=0xbc4532,jade=0x39847a;
   function joint(parent,x=0,y=0,z=0){
     const o=new THREE.Object3D();parent.add(o);o.position.set(x,y,z);return o;
@@ -15264,7 +15283,7 @@ const LivingVillageLife=(()=>{
         box(oar,wood,s*2.49,0,0,.75,.1,.267);
         actions.push(t=>{
           const reply=movie.active?1-THREE.MathUtils.smoothstep(Math.abs(t-84.6),1.36,2.27):0;
-          const stroke=2.2*t+s*.055,pull=sin(stroke)*(1-reply);
+          const stroke=2.2*t,pull=sin(stroke)*(1-reply);
           body.rotation.x=.31*pull;
           head.rotation.x=-.16*pull+.09*cos(2.2*t);
           elbow.rotation.z=0;arm.rotation.x=-.98+.12*pull;elbow.rotation.x=-.52-.13*pull;
@@ -15530,7 +15549,7 @@ const LivingVillageLife=(()=>{
     wave.rotation.x=-PI/2;
     lakeDetails.push(t=>{
       // Leave the rings at the blade crossings, skipping strokes during the wave.
-      const u=((2.2*t-s*.055)/tau+.73-k*.46)%1,age=u*tau/2.2;
+      const u=(2.2*t/tau+.73-k*.46)%1,age=u*tau/2.2;
       const contact=movie.active?THREE.MathUtils.smoothstep(Math.abs(t-age-84.6),1.36,2.27):1;
       const radius=(.09+1.68*u)*contact*THREE.MathUtils.smoothstep(u,0,.045);
       wave.position.x=s*(2.29+.23*u+.052*sin(7*u+k));
@@ -15568,12 +15587,11 @@ const LivingVillageLife=(()=>{
       oval(duck,bark,s*.118,.429,.405,.046,.047,.047);
       oval(duck,i?honey:wood,s*.198,.19,-.054,.168,.225,.461);
     }
-    const curls=[-1,1].map(side=>{
-      const curl=oval(duck,0xd5f4ea,side*.32,0,-.56,.049,.018,.79,wake);
-      curl.rotation.y=-side*.41;
+    const curls=Array.from({length:10},(_,j)=>{
+      const curl=part(duck,plane,0xd5f4ea,0,0,0,1,1,1,foam);
+      curl.rotation.set(-PI/2,0,(j%2?1:-1)*.45);
       return curl;
     });
-    const ring=part(duck,ripple,0xffffff,0,.026,-.19,1,1,1,wake);ring.rotation.x=-PI/2;
     actions.push(t=>{
       const a=1.47+.139*t-i*.255,r=4.4+(i%2)*.6;
       duck.position.set(32.5+r*cos(a),lakeY+.013*sin(4*t+i),62+6*sin(a));
@@ -15584,15 +15602,13 @@ const LivingVillageLife=(()=>{
         duck.rotation.y=atan2(.68,-.32)+.42*glance;
         duck.position.y+=.054*glance;
       }
-      const f=(t*.68+i*.21)%1;
-      ring.scale.set(.62+.63*f,.91+.81*f,1);ring.position.z=-.28-f*.79;
       const surface=(lakeY-duck.position.y)/duck.scale.y;
-      for(const curl of curls){
-        curl.position.y=surface+.028;
-        curl.scale.z=.76+.13*sin(5*t+i);
-      }
-      ring.position.y=surface+.016;
-      ring.scale.multiplyScalar(sin(PI*f)**.32);
+      curls.forEach((curl,j)=>{
+        const u=(t*.81+i*.21+.2*Math.floor(j/2))%1,side=j%2?1:-1;
+        const fade=sin(PI*u)**.65;
+        curl.position.set(side*(.21+.46*u+.038*sin(j+6*t)),surface+.034,-.18-1.39*u);
+        curl.scale.set(.24*fade,.68*fade,1);
+      });
     });
   }
   for(let i=0;i<16;i++){
@@ -15618,14 +15634,14 @@ const LivingVillageLife=(()=>{
   // Share the village's instance buffers, clock and dusk materials.
   function makeTreehouseEcosystem(){
     const V=THREE.Vector3,brass=0xe5af52,rope=0xd8b579,moss=0x789644,clayRed=0xc45f39;
-    const cedar=new THREE.MeshLambertMaterial({emissive:0x20120b,map:villagePaint(c=>{
+    const cedar=new THREE.MeshLambertMaterial({emissive:0x301b0e,map:villagePaint(c=>{
       c.fillStyle='#f4d2ac';c.fillRect(0,0,512,512);
       for(let i=0;i<512;i++){
-        c.fillStyle=i%64<3?'#754737':'rgba(110,53,28,.23)';
+        c.fillStyle=i%64<2?'#976649':'rgba(110,53,28,.18)';
         c.beginPath();c.moveTo(0,i);
-        const bend=2.6*sin(i*.072)+.69*cos(i*1.62);
+        const bend=3.8*sin(i*.072)+1.8*sin(i*.163)+.69*cos(i*1.62);
         c.bezierCurveTo(168,i+bend,334,i-2*bend,512,i);
-        c.lineWidth=i%64<3?1:.62+.31*sin(i*13);c.strokeStyle=c.fillStyle;c.stroke();
+        c.lineWidth=i%64<2?1:.62+.31*sin(i*13);c.strokeStyle=c.fillStyle;c.stroke();
       }
     })});
     const plaster=new THREE.MeshLambertMaterial({emissive:0x342214,map:villagePaint(c=>{
@@ -16341,6 +16357,7 @@ const LivingVillageLife=(()=>{
       for(let j=-10;j<=10;j++){
         const u=j*.32,d=depth-.085*u*u;
         box(home,j%2?honey:0xb97340,u,-.081,(d+2)/2,.312,.16,d-2);
+        box(home,0xe4b577,u,-.026,d+.006,.307,.027,.023);
         if(j%2===0&&!(i===3&&j===-6)){
           const rail=i===3?.51:1;
           post(home,wood,u,.43*rail,d,i===3?.063:.092,.95*rail);
@@ -16375,7 +16392,7 @@ const LivingVillageLife=(()=>{
         plume(x+.46,y+1.21,z+3.46,.33,1.6);
         const child=neighbor(x+.51,y,z+3.15,.18,'child',-1,.73,0xe45932);
         actions.push(t=>{
-          const wave=movie.active?Math.max(1-THREE.MathUtils.smoothstep(Math.abs(t-45.84),.96,1.62),
+          const wave=movie.active?Math.max(1-THREE.MathUtils.smoothstep(Math.abs(t-45.21),.45,1.03),
             1-THREE.MathUtils.smoothstep(Math.abs(t-127),1,2.4)):0;
           const reach=movie.active?1-THREE.MathUtils.smoothstep(Math.abs(t-44.9),.35,1.17):0;
           child.userData.head.rotation.x=-.16-.12*wave+.22*reach;
@@ -16412,7 +16429,7 @@ const LivingVillageLife=(()=>{
         const parent=neighbor(x+1.62,y,z+2.78,-.24,'tend',-1,.99);
         actions.push(t=>{
           const glance=movie.active?1-THREE.MathUtils.smoothstep(Math.abs(t-45.38),.41,1.38):0;
-          const wave=movie.active?THREE.MathUtils.smoothstep(t,46.11,46.81):0;
+          const wave=movie.active?THREE.MathUtils.smoothstep(t,46.02,46.57):0;
           const {arm,elbow}=parent.userData.limbs[1];
           arm.rotation.z=Math.max(arm.rotation.z,2.05*wave);
           elbow.rotation.z+=wave*.46*sin(6*t-2.7);
@@ -17175,7 +17192,7 @@ const LivingVillageLife=(()=>{
         v.setXYZ(j,u*(.68+f*.82),.78+3.85*f-.24*u*u,.07+.32*sin(PI*u)*sin(PI*f)+.15*u);
       }
       sail.computeVertexNormals();
-      const canvas=cloth.clone();canvas.side=THREE.DoubleSide;canvas.emissive.setHex(0xe8ce94);
+      const canvas=cloth.clone();canvas.side=THREE.DoubleSide;canvas.emissive.setHex(0xffebbd);
       const rotor=joint(moving,mill.position.x,5.28,mill.position.z+2.5);
       post(mill,bark,0,5.28,1.91,.43,1.72).rotation.x=PI/2;
       oval(rotor,brass,0,0,.21,.79,.79,.52);
@@ -17187,6 +17204,8 @@ const LivingVillageLife=(()=>{
         for(const row of [2,5,8,11])for(let j=row*9;j<row*9+8;j++){
           beam(arm,j%2?0xb88b50:0xeaca91,v.getX(j),v.getY(j),v.getZ(j)+.018,v.getX(j+1),v.getY(j+1),v.getZ(j+1)+.018,.031);
         }
+        for(let j=4;j<108;j+=9)
+          beam(arm,0xdec293,v.getX(j),v.getY(j),v.getZ(j)+.014,v.getX(j+9),v.getY(j+9),v.getZ(j+9)+.014,.019);
         box(arm,bark,0,2.37,0,.17,4.74,.14);
         beam(arm,red,.68,.54,.21,1.5,4.39,.21,.126);
         part(arm,sail,0xfff7d9,0,0,0,1,1,1,canvas);
@@ -17208,6 +17227,11 @@ const LivingVillageLife=(()=>{
       const glass=new THREE.MeshPhongMaterial({transparent:true,opacity:.18,depthWrite:false,specular:0xffefd1,shininess:58});
       part(beacon,new THREE.CylinderGeometry(.83,.83,1.07,24,1,true),0xffdb94,0,5.37,0,1,1,1,glass);
       for(const y of [4.88,5.86])part(beacon,hoop,0x649383,0,y,0,1.83,1.83,.78,copper).rotation.x=PI/2;
+      for(let j=0;j<16;j++){
+        const a=j*PI/8;
+        for(const y of [4.88,5.86])
+          oval(beacon,j%3?0xb77545:0x498479,.897*sin(a),y,.897*cos(a),.075,.072,.075,copper);
+      }
       const gleam=part(lens,plane,0xff9e40,0,0,0,1,1,1,aura);
       oval(lens,0xffda76,0,0,0,1.31,1.32,1.31,amberLens);
       for(const y of [-.31,0,.31]){
@@ -17242,7 +17266,7 @@ const LivingVillageLife=(()=>{
         for(let j=0;j<7;j++){
           const u=x+.97*sin(4*j),y=1.61+.22*j,z=-9.3+.54*cos(j);
           beam(fixed,wood,x+.23*side,1.29,-9.36,u,y,z,.053);
-          for(let k=0;k<8;k++)oval(fixed,k%3?0xffb5c1:linen,u+.36*sin(k*4),y+.21*cos(k),z+.31*sin(k),.405+.042*sin(j+k),.247+.03*cos(3*k),.36,blossom).rotation.z=.38*sin(2*j+k);
+          for(let k=0;k<8;k++)oval(fixed,k%3?0xffb5c1:linen,u+.38*sin(k*4+j),y+.24*cos(k+j*3),z+.31*sin(k),.33+.097*sin(j+k),.218+.06*cos(3*k+j),.32,blossom).rotation.z=.38*sin(2*j+k);
         }
       }
       const twist=new THREE.CatmullRomCurve3(Array.from({length:241},(_,i)=>
@@ -17259,12 +17283,12 @@ const LivingVillageLife=(()=>{
           if(k%2===0)oval(swing,k%4?0xffbab7:linen,x,y+.066,z+.052,.145,.132,.13,blossom);
         }
         for(let k=0;k<15;k++){
-          const y=-7.53-.054*k,x=s*(.73+.071*sin(k));
+          const y=-7.53-.054*k+.026*cos(k*4+s),x=s*(.73+.078*sin(k+s));
           oval(swing,moss,x,y,.06,.14,.23,.095,blossom).rotation.z=.74*sin(k);
           if(k%4===0){
             for(let j=0;j<5;j++){
-              const a=j*tau/5+k;
-              oval(swing,j%2?0xffacb8:0xffdfda,x+.061*cos(a),y+.061*sin(a),.115,.103,.094,.051,blossom);
+              const a=j*tau/5+k+.19*sin(j+k*s),size=.91+.23*sin(k*2+s);
+              oval(swing,j%2?0xffacb8:0xffdfda,x+.061*size*cos(a),y+.061*size*sin(a),.115,.103*size,.094*size,.051,blossom);
             }
             oval(swing,honey,x,y,.147,.065,.064,.036,blossom);
           }
@@ -17282,11 +17306,15 @@ const LivingVillageLife=(()=>{
         oval(head,bark,side*.22,.14,-.05,.18,.18,.17);
         oval(head,red,side*.206,.205,.014,.091,.08,.072);
       }
-      oval(head,0x842f29,0,-.102,.198,.095,.058,.028);
+      for(const side of [-1,1])
+        oval(head,0x842f29,side*.032,-.097,.202,.086,.026,.023).rotation.z=side*.51;
       actions.push(t=>{
         const kick=sin(1.1*t);
         swing.rotation.x=.14*kick;
-        head.rotation.x=-.22+.14*kick;
+        const delight=.5-.5*cos(1.1*t);
+        rider.userData.body.rotation.x=-.19*delight;
+        head.rotation.z=.14*sin(1.1*t+.9);
+        head.rotation.x=-.16+.14*kick;
         head.rotation.y=-.26*sin(t*1.1);
         for(const {s,hip,knee,arm,elbow} of limbs){
           hip.rotation.x=-PI/2+.14*cos(1.1*t+.16*s);
@@ -17318,13 +17346,13 @@ const LivingVillageLife=(()=>{
         const jet=part(moving,dart,0xffffff,0,0,0,1,1,1,paper),ahead=new V();
         actions.push(t=>{
           if(movie.active&&t>=47&&t<54){
-            const lane=i-2.5,delay=.19*i+.28*(i%2);
+            const lane=i%3-1,upper=i>=3,delay=.12*i;
             const u=(t-47-delay)/(7-.58*delay);
             const turn=(3.2+.61*i)*u+i,bank=sin(turn),swoop=sin(PI*u);
-            jet.position.set(41+6*u+.54*lane+.86*cos(turn),27+5*u+(i%2?1.42:-1.42)+.53*lane+
-              (.57+.14*i)*bank+.44*lane*swoop,13-8*u+3.4*lane+.92*swoop*cos(turn));
+            jet.position.set(41+6*u+1.67*lane+.56*cos(turn),27+5*u+(upper?2.06:-2.06)+
+              .48*bank+.32*lane*swoop,13-8*u+4.33*lane+(upper?.72:-.72)+.38*swoop*cos(turn));
             jet.rotation.set(-.24-.21*cos(turn),2.13+.34*bank,.16+.58*bank,'YXZ');
-            jet.scale.setScalar(1.91);
+            jet.scale.setScalar(1.78);
             return;
           }
           const u=(t/(10+i*.65)+i*.381)%1;
@@ -17347,11 +17375,12 @@ const LivingVillageLife=(()=>{
       const blanket=new THREE.Mesh(driftGeo,snow);
       blanket.position.set(-6.4,.134,8.3);blanket.rotation.x=-PI/2;
       blanket.renderOrder=-1;blanket.receiveShadow=true;outdoors.add(blanket);
+      const riverStone=new THREE.IcosahedronGeometry(.5,1);
       post(pit,bark,0,.05,0,1.31,.11);
       for(let i=0;i<13;i++){
         const a=i*tau/13+.029*sin(4*i),r=.685+.038*cos(i*5),x=r*sin(a),z=r*cos(a);
         part(pit,granite,i%3?0x382b26:0x524139,x*.79,.159,z*.79,.31,.27+.07*sin(i*5),.18).rotation.y=a;
-        part(pit,granite,i%2?0x817364:0x998776,x,.16,z,.4+.04*cos(i*3),.36+.074*sin(i*5),.38+.06*sin(i)).rotation.set(.14*sin(i),a,.18*cos(i*3));
+        part(pit,i%3?riverStone:granite,i%2?0x817364:0x998776,x,.16,z,.4+.04*cos(i*3),.36+.074*sin(i*5),.38+.06*sin(i)).rotation.set(.14*sin(i),a,.18*cos(i*3));
         if(i%3)oval(pit,moss,x*1.1,.295,z*1.1,.24,.097,.18);
       }
       for(const s of [-1,1])box(pit,wood,0,.2+.068*s,0,1.05,.16,.19,cedar).rotation.y=s*.76;
@@ -17408,7 +17437,9 @@ const LivingVillageLife=(()=>{
           head.rotation.y+=.29*sin(1.6*t+i)+.46*(1-i)*toast;
           const laugh=movie.active?1-THREE.MathUtils.smoothstep(Math.abs(t-129.55-.31*i),.28,.88):0;
           head.rotation.x-=.14*toast*cos(7*t-i)+laugh*(.21+.11*sin(10*t-i));
-          head.rotation.y+=laugh*(i===2?.48:-.42);
+          head.rotation.y+=laugh*((i===1?.76:-.76)-head.rotation.y);
+          head.rotation.z=.12*laugh*sin(8*t-i);
+          body.position.y+=.042*laugh*Math.abs(sin(5*t-i));
           body.rotation.x+=laugh*.11*sin(10*t-i);
           limbs[0].elbow.rotation.x=-.64-.66*chat;
           limbs[0].arm.rotation.z=-.37-.39*chat;
@@ -17515,6 +17546,7 @@ const LivingVillageLife=(()=>{
     aura.opacity=.23+.72*lanternLight.value;
     for(const animate of actions)animate(t);
     wake.visible=movie.active?t>=72&&t<90:cam.position.y<lakeY+36;
+    foam.visible=wake.visible;
     reflection.visible=wake.visible&&weights.z>.01;
     reflection.opacity=.49*weights.z;
     if(wake.visible){
